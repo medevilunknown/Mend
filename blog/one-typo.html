@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>One typo, one error · Mend and Anvil</title>
+<meta name="description" content="Anvil now reports all the name and type errors in a program. The work was in what it leaves out.">
+<meta property="og:title" content="One typo, one error">
+<meta property="og:description" content="Anvil now reports all the name and type errors in a program. The work was in what it leaves out.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">007 · Compiler</p>
+<h1>One typo, one error</h1>
+<p class="byline">Mend project · <time datetime="2026-12-27">27 December 2026</time> · 3 min read</p>
+<p>This program has three mistakes:</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">fn</i> area(width: <i class="type">i64</i>, height: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> width * hieght
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> total = area(<i class="num">3</i>, <i class="num">4</i>)
+    total = total + <i class="num">1</i>
+    <i class="key">print</i>(<i class="text">"total: "</i> + total)
+}</code></pre>
+<p>Until now Anvil would tell you about <code>hieght</code> and stop. You fixed it, ran it again and heard about the next one. Now you get all three:</p>
+<pre tabindex="0" data-language="text"><code>area.mend:2:20: error[E0200]: unknown binding hieght
+  2 |     return width * hieght
+    |                    ^^^^^^
+
+area.mend:7:5: error[E0302]: cannot assign to immutable binding total
+  7 |     total = total + 1
+    |     ^^^^^
+area.mend:6:9: note: declare it with let mut to allow assignment
+  6 |     let total = area(3, 4)
+    |         ^^^^^
+
+area.mend:8:11: error[E0300]: expected i64, found str
+  8 |     print("total: " + total)
+    |           ^^^^^^^^^</code></pre>
+<h2 id="not-stopping-is-the-easy-part">Not stopping is the easy part</h2>
+<p>Here the only mistake is the spelling of <code>width</code>, the same way three times:</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> width = <i class="num">4</i>
+    <i class="key">let</i> size = widht
+    <i class="key">print</i>(size + <i class="num">1</i>)
+    <i class="key">print</i>(widht &gt; <i class="num">10</i>)
+    <i class="key">print</i>(widht * <i class="num">2</i>)
+}</code></pre>
+<p>A checker that simply carried on could complain about every line after the first. What is <code>size</code>? What is <code>widht</code>, the second time and the third? You would have to work out that all of it is one typo.</p>
+<p>Anvil says one thing:</p>
+<pre tabindex="0" data-language="text"><code>size.mend:3:16: error[E0200]: unknown binding widht
+  3 |     let size = widht
+    |                ^^^^^</code></pre>
+<p>When it cannot know a type, it writes down “unknown” and never complains about that value again. It mentions a missing name once per function, and a missing <code>mut</code> once per variable.</p>
+<h2 id="one-we-did-not-think-of">One we did not think of</h2>
+<p>We had a list of expected errors for every broken program in the tests. As soon as the new checker ran, one of them, <code>true &lt; false</code>, gave two errors: the left side is not a number, and neither is the right.</p>
+<p>Both are correct. But think of someone who expects <code>+</code> to join text, which Mend cannot do yet:</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">fn</i> main() {
+    <i class="key">print</i>(<i class="text">"Hello, "</i> + <i class="text">"Mend"</i>)
+}</code></pre>
+<p>That is one misunderstanding, so it should be one error. If both sides have the same wrong type, Anvil now mentions the left one.</p>
+<h2 id="when-you-still-get-many">When you still get many</h2>
+<p>Change a parameter from <code>i64</code> to <code>bool</code>, and every call that passes a number is an error. We left that alone. The compiler cannot tell whether the calls are wrong or the parameter is, and the list shows you what the change affects. The terminal shows the first 20 and counts the rest.</p>
+<p>A syntax error still stops everything. After a missing brace, the compiler can only guess where the next function starts, and a wrong guess produces errors that are not there.</p>
+<h2 id="how-we-checked-it">How we checked it</h2>
+<p>Anvil exists in Python and in Rust, and <a href="/two-checkers.html">both must say the same thing</a>. We gave them 18,000 generated programs, most of them changed in several places to break them, and found no difference. The old checker’s single error was always still in the new list.</p>
+<p>We also broke the Rust version on purpose, in 11 ways. The tests noticed ten. The one they missed was about using the result of a function that returns nothing, so there is a test for that now.</p>
+<p>Try it in the <a href="/playground/">playground</a>: misspell something, twice.</p>
+<p><a href="https://github.com/medevilunknown/ANVIL/pull/14">The change</a> · <a href="https://github.com/medevilunknown/ANVIL/issues/7">The issue</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

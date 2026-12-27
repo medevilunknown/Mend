@@ -14,8 +14,8 @@ from .source import Source, Span
 ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
-# Effects of the instruction itself. A call's effects belong to its callee.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), **{op: ('trap',) for op in ARITHMETIC}}
+# Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
+EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), **{op: ('trap',) for op in ARITHMETIC}}
 
 
 @dataclass

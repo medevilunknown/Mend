@@ -18,6 +18,19 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 15](https://github.com/medevilunknown/ANVIL/pull/15)
+
+- Recursion that is too deep [stops with a message](/too-deep.html) and keeps the output printed so far
+
+**Anvil** · [pull request 14](https://github.com/medevilunknown/ANVIL/pull/14)
+
+- All name and type errors are [reported in one run](/one-typo.html)
+- Breaking: `--json` prints one `anvil-diagnostic/1` document with a list of errors
+
+**Anvil** · [pull request 13](https://github.com/medevilunknown/ANVIL/pull/13)
+
+- Typing a semicolon now gets an explanation instead of “unexpected character”
+
 **Anvil** · pull requests [3](https://github.com/medevilunknown/ANVIL/pull/3), [4](https://github.com/medevilunknown/ANVIL/pull/4) and [5](https://github.com/medevilunknown/ANVIL/pull/5)
 
 - The Rust version checks, builds and runs programs, with C identical to the Python version’s

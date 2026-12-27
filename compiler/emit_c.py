@@ -11,6 +11,12 @@ HEADER = '''\
 #include <stdio.h>
 #include <stdlib.h>'''
 
+# For the size of the stack.
+LIMITS = '''\
+#if defined(__unix__) || defined(__APPLE__)
+#include <sys/resource.h>
+#endif'''
+
 STRING = 'typedef struct { const char *data; size_t size; } anvil_str;'
 
 TRAP = '''\
@@ -18,6 +24,35 @@ static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   fflush(stdout);
   fprintf(stderr, "trap: %s at %d:%d\\n", reason, line, column);
   exit(101);
+}'''
+
+CALL = '''\
+/* The stack grows down. A quarter of it stays free for calls that are not checked. */
+static uintptr_t anvil_stack_end;
+
+static inline uintptr_t anvil_stack(void) {
+#if defined(__GNUC__)
+  return (uintptr_t)__builtin_frame_address(0);
+#else
+  char here;
+  return (uintptr_t)&here;
+#endif
+}
+
+static void anvil_start(void) {
+#if defined(__unix__) || defined(__APPLE__)
+  uintptr_t size = 8 * 1024 * 1024, most = 1024 * 1024 * 1024;
+  struct rlimit limit;
+  if (getrlimit(RLIMIT_STACK, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY)
+    size = limit.rlim_cur < most ? (uintptr_t)limit.rlim_cur : most;
+#else
+  uintptr_t size = 1024 * 1024;
+#endif
+  anvil_stack_end = anvil_stack() - size / 4 * 3;
+}
+
+static inline void anvil_call(int line, int column) {
+  if (anvil_stack() < anvil_stack_end) anvil_trap("too many nested calls", line, column);
 }'''
 
 # Conditions that hold when the mathematical result does not fit.
@@ -96,13 +131,19 @@ def emit(module):
     types = {f.name: {i.dst: i.ty for b in f.blocks for i in b.instructions if i.dst is not None}
              for f in module.functions}
     needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions}
-    parts = [HEADER, STRING]
-    if needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg'}:
+    # Functions that call others. A leaf uses the space that stays free, so calls to it are not checked.
+    deep = {f.name for f in module.functions for b in f.blocks for i in b.instructions if i.op == 'call'}
+    checked = any(i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
+    parts = [HEADER, LIMITS, STRING] if checked else [HEADER, STRING]
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg'}:
         parts.append(TRAP)
+    if checked:
+        parts.append(CALL)
     parts += [text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f) + ';' for f in module.functions)]
-    parts += [_function(f, types[f.name], module.source) for f in module.functions]
-    parts.append('int main(void) {\n  mend_main();\n  return fflush(stdout) != 0;\n}')
+    parts += [_function(f, types[f.name], module.source, deep) for f in module.functions]
+    start = '  anvil_start();\n' if checked else ''
+    parts.append('int main(void) {\n' + start + '  mend_main();\n  return fflush(stdout) != 0;\n}')
     return '\n\n'.join(parts) + '\n'
 
 
@@ -111,7 +152,7 @@ def _signature(f):
     return f'static {TYPES[f.result] if f.result else "void"} mend_{f.name}({params or "void"})'
 
 
-def _function(f, types, source):
+def _function(f, types, source, deep):
     lines = [_signature(f) + ' {']
     zero = {'i64': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
@@ -120,7 +161,10 @@ def _function(f, types, source):
     for n, block in enumerate(f.blocks):
         if n:
             lines.append(f'b{n}:;')
-        lines += [f'  {_instruction(i, types, source)};' for i in block.instructions]
+        for item in block.instructions:
+            if item.op == 'call' and item.imm in deep:
+                lines.append('  anvil_call(%d, %d);' % source.position(item.span.start))
+            lines.append(f'  {_instruction(item, types, source)};')
         end = block.terminator
         if end.kind == 'jump':
             lines.append(f'  goto b{end.targets[0]};')

@@ -98,7 +98,7 @@ class Anvil(unittest.TestCase):
         done = anvil('check', path)
         self.assertEqual((done.returncode, done.stdout), (1, b''))
         self.assertTrue(done.stderr.decode().startswith(f'{path}:2:9: error[E0200]: unknown binding nope\n'))
-        found = json.loads(anvil('check', path, '--json').stderr)
+        found, = json.loads(anvil('check', path, '--json').stderr)['errors']
         self.assertEqual((found['code'], found['line'], found['column'], found['span']), ('E0200', 2, 9, [20, 24]))
 
     def test_traps_exit_101_after_flushing_output(self):

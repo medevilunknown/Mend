@@ -53,7 +53,7 @@ This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.me
 | Functions, recursion, `if`, `while`, `return` | Arrays, structures, floats |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
 | `i64`, `bool` and `str`, with no implicit conversion | Modules, packages, a standard library |
-| Overflow and division by zero stop the program and say where | Allocation checks in the language |
+| Overflow, division by zero and endless recursion stop the program and say where | Allocation checks in the language |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.
@@ -74,7 +74,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | --- | --- |
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8776bfe18127729ef9675bd805908ed0df6d3a67afdf8210df9fbd12cd613870) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/c75fa4e37a491f59629e265df187624077139d81c187bf8f40a285698a4c35da) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

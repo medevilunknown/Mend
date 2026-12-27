@@ -32,7 +32,8 @@ def tokenize(source):
     while at < len(text):
         match = _TOKEN.match(text, at)
         if not match:
-            raise Diagnostic(source, 'E0001', Span(at, at + 1), 'unexpected character')
+            message = 'Mend has no semicolons, remove it' if text[at] == ';' else 'unexpected character'
+            raise Diagnostic(source, 'E0001', Span(at, at + 1), message)
         kind, word, span = match.lastgroup, match.group(), Span(at, match.end())
         at = match.end()
         if kind == 'skip':
