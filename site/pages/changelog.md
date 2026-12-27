@@ -18,6 +18,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 15](https://github.com/medevilunknown/ANVIL/pull/15)
+
+- Recursion that is too deep [stops with a message](/too-deep.html) and keeps the output printed so far
+
 **Anvil** · [pull request 14](https://github.com/medevilunknown/ANVIL/pull/14)
 
 - All name and type errors are [reported in one run](/one-typo.html)

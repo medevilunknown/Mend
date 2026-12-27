@@ -46,7 +46,6 @@ Your system’s C compiler then takes about 500 ms for the larger file, whicheve
 ## Limits
 
 - A syntax error hides the errors after it
-- Recursion that is too deep crashes without a message ([issue 6](https://github.com/medevilunknown/ANVIL/issues/6))
 - macOS and Linux only. Windows is [untested](https://github.com/medevilunknown/ANVIL/issues/11)
 - No optimizer of its own. The C compiler does that work
 - C is the only backend

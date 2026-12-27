@@ -53,7 +53,7 @@ This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.me
 | Functions, recursion, `if`, `while`, `return` | Arrays, structures, floats |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
 | `i64`, `bool` and `str`, with no implicit conversion | Modules, packages, a standard library |
-| Overflow and division by zero stop the program and say where | Allocation checks in the language |
+| Overflow, division by zero and endless recursion stop the program and say where | Allocation checks in the language |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.

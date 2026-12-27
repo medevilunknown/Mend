@@ -94,8 +94,9 @@ These stop the program with a **trap**:
 | --- | --- |
 | A result outside `i64`, including `-9223372036854775808 / -1` and its remainder | `integer overflow` |
 | Division or remainder by zero | `division by zero` |
+| A call when too little stack is left | `too many nested calls` |
 
-A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Traps are the same in every build.
+A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic traps are the same in every build. How deep calls can nest depends on the system, the C compiler and its settings.
 
 `print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
 
@@ -103,7 +104,7 @@ A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to sta
 
 Values are copied on assignment and when passed to a function. A string copy shares its constant bytes. Nothing in the language allocates heap memory.
 
-One case is undefined: recursion deeper than the native stack. The operating system normally ends the process. Integer, division and control flow behaviour is fully defined, including loops that never finish.
+Integer, division and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and [Anvil lists the unusual cases](https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps) in which a process can still run out of stack and be ended by the operating system.
 
 ## Diagnostics
 

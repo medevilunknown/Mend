@@ -14,7 +14,7 @@ That goal is ahead of us. This page separates what you can use from what we are 
 - Functions, recursion, `if`, `while` and `return`
 - `let` for values that stay fixed, `let mut` for values that change
 - Three types with no implicit conversion: `i64`, `bool` and `str`
-- Overflow and division by zero stop the program and give the source position
+- Overflow, division by zero and recursion that is too deep stop the program and give the source position
 - Native executables on macOS and Linux
 - Syntax highlighting for VS Code, installed from the repository
 

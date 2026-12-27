@@ -21,7 +21,7 @@
 <p class="lead">A frame update should not quietly start allocating memory because a helper three calls away changed. Mend’s goal is a language where the compiler can tell you that it did, and where.</p>
 <p>That goal is ahead of us. This page separates what you can use from what we are still working out.</p>
 <h2 id="works-today">Works today</h2>
-<ul><li>Functions, recursion, <code>if</code>, <code>while</code> and <code>return</code></li><li><code>let</code> for values that stay fixed, <code>let mut</code> for values that change</li><li>Three types with no implicit conversion: <code>i64</code>, <code>bool</code> and <code>str</code></li><li>Overflow and division by zero stop the program and give the source position</li><li>Native executables on macOS and Linux</li><li>Syntax highlighting for VS Code, installed from the repository</li></ul>
+<ul><li>Functions, recursion, <code>if</code>, <code>while</code> and <code>return</code></li><li><code>let</code> for values that stay fixed, <code>let mut</code> for values that change</li><li>Three types with no implicit conversion: <code>i64</code>, <code>bool</code> and <code>str</code></li><li>Overflow, division by zero and recursion that is too deep stop the program and give the source position</li><li>Native executables on macOS and Linux</li><li>Syntax highlighting for VS Code, installed from the repository</li></ul>
 <pre tabindex="0" data-language="mend"><code><i class="key">fn</i> gcd(a: <i class="type">i64</i>, b: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
     <i class="key">if</i> b == <i class="num">0</i> {
         <i class="key">return</i> a
