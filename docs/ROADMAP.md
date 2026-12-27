@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Arrays and structures.** Needs an RFC. Fixed size, no heap. *Finished when* a bounds error stops with a position, and Mend Bench has a program that uses them.
+1. **Arrays and structures.** Fixed size, no heap, as proposed in [RFC 0002](rfcs/0002-arrays-and-structures.md). *Finished when* a bounds error stops with a position, and Mend Bench has a program that uses them.
 
 **Next**
 

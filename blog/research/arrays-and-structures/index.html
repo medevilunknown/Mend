@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0002 · Arrays and structures · Mend and Anvil</title>
+<meta name="description" content="RFC 0002 · Arrays and structures, from the Mend repository.">
+<meta property="og:title" content="RFC 0002 · Arrays and structures">
+<meta property="og:description" content="RFC 0002 · Arrays and structures, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0002-arrays-and-structures">RFC 0002 · Arrays and structures</h1>
+<p>Status: Draft · Date: 2026-12-28</p>
+<p>Nothing here is implemented. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/6">issue 6</a>.</p>
+<h2 id="problem">Problem</h2>
+<p>A Mend program can hold a fixed number of whole numbers, each with its own name. It cannot hold a table, a list of points or the state of a game. Finding all primes below a million with a sieve is impossible, and so is almost every real program.</p>
+<p>Other languages solve this and add two problems that Mend exists to avoid: reading outside an array, and copies that nobody sees.</p>
+<h2 id="proposal">Proposal</h2>
+<p>Arrays and structures of fixed size, without a heap and without references.</p>
+<pre tabindex="0" data-language="rust"><code>struct Point { x: <i class="type">i64</i>, y: <i class="type">i64</i> }
+
+<i class="key">fn</i> mirrored(p: Point) -&gt; Point {
+    <i class="key">return</i> Point(x: -p.x, y: p.y)
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> composite = [<i class="num">1000</i> of <i class="key">false</i>]
+    <i class="key">let</i> <i class="key">mut</i> count = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">2</i>
+    <i class="key">while</i> i &lt; composite.len {
+        <i class="key">if</i> !composite[i] {
+            count = count + <i class="num">1</i>
+            <i class="key">let</i> <i class="key">mut</i> k = i * i
+            <i class="key">while</i> k &lt; composite.len {
+                composite[k] = <i class="key">true</i>
+                k = k + i
+            }
+        }
+        i = i + <i class="num">1</i>
+    }
+    <i class="key">print</i>(count)
+
+    <i class="key">let</i> corners = [Point(x: <i class="num">0</i>, y: <i class="num">0</i>), Point(x: <i class="num">3</i>, y: <i class="num">4</i>)]
+    <i class="key">print</i>(mirrored(corners[<i class="num">1</i>]).x)
+}</code></pre>
+<p>This would print <code>168</code> and <code>-3</code>.</p>
+<h3 id="syntax">Syntax</h3>
+<div class="scroll" tabindex="0"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><code>[8 of i64]</code></td><td>The type: eight <code>i64</code> values. The length is a positive integer literal</td></tr><tr><td><code>[1, 2, 3]</code></td><td>An array with these elements. All have the same type</td></tr><tr><td><code>[8 of 0]</code></td><td>An array with eight copies of one value</td></tr><tr><td><code>a[i]</code>, <code>a[i] = 5</code></td><td>Read, and write if <code>a</code> is <code>let mut</code>. <code>i</code> is an <code>i64</code></td></tr><tr><td><code>a.len</code></td><td>The length, known when compiling</td></tr><tr><td><code>struct Point { x: i64, y: i64 }</code></td><td>A structure, declared next to functions. <code>struct</code> becomes a reserved word</td></tr><tr><td><code>Point(x: 1, y: 2)</code></td><td>A value. Every field once, by name, in any order. Evaluated in the order written</td></tr><tr><td><code>p.x</code>, <code>p.x = 5</code></td><td>Read, and write if <code>p</code> is <code>let mut</code></td></tr></tbody></table></div>
+<p>They can be nested: <code>game.players[2].score = 10</code>. A structure cannot contain itself. A structure and a function cannot share a name.</p>
+<p><code>[8 of i64]</code> is not <code>[i64; 8]</code> as in Rust, because Mend has no semicolons and explains so when you type one. <code>Point(x: 1)</code> is not <code>Point { x: 1 }</code>, because <code>if p == Point { ...</code> would be ambiguous.</p>
+<h3 id="values">Values</h3>
+<p>An array or structure is a value like <code>i64</code>. <code>let b = a</code> makes <code>b</code> independent of <code>a</code>. Two names never refer to the same data, so there is nothing to track and nothing can dangle.</p>
+<p><strong>Passing to a function never copies.</strong> Parameters cannot be assigned and there are no references, so the function cannot change the value and nobody else can change it during the call. The compiler passes an address, and no program can tell.</p>
+<p><code>==</code>, <code>!=</code> and <code>print</code> do not take arrays or structures at first.</p>
+<h3 id="outside-the-array">Outside the array</h3>
+<p>An index below 0 or not below the length stops the program, in every build:</p>
+<pre tabindex="0" data-language="text"><code>trap: index out of range at 4:11</code></pre>
+<p>If the index is a literal, it is an error when compiling:</p>
+<pre tabindex="0" data-language="text"><code>E0305  index 3 is outside an array of 3</code></pre>
+<h3 id="copies-are-an-effect">Copies are an effect</h3>
+<p>Some copies remain: <code>let b = a</code>, <code>b = a</code>, <code>game.board = board</code>, <code>[8 of p]</code> or <code>Pair(a: p, b: p)</code> for an existing <code>p</code>, and <code>return</code> of a value that has a name. They are easy to write without noticing. So <code>copy</code> joins the effects of <a href="/research/resource-contracts/">RFC 0001</a>:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(copy)
+<i class="key">fn</i> step(board: [<i class="num">4096</i> of <i class="type">i64</i>]) -&gt; <i class="type">i64</i> { ... }</code></pre>
+<p>A function has the effect if it, or anything it calls, copies an existing array or structure. <code>anvil effects</code> also shows the size: <code>copy of 32768 bytes at 7:13</code>. Creating a value, passing it and reading one <code>i64</code> out of it are not copies.</p>
+<p>The rule describes the source, not what the optimizer makes of it. That matches decision 004: a promise should not depend on the optimization level.</p>
+<h3 id="layout">Layout</h3>
+<p>Elements lie next to each other in order. Fields lie in the order written, aligned as in C. The compiler never reorders them. This lets a programmer reason about memory now, and lets structures cross the C boundary later.</p>
+<h3 id="large-values">Large values</h3>
+<p>A named value lives on the stack. A million <code>i64</code> values need 8 MB, which is often the whole stack. Anvil knows how much each function needs, so its check before a call has to include that amount, also for functions that call nothing, and for <code>main</code>. Such a program then stops with the existing message instead of crashing.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>[1, true]</code></td><td>E0300, type mismatch</td></tr><tr><td><code>let a: [3 of i64] = [1, 2]</code></td><td>E0300, the length is part of the type</td></tr><tr><td><code>a[0] = 1</code> where <code>a</code> is not <code>let mut</code></td><td>E0302</td></tr><tr><td><code>[1, 2, 3][3]</code></td><td>E0305, new: a literal index outside the array</td></tr><tr><td><code>Point(x: 1)</code></td><td>E0301, a field is missing</td></tr><tr><td><code>p.z</code></td><td>E0207, new: unknown field</td></tr><tr><td><code>struct A { a: A }</code></td><td>E0208, new: contains itself</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Time for index checks:</strong> too small to see in <a href="https://github.com/medevilunknown/Mend/blob/main/experiments/003">experiment 003</a>. In a sieve the C compiler removed all of them. The run was on one busy machine, so this rules out a large cost, not a few percent.</li><li><strong>Time for copies:</strong> about 0.1 µs for 8,000 bytes in the same experiment. In a function that reads one number, that was nearly all of the time.</li><li><strong>Compile time:</strong> not measured.</li><li><strong>Readers</strong> learn one keyword, two kinds of brackets and one rule: <code>=</code> copies, a call does not.</li><li><strong>Programs that use <code>struct</code> as a name</strong> stop compiling.</li></ul>
+<h2 id="what-is-left-out">What is left out</h2>
+<p>Lengths chosen while running, slices, a heap, methods, generics, enumerations, and functions that work for arrays of any length. The last one hurts: a sort must name its length. It should come with slices.</p>
+<p>A function also cannot change an array in place. It returns a new one, which costs a copy. See question 1.</p>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> Every project we would like to write in Mend needs this first.</li><li><strong>References from the start.</strong> More powerful, but it needs ownership rules to be safe. Those need <a href="https://github.com/medevilunknown/Mend/blob/main/docs/ROADMAP.md">their own RFC</a>.</li><li><strong>Copy at every call,</strong> as C does for structures. Simple to explain, slow without a warning.</li><li><strong>No check on the index,</strong> as in C. Reading other memory is undefined behaviour, and Mend has none.</li><li><strong>Wrap around or return a default.</strong> Hides the mistake.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Changing in place.</strong> A later step could be <code>fn sort(mut a: [100 of i64])</code>, called as <code>sort(mut table)</code>. The caller lends the variable and cannot use it twice in the same call. Is that enough until there is ownership? An in-place sort and a matrix product would show it.</li><li><strong>Should an index check be an effect,</strong> like <code>arithmetic</code>? Almost every function with an array would have it, so denying it is only useful once checks can be proven unnecessary.</li><li><strong>Is <code>copy</code> too strict for small structures?</strong> Copying a <code>Point</code> costs as much as two numbers. A size limit would help, but it adds a number that people must know.</li><li><strong><code>[8 of i64]</code> or something more familiar?</strong> A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could compare both.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<p>Each step lands in both Anvil versions with corpus programs and generated tests.</p>
+<ol><li>Arrays of <code>i64</code> and <code>bool</code>, index checks, passing by address, and the larger stack check</li><li>Structures and nesting</li><li>The <code>copy</code> effect</li><li>The sieve in Mend Bench, against C with and without checks</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0002-arrays-and-structures.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

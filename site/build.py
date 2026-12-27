@@ -38,7 +38,8 @@ FOOTER = [
 ]
 # Repository documents published as pages, and where links to them should go.
 DOCS = {'docs/SPEC.md': '/mend/docs/', 'docs/RESEARCH.md': '/research/',
-        'docs/rfcs/0001-resource-contracts.md': '/research/resource-contracts/'}
+        'docs/rfcs/0001-resource-contracts.md': '/research/resource-contracts/',
+        'docs/rfcs/0002-arrays-and-structures.md': '/research/arrays-and-structures/'}
 # Published before this generator existed. The HTML files stay as they were written.
 OLD_ARTICLES = [
     {'title': 'How Anvil turns a greeting into a program', 'number': '002', 'topic': 'Anvil',
