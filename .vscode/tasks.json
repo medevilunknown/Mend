@@ -1,0 +1,5 @@
+{"version":"2.0.0","tasks":[
+ {"label":"Anvil: run main.mend","type":"process","command":"python3","args":["compiler/anvil.py","run","examples/main.mend"],"group":{"kind":"build","isDefault":true},"problemMatcher":[]},
+ {"label":"Anvil: check current file","type":"process","command":"python3","args":["compiler/anvil.py","check","${file}"],"problemMatcher":[]},
+ {"label":"Anvil: test","type":"process","command":"python3","args":["-m","unittest","discover","-s","tests"],"group":"test","problemMatcher":[]}
+]}

@@ -7,9 +7,25 @@ An experimental programming language for making hidden allocations, waits and da
 
 **[Read Mend Build Notes](https://mend-build-notes.rohitkumargond129.chatgpt.site)** · [Reproduce experiment 001](experiments/001) · [Report a replication](https://github.com/medevilunknown/Mend/issues/new?template=replication.md)
 
-## What works today
+## Start with Anvil
 
-The first reproducible experiment runs in C. Mend is in the research stage. There is no released compiler or installable CLI yet. Mend source files use **`.mend`**. See [main.mend](examples/main.mend) for a syntax sketch and the [brand kit](blog/brand) for logos and icons.
+<img src="blog/brand/anvil-icon.svg" width="80" alt="Anvil compiler">
+
+**Anvil** is the bootstrap compiler for Mend. It accepts one `fn main() { ... }` containing zero or more `print("text")` calls, JSON-style string escapes and // line comments. Each call prints a newline. This prototype uses Python 3.9+ and a C11 compiler named cc on macOS or Linux. Resource checking and the planned Rust frontend are future work.
+
+```sh
+git clone https://github.com/medevilunknown/Mend.git
+cd Mend
+python3 compiler/anvil.py check examples/main.mend
+python3 compiler/anvil.py run examples/main.mend
+python3 compiler/anvil.py build examples/main.mend
+./build/main
+python3 -m unittest discover -s tests
+```
+
+Expect `Hello, Mend!` from each execution. Open the repository folder in VS Code and use **Run Build Task** (Cmd+Shift+B on Mac) for the example. See [agent instructions](AGENTS.md), [the icon sheet](blog/brand/overview.svg) and [Anvil vectors](blog/brand/anvil.svg).
+
+
 
 ## Experiments
 
