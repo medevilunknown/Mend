@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>The allocation three calls away · Mend and Anvil</title>
+<meta name="description" content="A clean-looking function starts using the heap. Can a tool find out why, and can it be sure?">
+<meta property="og:title" content="The allocation three calls away">
+<meta property="og:description" content="A clean-looking function starts using the heap. Can a tool find out why, and can it be sure?">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">003 · Experiment</p>
+<h1>The allocation three calls away</h1>
+<p class="byline">Mend project · <time datetime="2026-12-27">27 December 2026</time> · 3 min read</p>
+<p>Here is a function that moves particles in a game. It runs every frame, so it must not ask the system for memory.</p>
+<pre tabindex="0" data-language="c"><code>void update(float *x, int n) {
+  step(x, n);
+  smooth(x, n);
+}</code></pre>
+<p>Does it allocate? You cannot tell. You have to open <code>smooth</code>, which calls <code>scratch</code>, which calls <code>malloc</code>. Somebody added that last call on a quiet afternoon and every test still passed.</p>
+<p>We want Mend to catch this. Before designing anything, we tried it on C.</p>
+<h2 id="follow-the-calls">Follow the calls</h2>
+<p>The idea fits in a paragraph. List which functions each function calls. Start at <code>update</code> and walk outward, nearest calls first. If you reach <code>malloc</code>, the promise is broken, and the way you came is the explanation.</p>
+<pre tabindex="0" data-language="text"><code>VIOLATED  update_smooth
+  update.c:52 calls smooth
+    update.c:20 calls scratch
+      update.c:16 calls malloc</code></pre>
+<p>Walking nearest first means the path is as short as possible. Remembering where you have been means that recursion does not trap you in a circle.</p>
+<p>The hard part is what to say when you cannot see further. A closed library is just a name. A function pointer is not even that. We gave those their own answer: <strong>unknown</strong>. It means “I could not check”, which is different from “I found a problem”.</p>
+<h2 id="do-not-trust-it-yet">Do not trust it yet</h2>
+<p>We wrote eight small update functions and compared three sources. One was our prototype, reading only that file. One was clang, whose <code>-Wfunction-effects</code> warning already checks a similar promise for C and C++. The third simply counted allocations while the code ran.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Function</th><th>Prototype</th><th>Clang</th><th class="number">Counted</th></tr></thead><tbody><tr><td>Works in place</td><td>verified</td><td>no warning</td><td class="number">0</td></tr><tr><td>Allocates directly</td><td>violated</td><td>warning</td><td class="number">1</td></tr><tr><td>Allocates three calls down</td><td>violated</td><td>warning</td><td class="number">1</td></tr><tr><td>Calls a library that allocates</td><td>unknown</td><td>warning</td><td class="number">1</td></tr><tr><td>Calls a library that does not</td><td>unknown</td><td>warning</td><td class="number">0</td></tr></tbody></table></div>
+<p>Two things stand out.</p>
+<p><strong>Clang found every problem.</strong> If you write C or C++, use it today. What the prototype adds is detail: the whole path instead of the first step, and a separate answer for what it could not see.</p>
+<p><strong>The two libraries look the same from outside.</strong> Only one allocates. When we let the prototype read the library’s source, both unknowns were settled correctly.</p>
+<h2 id="the-one-that-changed-its-mind">The one that changed its mind</h2>
+<p>One function allocates a buffer, never uses it, and frees it.</p>
+<pre tabindex="0" data-language="c"><code>float *unused = malloc(n * sizeof(float));
+free(unused);</code></pre>
+<p>Without optimization, the prototype says violated and we count one allocation. With <code>-O2</code>, the prototype says <strong>verified</strong>, and we count zero. Both answers are right. Clang noticed that nobody reads the buffer and deleted it.</p>
+<p>So does this function allocate? It depends on a compiler flag. That is fine for a program and bad for a promise. A teammate who builds with different settings would get a different answer about the same source.</p>
+<p>Our <a href="/research/resource-contracts/">draft proposal</a> therefore checks promises before optimization. It will reject some code whose final binary never allocates. In exchange, the answer depends only on what you wrote.</p>
+<h2 id="what-we-do-not-know">What we do not know</h2>
+<p>Eight tiny functions cannot show how often this would complain about good code in a real project. A path to <code>malloc</code> may sit behind a condition that is never true, and the tool would still object. The prototype reads C, and nothing in Mend enforces this today. Mend cannot even allocate yet.</p>
+<h2 id="run-it">Run it</h2>
+<p>You need Python 3.9 or newer and clang, on macOS or Linux. We used Apple clang 21 on an M2.</p>
+<pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
+cd Mend/experiments/002
+python3 effects.py
+python3 effects.py --with-vendor</code></pre>
+<p>The first command exits with status 1, because the broken promises are there on purpose.</p>
+<p><a href="https://github.com/medevilunknown/Mend/blob/main/experiments/002/README.md">Method, full table and limits</a> · <a href="https://github.com/medevilunknown/Mend/blob/main/experiments/002/results.csv">Data</a> · <a href="https://clang.llvm.org/docs/FunctionEffectAnalysis.html">Clang’s documentation</a></p>
+<p><strong>Next question:</strong> if a library declares that it does not allocate, how should Mend show that it is trusting someone?</p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+</body>
+</html>

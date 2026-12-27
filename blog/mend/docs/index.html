@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mend language specification · Mend and Anvil</title>
+<meta name="description" content="Mend language specification, from the Mend repository.">
+<meta property="og:title" content="Mend language specification">
+<meta property="og:description" content="Mend language specification, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/" aria-current=page>Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="mend-language-specification">Mend language specification</h1>
+<p>Version 0.1 draft, 2026-12-27. This describes what the pinned <a href="https://github.com/medevilunknown/ANVIL">Anvil</a> compiler accepts and does. It can change without notice until a release. <a href="#not-in-the-language-yet">Not in the language yet</a> lists what is missing.</p>
+<p>Every rule here is covered by a program in Anvil's <a href="https://github.com/medevilunknown/ANVIL/tree/main/tests/conformance">conformance corpus</a>.</p>
+<h2 id="source-text">Source text</h2>
+<p>A source file is UTF-8 and ends in <code>.mend</code>. Spaces, tabs, carriage returns and line feeds separate tokens and have no other meaning. A comment runs from <code>//</code> to the end of the line.</p>
+<p>An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:</p>
+<pre tabindex="0" data-language="text"><code>fn let mut print if else while return true false</code></pre>
+<p><code>i64</code>, <code>bool</code> and <code>str</code> are type names only where a type is expected. They can also name bindings.</p>
+<h2 id="grammar">Grammar</h2>
+<pre tabindex="0" data-language="text"><code>program    = function*
+function   = "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "-&gt;" type ] block
+param      = name ":" type
+type       = "i64" | "bool" | "str"
+block      = "{" statement* "}"
+
+statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
+           | name "=" expression
+           | "print" "(" expression ")"
+           | call
+           | if
+           | "while" expression block
+           | "return" [ expression ]
+if         = "if" expression block [ "else" ( if | block ) ]
+
+expression = and { "||" and }
+and        = compare { "&amp;&amp;" compare }
+compare    = sum [ ( "==" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ) sum ]
+sum        = product { ( "+" | "-" ) product }
+product    = unary { ( "*" | "/" | "%" ) unary }
+unary      = ( "-" | "!" ) unary | primary
+primary    = integer | string | "true" | "false" | name | call | "(" expression ")"
+call       = name "(" [ expression { "," expression } [ "," ] ] ")"</code></pre>
+<p>There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. <code>return</code> takes a value unless the next token is <code>}</code>. Comparisons do not chain: write <code>a &lt; b &amp;&amp; b &lt; c</code>.</p>
+<p>An implementation may limit nesting. Anvil allows 128 levels of blocks, parentheses and expression depth.</p>
+<h2 id="types-and-values">Types and values</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Type</th><th>Values</th></tr></thead><tbody><tr><td><code>i64</code></td><td>Signed 64-bit integers</td></tr><tr><td><code>bool</code></td><td><code>true</code> and <code>false</code></td></tr><tr><td><code>str</code></td><td>Immutable UTF-8 text</td></tr></tbody></table></div>
+<p>There are no implicit conversions. A function without <code>-&gt;</code> returns nothing, and its call cannot be used as a value.</p>
+<p><strong>Integer literals</strong> are decimal, without leading zeros or separators. <code>9223372036854775808</code> is valid only directly after a minus sign.</p>
+<p><strong>String literals</strong> use double quotes on one line. Escapes are <code>\&quot;</code>, <code>\\</code>, <code>\/</code>, <code>\b</code>, <code>\f</code>, <code>\n</code>, <code>\r</code>, <code>\t</code> and <code>\uXXXX</code>. Characters above U+FFFF use a surrogate pair. An unpaired surrogate is rejected. A string can contain a zero byte.</p>
+<h2 id="bindings">Bindings</h2>
+<p><code>let</code> creates a binding that cannot change. <code>let mut</code> creates one that can be assigned a value of the same type. Parameters cannot be assigned. Every binding has an initial value.</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">let</i> limit = <i class="num">10</i>
+<i class="key">let</i> <i class="key">mut</i> total: <i class="type">i64</i> = <i class="num">0</i>
+total = total + limit</code></pre>
+<p>A binding is visible from the end of its <code>let</code> to the end of its block. A name cannot repeat one that is already visible. Sibling blocks can reuse a name. Functions have separate names from bindings.</p>
+<h2 id="functions">Functions</h2>
+<p>A program has one <code>main</code>, with no parameters and no result. Functions can be called before they are defined and can be recursive. Names are unique.</p>
+<p>A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a <code>return</code>, or an <code>if</code> whose two branches both return. A <code>while</code> never counts. A statement after one that always returns is an error.</p>
+<p>A call used as a statement may discard its result.</p>
+<h2 id="evaluation">Evaluation</h2>
+<p>Operands and arguments are evaluated left to right. <code>&amp;&amp;</code> and <code>||</code> skip the right operand when the left decides the result.</p>
+<p>Arithmetic takes and returns <code>i64</code>. Ordering compares <code>i64</code>. <code>==</code> and <code>!=</code> compare two <code>i64</code> or two <code>bool</code> values. Division truncates toward zero, and the remainder has the sign of the dividend.</p>
+<p>These stop the program with a <strong>trap</strong>:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Condition</th><th>Message</th></tr></thead><tbody><tr><td>A result outside <code>i64</code>, including <code>-9223372036854775808 / -1</code> and its remainder</td><td><code>integer overflow</code></td></tr><tr><td>Division or remainder by zero</td><td><code>division by zero</code></td></tr></tbody></table></div>
+<p>A trap keeps output already printed, writes <code>trap: REASON at LINE:COLUMN</code> to standard error and exits with status 101. Traps are the same in every build.</p>
+<p><code>print</code> writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when <code>main</code> returns.</p>
+<h2 id="memory-and-undefined-behaviour">Memory and undefined behaviour</h2>
+<p>Values are copied on assignment and when passed to a function. A string copy shares its constant bytes. Nothing in the language allocates heap memory.</p>
+<p>One case is undefined: recursion deeper than the native stack. The operating system normally ends the process. Integer, division and control flow behaviour is fully defined, including loops that never finish.</p>
+<h2 id="diagnostics">Diagnostics</h2>
+<p>A rejected program produces one error with a stable code.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding</td></tr><tr><td>E0202</td><td>Unknown function</td></tr><tr><td>E0203</td><td>Duplicate function</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr></tbody></table></div>
+<h2 id="not-in-the-language-yet">Not in the language yet</h2>
+<p>Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, effects and resource contracts.</p>
+<p>Proposals live in <a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs">rfcs</a>. An accepted RFC is still not part of the language until it appears above.</p>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/SPEC.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+</body>
+</html>

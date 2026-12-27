@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Benchmarks · Mend and Anvil</title>
+<meta name="description" content="Mend compared with equivalent C programs, with every run published.">
+<meta property="og:title" content="Benchmarks">
+<meta property="og:description" content="Mend compared with equivalent C programs, with every run published.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/" aria-current=page>Benchmarks</a></nav></header>
+<main id="content" class="page">
+<h1 id="benchmarks">Benchmarks</h1>
+<p class="lead">The same three algorithms, written in Mend and in C. How much does Mend add, and how much do its overflow checks cost?</p>
+<p><figure class="chart" data-units="{&quot;cpu_ms&quot;: &quot;ms&quot;, &quot;peak_rss_kib&quot;: &quot;KiB&quot;, &quot;binary_bytes&quot;: &quot;bytes&quot;}"><div class="choices" role="group" aria-label="Metric"><button type="button" data-metric="cpu_ms" aria-pressed="true">CPU time</button><button type="button" data-metric="peak_rss_kib" aria-pressed="false">Peak memory</button><button type="button" data-metric="binary_bytes" aria-pressed="false">Executable</button></div><div aria-live="polite"><div class="group"><h3>primes</h3><div class="bar mend" data-cpu-ms="59.343" data-peak-rss-kib="1312" data-binary-bytes="33800"><span>Mend</span><i style="width:98.2%"></i><b>59.3 ms</b></div><div class="bar c-checked" data-cpu-ms="59.2285" data-peak-rss-kib="1328" data-binary-bytes="33472"><span>C, checked</span><i style="width:98.0%"></i><b>59.2 ms</b></div><div class="bar c" data-cpu-ms="60.455" data-peak-rss-kib="1328" data-binary-bytes="33432"><span>C, unchecked</span><i style="width:100.0%"></i><b>60.5 ms</b></div></div><div class="group"><h3>collatz</h3><div class="bar mend" data-cpu-ms="171.497" data-peak-rss-kib="1312" data-binary-bytes="33776"><span>Mend</span><i style="width:100.0%"></i><b>171.5 ms</b></div><div class="bar c-checked" data-cpu-ms="171.553" data-peak-rss-kib="1312" data-binary-bytes="33472"><span>C, checked</span><i style="width:100.0%"></i><b>171.6 ms</b></div><div class="bar c" data-cpu-ms="130.492" data-peak-rss-kib="1312" data-binary-bytes="33432"><span>C, unchecked</span><i style="width:76.1%"></i><b>130.5 ms</b></div></div><div class="group"><h3>fib</h3><div class="bar mend" data-cpu-ms="370.695" data-peak-rss-kib="1328" data-binary-bytes="33768"><span>Mend</span><i style="width:99.9%"></i><b>370.7 ms</b></div><div class="bar c-checked" data-cpu-ms="371.029" data-peak-rss-kib="1328" data-binary-bytes="33488"><span>C, checked</span><i style="width:100.0%"></i><b>371.0 ms</b></div><div class="bar c" data-cpu-ms="285.916" data-peak-rss-kib="1312" data-binary-bytes="33448"><span>C, unchecked</span><i style="width:77.1%"></i><b>285.9 ms</b></div></div></div><figcaption>Median of 10 runs on Apple M2, Apple clang version 21.0.0, 27 December 2026. Bars start at zero. Shorter is better. <a href="https://github.com/medevilunknown/Mend/blob/main/bench/results/2026-12-27-m2.csv">Every run</a></figcaption></figure></p>
+<p><strong>Mend</strong> stops on overflow. <strong>C, checked</strong> does the same with compiler builtins. <strong>C, unchecked</strong> is ordinary C. All use the same C compiler and <code>-O2</code>.</p>
+<p>Mend and checked C land within 1% of each other. That is the expected result, because Anvil hands similar C to the same optimizer. The gap to unchecked C is the price of the checks: about 30% on <code>collatz</code> and <code>fib</code>, and nothing measurable on <code>primes</code>. <a href="/overflow.html">What does an overflow check cost?</a> looks at why.</p>
+<h2 id="what-this-does-not-show">What this does not show</h2>
+<p>One laptop, three small integer loops. Nothing here covers memory-heavy code, text, input and output, or real applications. Instruction counts, cache misses and energy were not available to the script. We have not compared other languages.</p>
+<h2 id="run-it-yourself">Run it yourself</h2>
+<pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
+cd Mend
+python3 bench/mendbench.py --out bench/results/my-machine</code></pre>
+<p><a href="https://github.com/medevilunknown/Mend/blob/main/docs/BENCHMARKS.md">Method</a> · <a href="https://github.com/medevilunknown/Mend/tree/main/bench/workloads">Workload source</a> · <a href="https://github.com/medevilunknown/Mend/issues/new?template=replication.md">Report your results</a> · <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md">How fast is the compiler?</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+</body>
+</html>

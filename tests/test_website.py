@@ -1,0 +1,87 @@
+"""The generated site is current, its links work and its Mend programs do what it says."""
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BLOG = ROOT / 'blog'
+EXAMPLE = re.compile(r'```mend\n(.*?)```(?:\n\n```output\n(.*?)```)?', re.S)
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.links, self.ids, self.h1, self.unlabelled = [], set(), 0, []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.links += [attrs[k] for k in ('href', 'src', 'srcset') if attrs.get(k)]
+        self.ids.add(attrs.get('id'))
+        self.h1 += tag == 'h1'
+        if tag == 'img' and 'alt' not in attrs:
+            self.unlabelled.append(attrs)
+
+
+def target(page, link):
+    """The file Vercel would serve for a local link."""
+    path = BLOG / link.lstrip('/') if link.startswith('/') else page.parent / link
+    return path / 'index.html' if link.endswith('/') else path
+
+
+class Website(unittest.TestCase):
+    def test_generated_pages_are_current(self):
+        done = subprocess.run([sys.executable, str(ROOT / 'site/build.py'), '--check'], stdout=subprocess.PIPE)
+        self.assertEqual(done.returncode, 0, done.stdout.decode() + 'Run python3 site/build.py')
+
+    def test_local_links_and_anchors_exist(self):
+        pages = {p.resolve(): Page(p.read_text(encoding='utf8')) for p in BLOG.rglob('*.html')}
+        self.assertGreater(len(pages), 15)
+        for path, page in pages.items():
+            for link in page.links:
+                if re.match(r'(https?:|mailto:|data:)', link):
+                    continue
+                name, _, anchor = link.partition('#')
+                found = target(path, name).resolve() if name else path
+                with self.subTest(page=path.relative_to(BLOG.resolve()).as_posix(), link=link):
+                    self.assertTrue(found.is_file())
+                    # The playground uses its fragment to choose a view.
+                    if anchor and 'playground' not in name:
+                        self.assertIn(anchor, pages[found].ids)
+
+    def test_repository_links_point_at_real_files(self):
+        for path in BLOG.rglob('*.html'):
+            for link in Page(path.read_text(encoding='utf8')).links:
+                match = re.match(r'https://github.com/medevilunknown/Mend/(?:blob|tree)/main/([^#?]*)', link)
+                if match:
+                    self.assertTrue((ROOT / match[1]).exists(), f'{path.name}: {link}')
+
+    def test_generated_pages_have_one_heading_and_image_text(self):
+        for path in BLOG.rglob('*.html'):
+            text = path.read_text(encoding='utf8')
+            if '/assets/site.css' in text:
+                page = Page(text)
+                self.assertEqual((page.h1, page.unlabelled), (1, []), path)
+
+    def test_mend_examples_run_as_shown(self):
+        checked = 0
+        for path in sorted((ROOT / 'site').rglob('*.md')):
+            for source, expected in EXAMPLE.findall(path.read_text(encoding='utf8')):
+                with self.subTest(path.name, source=source), tempfile.TemporaryDirectory() as tmp:
+                    program = Path(tmp) / 'example.mend'
+                    program.write_text(source, encoding='utf8')
+                    done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'interpret', str(program)],
+                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                    self.assertIn(done.returncode, (0, 101), done.stdout.decode())
+                    if expected:
+                        self.assertEqual(done.stdout.decode(), expected)
+                    checked += 1
+        self.assertGreater(checked, 8)
+
+
+if __name__ == '__main__':
+    unittest.main()

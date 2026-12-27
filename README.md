@@ -11,7 +11,7 @@ An experimental programming language for making hidden allocations, waits and da
 
 <img src="blog/brand/anvil-icon.svg" width="80" alt="Anvil compiler">
 
-**[Anvil](https://github.com/medevilunknown/ANVIL)** now has its own compiler repository. This checkout includes a [pinned bootstrap](https://github.com/medevilunknown/ANVIL/commit/6e172b278bc3bf039da845570ec569d967f2372f6d1123898612f055343e6119) so you can run Mend without a second clone. It supports one main function, immutable string bindings and print calls. Try [greeting.mend](examples/greeting.mend). Use Python 3.9+ and a C11 compiler on macOS or Linux. Resource checking and the planned Rust frontend remain future work.
+**[Anvil](https://github.com/medevilunknown/ANVIL)** now has its own compiler repository. This checkout includes a [pinned bootstrap](https://github.com/medevilunknown/ANVIL/commit/110d575c2c2a8d3c2b7067729d7e81e18eca123dcbed632d02f0a843dbf1e270) so you can run Mend without a second clone. Mend has functions, recursion, `if`, `while`, `let mut`, and `i64`, `bool` and `str` values. Overflow stops the program. The [specification](docs/SPEC.md) has the rules and [status](docs/STATUS.md) lists what is missing. Use Python 3.9+ and a C11 compiler on macOS or Linux.
 
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
@@ -20,10 +20,11 @@ python3 compiler/anvil.py check examples/main.mend
 python3 compiler/anvil.py run examples/main.mend
 python3 compiler/anvil.py build examples/main.mend
 ./build/main
+python3 compiler/anvil.py run examples/primes.mend
 python3 -m unittest discover -s tests
 ```
 
-Expect `Hello, Mend!` from each execution. Open the repository folder in VS Code and use **Run Build Task** (Cmd+Shift+B on Mac) for the example. See [agent instructions](AGENTS.md), [the icon sheet](blog/brand/overview.svg) and [Anvil vectors](blog/brand/anvil.svg).
+Expect `Hello, Mend!` from the first two executions and 168 primes from the last. Open the repository folder in VS Code and use **Run Build Task** (Cmd+Shift+B on Mac) for the example. For syntax highlighting, install the [VS Code extension](editors/vscode). See [agent instructions](AGENTS.md), [the icon sheet](blog/brand/overview.svg) and [Anvil vectors](blog/brand/anvil.svg).
 
 
 
@@ -32,7 +33,13 @@ Expect `Hello, Mend!` from each execution. Open the repository folder in VS Code
 | Study | Question | Evidence |
 | --- | --- | --- |
 | [001 · Where did 16 MiB go?](experiments/001) | Why did removing a temporary array save 16 MiB of peak RAM while shrinking the executable by 32 bytes? | [30 Linux runs](experiments/001/results.csv) |
-| 002 · The hidden allocation | Can we detect a temporary allocation added inside a helper before it reaches a game loop? | Planned |
+| [002 · The hidden allocation](experiments/002) | Can we detect a temporary allocation added inside a helper before it reaches a game loop? | [Prototype for C, compared with clang and counted allocations](experiments/002/results.csv) |
+
+[Mend Bench](bench) compares Mend programs with C. [Results and limits](docs/BENCHMARKS.md).
+
+## Documentation
+
+[Specification](docs/SPEC.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) · [RFCs](docs/rfcs) · [Decisions](docs/DECISIONS.md) · [Research index](docs/RESEARCH.md) · [How Mend and Anvil fit together](docs/ARCHITECTURE.md)
 
 ## How we work
 
@@ -48,4 +55,4 @@ For the first prototype we want one checked function callable from an existing g
 
 Open an issue with a counterexample, a reproduction or an application you want tested. For a code change, include a correctness check and instructions to reproduce the result. Remove private paths and identifiers from logs.
 
-The static journal source lives in [blog](blog). The companion source and recorded data live in [experiments](experiments).
+The website is served from [blog](blog). Its page sources are in [site](site). The companion source and recorded data live in [experiments](experiments).

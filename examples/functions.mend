@@ -1,0 +1,21 @@
+// Functions, recursion and conditions.
+fn gcd(a: i64, b: i64) -> i64 {
+    if b == 0 {
+        return a
+    }
+    return gcd(b, a % b)
+}
+
+fn describe(value: i64) -> str {
+    if value == 1 {
+        return "coprime"
+    }
+    return "shares a factor"
+}
+
+fn main() {
+    let common = gcd(1071, 462)
+    print(common)
+    print(describe(common))
+    print(describe(gcd(8, 9)))
+}

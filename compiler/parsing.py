@@ -1,0 +1,232 @@
+"""Recursive descent parser. The grammar is in the Mend language specification."""
+from __future__ import annotations
+
+import sys
+
+from . import syntax as ast
+from .lexer import INT_MAX, tokenize
+from .source import Diagnostic, Span
+
+# Bounds recursion here and in every later pass over the tree.
+MAX_DEPTH = 128
+# One level costs several Python frames, so the bounded depth above can still
+# exceed the default interpreter limit of 1000.
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 5000))
+
+# Weakest first. Comparisons do not chain.
+LEVELS = (('||',), ('&&',), ('==', '!=', '<', '<=', '>', '>='), ('+', '-'), ('*', '/', '%'))
+COMPARISON = 2
+
+
+def parse(source):
+    return Parser(source).program()
+
+
+def _span(first, last):
+    return Span(first.span.start, last.span.end)
+
+
+def _show(kind):
+    return {'end': 'end of file', 'name': 'identifier'}.get(kind, kind)
+
+
+class Parser:
+    def __init__(self, source):
+        self.source = source
+        self.tokens = tokenize(source)
+        self.at = 0
+        self.token = self.tokens[0]
+        self.nesting = 0
+
+    def fail(self, message, span=None, code='E0100'):
+        raise Diagnostic(self.source, code, span or self.token.span, message)
+
+    def advance(self):
+        token = self.token
+        if token.kind != 'end':
+            self.at += 1
+            self.token = self.tokens[self.at]
+        return token
+
+    def accept(self, kind):
+        return self.advance() if self.token.kind == kind else None
+
+    def expect(self, kind):
+        if self.token.kind != kind:
+            self.fail('expected ' + _show(kind))
+        return self.advance()
+
+    def enter(self):
+        self.nesting += 1
+        if self.nesting > MAX_DEPTH:
+            self.too_deep(self.token.span)
+
+    def leave(self):
+        self.nesting -= 1
+
+    def too_deep(self, span):
+        self.fail(f'nesting exceeds {MAX_DEPTH} levels', span, 'E0101')
+
+    def program(self):
+        functions = []
+        while self.token.kind != 'end':
+            functions.append(self.function())
+        return ast.Program(Span(0, self.token.span.end), functions, self.source)
+
+    def function(self):
+        start = self.expect('fn')
+        name = self.expect('name')
+        self.expect('(')
+        params = []
+        while self.token.kind != ')':
+            param = self.expect('name')
+            self.expect(':')
+            ty = self.type()
+            params.append(ast.Param(_span(param, ty), param.value, ty))
+            if not self.accept(','):
+                break
+        self.expect(')')
+        result = self.type() if self.accept('->') else None
+        body = self.block()
+        return ast.Function(_span(start, body), name.value, name.span, params, result, body)
+
+    def type(self):
+        token = self.expect('name')
+        return ast.Type(token.span, token.value)
+
+    def block(self):
+        self.enter()
+        start = self.expect('{')
+        statements = []
+        while self.token.kind not in ('}', 'end'):
+            statements.append(self.statement())
+        end = self.expect('}')
+        self.leave()
+        return ast.Block(_span(start, end), statements)
+
+    def statement(self):
+        start = self.token
+        if self.accept('let'):
+            mutable = self.accept('mut') is not None
+            name = self.expect('name')
+            ty = self.type() if self.accept(':') else None
+            self.expect('=')
+            value = self.expression()
+            return ast.Let(_span(start, value), name.value, name.span, mutable, ty, value)
+        if self.accept('print'):
+            self.expect('(')
+            value = self.expression()
+            return ast.Print(_span(start, self.expect(')')), value)
+        if start.kind == 'if':
+            return self.conditional()
+        if self.accept('while'):
+            condition = self.expression()
+            body = self.block()
+            return ast.While(_span(start, body), condition, body)
+        if self.accept('return'):
+            if self.token.kind == '}':
+                return ast.Return(start.span, None)
+            value = self.expression()
+            return ast.Return(_span(start, value), value)
+        if self.accept('name'):
+            if self.token.kind == '(':
+                call = self.call(start)
+                return ast.CallStatement(call.span, call)
+            if not self.accept('='):
+                self.fail('expected = or ( after identifier')
+            value = self.expression()
+            return ast.Assign(_span(start, value), start.value, start.span, value)
+        self.fail('expected a statement or }')
+
+    def conditional(self):
+        start = self.expect('if')
+        condition = self.expression()
+        then = self.block()
+        last, otherwise = then, None
+        if self.accept('else'):
+            if self.token.kind == 'if':
+                self.enter()
+                nested = self.conditional()
+                self.leave()
+                otherwise = ast.Block(nested.span, [nested])
+            else:
+                otherwise = self.block()
+            last = otherwise
+        return ast.If(_span(start, last), condition, then, otherwise)
+
+    # Expression methods return (node, tree depth). Operator chains build deep
+    # trees without recursion, so nesting alone does not bound later passes.
+    def expression(self):
+        return self.binary(0)[0]
+
+    def binary(self, level):
+        if level == len(LEVELS):
+            return self.unary()
+        left, depth = self.binary(level + 1)
+        while self.token.kind in LEVELS[level]:
+            op = self.advance().kind
+            right, right_depth = self.binary(level + 1)
+            left = ast.Binary(_span(left, right), op, left, right)
+            depth = max(depth, right_depth) + 1
+            if depth > MAX_DEPTH:
+                self.too_deep(left.span)
+            if level == COMPARISON:
+                if self.token.kind in LEVELS[level]:
+                    self.fail('comparisons cannot be chained, use && or parentheses')
+                break
+        return left, depth
+
+    def unary(self):
+        start = self.token
+        if start.kind == '-' and self.tokens[self.at + 1].kind == 'int':
+            self.advance()
+            number = self.advance()
+            return ast.Int(_span(start, number), -number.value), 1
+        if start.kind not in ('-', '!'):
+            return self.primary()
+        self.advance()
+        self.enter()
+        operand, depth = self.unary()
+        self.leave()
+        if depth >= MAX_DEPTH:
+            self.too_deep(start.span)
+        return ast.Unary(_span(start, operand), start.kind, operand), depth + 1
+
+    def primary(self):
+        token = self.token
+        if self.accept('int'):
+            if token.value > INT_MAX:
+                self.fail('integer literal does not fit in i64', token.span, 'E0003')
+            return ast.Int(token.span, token.value), 1
+        if self.accept('string'):
+            return ast.Str(token.span, token.value), 1
+        if self.accept('true') or self.accept('false'):
+            return ast.Bool(token.span, token.kind == 'true'), 1
+        if self.accept('name'):
+            if self.token.kind == '(':
+                return self.call(token), self.call_depth
+            return ast.Name(token.span, token.value), 1
+        if self.accept('('):
+            self.enter()
+            result = self.binary(0)
+            self.leave()
+            self.expect(')')
+            return result
+        self.fail('expected an expression')
+
+    def call(self, name):
+        self.enter()
+        self.expect('(')
+        args, depth = [], 0
+        while self.token.kind != ')':
+            value, value_depth = self.binary(0)
+            args.append(value)
+            depth = max(depth, value_depth)
+            if not self.accept(','):
+                break
+        end = self.expect(')')
+        self.leave()
+        if depth >= MAX_DEPTH:
+            self.too_deep(name.span)
+        self.call_depth = depth + 1
+        return ast.Call(_span(name, end), name.value, name.span, args)

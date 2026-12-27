@@ -1,0 +1,28 @@
+// Count primes by trial division. Bindings only change when marked mut.
+fn is_prime(n: i64) -> bool {
+    if n < 2 {
+        return false
+    }
+    let mut divisor = 2
+    while divisor * divisor <= n {
+        if n % divisor == 0 {
+            return false
+        }
+        divisor = divisor + 1
+    }
+    return true
+}
+
+fn main() {
+    let limit = 1000
+    let mut count = 0
+    let mut n = 0
+    while n < limit {
+        if is_prime(n) {
+            count = count + 1
+        }
+        n = n + 1
+    }
+    print("primes below 1000")
+    print(count)
+}
