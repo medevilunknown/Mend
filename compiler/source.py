@@ -11,28 +11,51 @@ class Span(NamedTuple):
     end: int
 
 
+# More would scroll the first ones away. JSON output lists every error.
+MAX_SHOWN = 20
+
+
 class Diagnostic(ValueError):
-    """A rejected program. str() is line:column: message."""
+    """A rejected program. str() is line:column: message.
+
+    Describes the first error. The checker can find more, which are in others.
+    """
 
     def __init__(self, source, code, span, message, notes=()):
         self.source, self.code, self.span = source, code, span
         self.message, self.notes = message, notes
+        self.others = []
         self.position = source.position(span.start)
         super().__init__('%d:%d: %s' % (*self.position, message))
 
+    @property
+    def errors(self):
+        return [self, *self.others]
+
     def render(self):
+        """Show every error, up to a limit."""
+        parts = [error._quoted() for error in self.errors[:MAX_SHOWN]]
+        hidden = len(self.errors) - len(parts)
+        if hidden:
+            parts.append(f'{hidden} more error' + 's' * (hidden > 1))
+        return '\n\n'.join(parts)
+
+    def _quoted(self):
         parts = [self.source.quote(self.span, f'error[{self.code}]: {self.message}')]
         parts += [self.source.quote(span, 'note: ' + text) for span, text in self.notes]
         return '\n'.join(parts)
 
     def to_json(self):
-        def entry(span, message):
+        return {'schema': 'anvil-diagnostic/1', 'file': self.source.name,
+                'errors': [error._entry() for error in self.errors]}
+
+    def _entry(self):
+        def place(span, message):
             line, column = self.source.position(span.start)
             return {'message': message, 'line': line, 'column': column,
                     'span': self.source.byte_span(span)}
-        return {'schema': 'anvil-diagnostic/0', 'severity': 'error', 'code': self.code,
-                'file': self.source.name, **entry(self.span, self.message),
-                'notes': [entry(span, text) for span, text in self.notes]}
+        return {'severity': 'error', 'code': self.code, **place(self.span, self.message),
+                'notes': [place(span, text) for span, text in self.notes]}
 
 
 class Source:
