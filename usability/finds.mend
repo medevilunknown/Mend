@@ -1,0 +1,19 @@
+fn clamp(n: i64, most: i64) -> i64 {
+    if n > most {
+        return report(n, most)
+    }
+    return n
+}
+
+fn report(n: i64, most: i64) -> i64 {
+    return limit(most)
+}
+
+fn limit(most: i64) -> i64 {
+    print("limit reached")
+    return most
+}
+
+fn main() {
+    print(clamp(25, 10))
+}

@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -59,6 +60,39 @@ class Workloads(unittest.TestCase):
         for path in sorted((ROOT / 'bench/workloads').glob('*.mend')):
             with self.subTest(path.name):
                 subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'check', str(path)], check=True)
+
+
+class Usability(unittest.TestCase):
+    """The tasks must start out broken and be solvable as the instructions say."""
+    folder = ROOT / 'usability'
+    solutions = {
+        'fix-names': ('error[E0302]', '30\n', [('let total', 'let mut total'), ('duoble', 'double'), ('totl', 'total')]),
+        'fix-types': ('error[E0100]', 'true\n', [('low < n < high', 'low < n && n < high'), ('true\n    }', 'true\n    }\n    return false'),
+                                                ('between(1, 5)', 'between(1, 3, 5)')]),
+        'stops': ('too many nested calls', '24\n', [('return n *', 'if n < 2 { return 1 } return n *')]),
+        'finds': ('', '10\n', [('    print("limit reached")\n', '')]),
+    }
+
+    def run_text(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'task.mend'
+            path.write_text(text, encoding='utf8')
+            return subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'run', str(path)],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+
+    def test_tasks_are_broken_and_solvable(self):
+        self.assertEqual({p.stem for p in self.folder.glob('*.mend')}, set(self.solutions))
+        for name, (problem, output, changes) in self.solutions.items():
+            with self.subTest(name):
+                text = (self.folder / f'{name}.mend').read_text(encoding='utf8')
+                before = self.run_text(text)
+                self.assertIn(problem, before.stderr)
+                self.assertNotEqual(before.stdout, output)
+                for old, new in changes:
+                    self.assertEqual(text.count(old), 1, old)
+                    text = text.replace(old, new)
+                after = self.run_text(text)
+                self.assertEqual((after.stdout, after.stderr), (output, ''))
 
 
 if __name__ == '__main__':
