@@ -50,6 +50,7 @@ mv app.partial app</code></pre>
 <h2 id="the-same-lesson-twice">The same lesson twice</h2>
 <p>For <code>run</code>, the Rust version puts the program in a temporary folder. We tried to be tidy and deleted the folder as soon as the program had started. On this Mac, programs were killed again, this time because their file was gone too early. The existing tests caught that within seconds. Now the folder stays until the program ends.</p>
 <p>There is a price. If you interrupt <code>anvil run</code> with Ctrl-C, the Rust version leaves that folder behind. We would rather have that than a program that sometimes does not start.</p>
+<p><strong>Update, later the same day:</strong> we no longer have to choose. A small helper process now waits for <code>anvil</code> to end and then removes the folder. Ctrl-C does not reach the helper, so it can still clean up. <a href="https://github.com/medevilunknown/ANVIL/pull/16">The change</a></p>
 <h2 id="building-with-the-rust-version">Building with the Rust version</h2>
 <p>It has the same commands as the Python version, except the interpreter, and you need <a href="https://www.rust-lang.org/tools/install">Rust</a> to build it:</p>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/ANVIL.git

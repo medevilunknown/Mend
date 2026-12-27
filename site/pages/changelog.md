@@ -18,6 +18,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 16](https://github.com/medevilunknown/ANVIL/pull/16)
+
+- Fixed: interrupting `anvil run` in the Rust version left a temporary folder behind
+
 **Anvil** · [pull request 15](https://github.com/medevilunknown/ANVIL/pull/15)
 
 - Recursion that is too deep [stops with a message](/too-deep.html) and keeps the output printed so far
