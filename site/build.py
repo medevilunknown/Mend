@@ -34,7 +34,7 @@ FOOTER = [
     ('Work', [('Notes', '/blog/'), ('Experiments', '/experiments/'), ('Research', '/research/'),
               ('Benchmarks', '/benchmarks/')]),
     ('Project', [('Roadmap', '/roadmap/'), ('Changelog', '/changelog/'), ('Brand', '/brand/'),
-                 ('Discuss', 'https://github.com/medevilunknown/Mend/issues')]),
+                 ('Issues', 'https://github.com/medevilunknown/Mend/issues')]),
 ]
 # Repository documents published as pages, and where links to them should go.
 DOCS = {'docs/SPEC.md': '/mend/docs/', 'docs/RESEARCH.md': '/research/',

@@ -81,7 +81,9 @@ Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/
 
 ## Contribute
 
-The most useful things are a counterexample, a rerun of an experiment on your machine, or a real program with a cost you could not see. Open an issue for any of them. For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
+The most useful things are a counterexample, a rerun of an experiment on your machine, or a real program with a cost you could not see. Open an issue for any of them. Known problems and open questions are listed as issues for [Mend](https://github.com/medevilunknown/Mend/issues) and [Anvil](https://github.com/medevilunknown/ANVIL/issues). To start small, look for [good first issue](https://github.com/medevilunknown/ANVIL/labels/good%20first%20issue) or [help wanted](https://github.com/medevilunknown/ANVIL/labels/help%20wanted).
+
+For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
 
 No license has been chosen yet, so there is no general permission to reuse the code.
 
