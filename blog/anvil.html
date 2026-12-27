@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Anvil turns a greeting into a program · Mend</title><link rel="icon" href="brand/favicon.svg"><link rel="stylesheet" href="journal.css">
+<header><a href="./"><img width="122" src="brand/mend-ink.svg" alt="Mend"></a><a href="./">← All notes</a></header>
+<article><small>002 · COMPILER &nbsp; / &nbsp; 27 DEC 2026</small>
+<h1>How Anvil turns a greeting into a program</h1>
+<p>Here’s a small puzzle. This Mend program gives a string a name. If you inspect the C code Anvil generates, that name is gone. Where did it go?</p>
+<pre>fn main() {
+    let greeting = "Hello from Anvil!"
+    print(greeting)
+    print("Mend → C11 → native")
+}</pre>
+<h2>Try it first</h2>
+<p>On macOS or Linux, use Python 3.9 or newer. The last two commands also need a C11 compiler called <code>cc</code>.</p>
+<pre>git clone https://github.com/medevilunknown/ANVIL.git
+cd ANVIL
+git switch --detach 6e172b2
+python3 compiler/anvil.py check examples/greeting.mend
+python3 compiler/anvil.py emit-c examples/greeting.mend
+python3 compiler/anvil.py build examples/greeting.mend
+./build/greeting</pre>
+<h2>A name the compiler can forget</h2>
+<p>In this early version of Mend, a name can only be bound to a fixed string. Anvil keeps a table while reading the program. When it sees <code>print(greeting)</code>, it looks up the value immediately. The remaining work fits in a list of two things to print, in order.</p>
+<p>That list is the compiler’s intermediate representation. We can throw away the spelling of <code>greeting</code> because nothing else in this program needs it. Try renaming it in both places and comparing the output of <code>emit-c</code>.</p>
+<h2>Why all those backslashes?</h2>
+<p>The first byte of “Hello” is printed in the C source as <code>\110</code>. That’s the number 72 written in base eight, the byte for H. Anvil writes each byte this way so quotes and backslashes in your greeting stay ordinary data. The generated program uses an explicit byte count, so even a zero byte inside a string won’t cut the greeting short.</p>
+<h2>Who creates the executable?</h2>
+<p>Anvil passes that C program to the system compiler. Run the binary and you’ll see:</p>
+<pre>Hello from Anvil!
+Mend → C11 → native</pre>
+<p>Try moving the first print above the binding. The check now fails before the system compiler runs. That boundary matters for our next question. Can Anvil explain which line caused an I/O operation after it has discarded the original name?</p>
+<p><a href="https://github.com/medevilunknown/ANVIL/blob/6e172b278bc3bf039da845570ec569d967f2372f6d1123898612f055343e6119/compiler/anvil.py">Read the compiler at this revision ↗</a></p>
+<p><a href="memory.html">Previous · Where did 16 MiB go?</a></p></article></html>
