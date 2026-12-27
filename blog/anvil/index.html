@@ -19,7 +19,7 @@
 <main id="content" class="page">
 <h1 id="anvil">Anvil</h1>
 <p class="lead">Anvil checks a Mend program, turns it into a small typed representation and hands C to your system’s compiler. You can stop at any stage and look at the result.</p>
-<div class="diagram" tabindex="0"><img src="/brand/anvil-pipeline.svg" alt="Source becomes a syntax tree, checked types, IR and C11. The interpreter runs the checked tree, the C becomes a native program, and both must print the same bytes. The first three stages exist in Python and Rust."></div>
+<div class="diagram" tabindex="0"><img src="/brand/anvil-pipeline.svg" alt="Source becomes a syntax tree, checked types, IR and C11. The interpreter runs the checked tree, the C becomes a native program, and both must print the same bytes. Every stage exists in Python and Rust."></div>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/ANVIL.git
 cd ANVIL
 python3 compiler/anvil.py run examples/primes.mend</code></pre>
@@ -27,11 +27,15 @@ python3 compiler/anvil.py run examples/primes.mend</code></pre>
 <p><a href="/playground/#ir">See the stages in your browser</a> · <a href="/anvil/architecture/">Read the architecture</a> · <a href="https://github.com/medevilunknown/ANVIL">Source on GitHub</a></p>
 <h2 id="how-we-check-it">How we check it</h2>
 <p>Each program in the test corpus runs four ways: in an interpreter, and as native code with three different build settings. All four must print the same bytes. A generator also writes random programs and compares the interpreter with native code. 150 of them agreed on 27 December 2026.</p>
-<p>The lexer, parser and type checker also exist in Rust. They must produce exactly the same trees, types and errors as the Python version. They are the first half of a faster compiler and are not used to build programs yet. <a href="/two-checkers.html">How the port is tested</a></p>
+<h2 id="two-versions">Two versions</h2>
+<p>Anvil exists in Python and in Rust. The Python version runs without a build step, so it is the one Mend includes and the one this site’s playground uses. The Rust version is faster and has to give the same errors, types and C, byte for byte. <a href="/two-checkers.html">How that is tested</a></p>
+<p>From source to C, including starting the process, on an Apple M2:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th class="number">Lines</th><th class="number">Python</th><th class="number">Rust</th></tr></thead><tbody><tr><td class="number">252</td><td class="number">49.3 ms</td><td class="number">3.2 ms</td></tr><tr><td class="number">10,002</td><td class="number">196.1 ms</td><td class="number">25.8 ms</td></tr></tbody></table></div>
+<p>Your system’s C compiler then takes about 500 ms for the larger file, whichever version you use. There are no ready-made downloads yet. To <a href="https://github.com/medevilunknown/ANVIL#the-rust-version">build the Rust version</a> you need Rust installed.</p>
 <h2 id="limits">Limits</h2>
-<ul><li>One error at a time</li><li>macOS and Linux only</li><li>No optimizer of its own. The C compiler does that work</li><li>C is the only backend</li></ul>
+<ul><li>One error at a time (<a href="https://github.com/medevilunknown/ANVIL/issues/7">issue 7</a>)</li><li>Recursion that is too deep crashes without a message (<a href="https://github.com/medevilunknown/ANVIL/issues/6">issue 6</a>)</li><li>macOS and Linux only. Windows is <a href="https://github.com/medevilunknown/ANVIL/issues/11">untested</a></li><li>No optimizer of its own. The C compiler does that work</li><li>C is the only backend</li></ul>
 <p><a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md">Status in detail</a> · <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md">Compiler speed</a></p>
 </main>
-<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
 </body>
 </html>

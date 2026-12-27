@@ -18,9 +18,14 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · pull requests [3](https://github.com/medevilunknown/ANVIL/pull/3), [4](https://github.com/medevilunknown/ANVIL/pull/4) and [5](https://github.com/medevilunknown/ANVIL/pull/5)
+
+- The Rust version checks, builds and runs programs, with C identical to the Python version’s
+- Fixed: on macOS, a program rebuilt while the old one was running was [killed at launch](/killed-program.html)
+
 **Anvil** · [pull request 2](https://github.com/medevilunknown/ANVIL/pull/2)
 
-- A type checker in Rust, tested against the Python version. It does not build programs yet
+- A type checker in Rust, tested against the Python version
 - A new README with a diagram of the compiler
 
 **Anvil** · [pull request 1](https://github.com/medevilunknown/ANVIL/pull/1)

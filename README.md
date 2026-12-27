@@ -74,15 +74,19 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | --- | --- |
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/110d575c2c2a8d3c2b7067729d7e81e18eca123dcbed632d02f0a843dbf1e270) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8776bfe18127729ef9675bd805908ed0df6d3a67afdf8210df9fbd12cd613870) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.
 
 ## Contribute
 
-The most useful things are a counterexample, a rerun of an experiment on your machine, or a real program with a cost you could not see. Open an issue for any of them. For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
+The most useful things are a counterexample, a rerun of an experiment on your machine, or a real program with a cost you could not see. Open an issue for any of them. Known problems and open questions are listed as issues for [Mend](https://github.com/medevilunknown/Mend/issues) and [Anvil](https://github.com/medevilunknown/ANVIL/issues). To start small, look for [good first issue](https://github.com/medevilunknown/ANVIL/labels/good%20first%20issue) or [help wanted](https://github.com/medevilunknown/ANVIL/labels/help%20wanted).
 
-No license has been chosen yet, so there is no general permission to reuse the code.
+For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
+
+## License
+
+[Apache License 2.0](LICENSE) with the [LLVM exception](EXCEPTION.txt). You can use, change and share the code, also commercially, if you keep the license and notices. Programs you compile are yours: the exception covers the small runtime that Anvil puts into them. Unless you say otherwise, contributions you send in are under the same terms.
 
 <sub>[Build notes](https://mend-build-notes.rohitkumargond129.chatgpt.site) · [Brand assets](blog/brand) · [For coding agents](AGENTS.md)</sub>

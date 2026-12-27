@@ -73,6 +73,19 @@ class Anvil(unittest.TestCase):
         self.assertEqual(done.stdout, b'build/greeting\n')
         self.assertEqual(subprocess.check_output([str(self.tmp / 'build/greeting')]).decode(), EXAMPLES['greeting'])
 
+    def test_rebuild_while_the_old_program_runs(self):
+        path = self.write('fn main() { while true {} }')
+        anvil('build', path, cwd=self.tmp)
+        old = subprocess.Popen([str(self.tmp / 'build/test')])
+        self.addCleanup(old.wait)
+        self.addCleanup(old.kill)
+        self.write('fn main() { print("new") }')
+        done = anvil('build', path, cwd=self.tmp)
+        self.assertEqual((done.returncode, done.stderr), (0, b''))
+        self.assertEqual(subprocess.check_output([str(self.tmp / 'build/test')]), b'new\n')
+        self.assertIsNone(old.poll())
+        self.assertEqual([p.name for p in (self.tmp / 'build').iterdir()], ['test'])
+
     def test_machine_readable_ir(self):
         done = anvil('emit-ir', 'examples/main.mend', '--json')
         data = json.loads(done.stdout)

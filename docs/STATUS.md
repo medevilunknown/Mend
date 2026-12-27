@@ -12,4 +12,4 @@ Updated 2026-12-27. Mend is experimental and has no release.
 | Website | [Static pages and a browser playground](../blog). Deployment is tracked separately |
 | `mend` command, packages, standard library, formatter, linter, debugger | Not started |
 
-No license has been chosen for either repository. Until there is one, others have no clear permission to reuse the code.
+Mend and Anvil are under the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).
