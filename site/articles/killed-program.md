@@ -9,7 +9,7 @@ The Rust version of Anvil can now build and run Mend programs by itself. While w
 
 ```text
 build/t
-zsh: killed     ./build/t
+zsh: killed     build/t
 ```
 
 No output and no error from Anvil. The new program was killed before it did anything.

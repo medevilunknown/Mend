@@ -22,7 +22,7 @@
 <p class="byline">Mend project · <time datetime="2026-12-27">27 December 2026</time> · 3 min read</p>
 <p>The Rust version of Anvil can now build and run Mend programs by itself. While writing its <code>build</code> command we tried something ordinary: start a program that never ends, change the source, build again, run the new one.</p>
 <pre tabindex="0" data-language="text"><code>build/t
-zsh: killed     ./build/t</code></pre>
+zsh: killed     build/t</code></pre>
 <p>No output and no error from Anvil. The new program was killed before it did anything.</p>
 <h2 id="it-was-not-the-new-compiler">It was not the new compiler</h2>
 <p>The Python version of Anvil did the same thing. It had done so since we added <code>build</code>, and nobody had rebuilt a program while it was running. So we took Anvil out of the picture. Two small C programs are enough:</p>
