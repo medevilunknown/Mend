@@ -15,6 +15,8 @@ EXAMPLES = {
     'functions': '21\nshares a factor\ncoprime\n',
     'primes': 'primes below 1000\n168\n',
 }
+NO_COMPILER = ('anvil: cannot find the C compiler missing-compiler. Install one (macOS: xcode-select --install, '
+               'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc\n')
 
 
 def anvil(*args, **kwargs):
@@ -115,8 +117,7 @@ class Anvil(unittest.TestCase):
             self.assertEqual(done.returncode, 1)
             self.assertNotIn(b'Traceback', done.stderr)
         done = anvil('run', 'examples/main.mend', '--cc', 'missing-compiler')
-        self.assertEqual(done.returncode, 1)
-        self.assertNotIn(b'Traceback', done.stderr)
+        self.assertEqual((done.returncode, done.stderr.decode()), (1, NO_COMPILER))
 
 
 if __name__ == '__main__':

@@ -78,7 +78,7 @@ It prints the path of a `.vsix` file. In VS Code, open the Command Palette with 
 
 | You see | Do this |
 | --- | --- |
-| `No such file or directory: 'cc'` | There is no C compiler. Repeat step 1, or run `python3 compiler/anvil.py interpret first.mend`, which does not need one |
+| `cannot find the C compiler cc` | Repeat step 1, or run `python3 compiler/anvil.py interpret first.mend`, which does not need one |
 | `git: command not found` | Repeat step 1 |
 | Anything else | [Open an issue](https://github.com/medevilunknown/Mend/issues/new) with the message and your system. If you got stuck, the guide is wrong, not you |
 
