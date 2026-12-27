@@ -18,7 +18,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Anvil
 
-1. Move the checker to Rust, then the rest of the pipeline
+1. Move the typed representation and C output to Rust, so that the Rust compiler can build programs
 2. Report more than one error at a time
 3. Track effects through calls
 4. Compare an LLVM backend with the C one

@@ -7,6 +7,8 @@ description: What the Anvil compiler does today, how to use it and how it is tes
 
 <p class="lead">Anvil checks a Mend program, turns it into a small typed representation and hands C to your system’s compiler. You can stop at any stage and look at the result.</p>
 
+<div class="diagram" tabindex="0"><img src="/brand/anvil-pipeline.svg" alt="Source becomes a syntax tree, checked types, IR and C11. The interpreter runs the checked tree, the C becomes a native program, and both must print the same bytes. The first three stages exist in Python and Rust."></div>
+
 ```sh
 git clone https://github.com/medevilunknown/ANVIL.git
 cd ANVIL
@@ -28,7 +30,7 @@ python3 compiler/anvil.py run examples/primes.mend
 
 Each program in the test corpus runs four ways: in an interpreter, and as native code with three different build settings. All four must print the same bytes. A generator also writes random programs and compares the interpreter with native code. 150 of them agreed on 27 December 2026.
 
-A new lexer and parser in Rust must produce exactly the same trees and errors as the Python version. It is the first piece of a faster compiler and is not used to build programs yet.
+The lexer, parser and type checker also exist in Rust. They must produce exactly the same trees, types and errors as the Python version. They are the first half of a faster compiler and are not used to build programs yet. [How the port is tested](/two-checkers.html)
 
 ## Limits
 

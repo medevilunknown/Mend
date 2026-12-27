@@ -18,6 +18,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 2](https://github.com/medevilunknown/ANVIL/pull/2)
+
+- A type checker in Rust, tested against the Python version. It does not build programs yet
+- A new README with a diagram of the compiler
+
 **Anvil** · [pull request 1](https://github.com/medevilunknown/ANVIL/pull/1)
 
 - Functions, recursion, conditions, loops and `let mut`

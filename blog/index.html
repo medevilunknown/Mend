@@ -19,20 +19,50 @@
 <main id="content" class="page">
 <h1 id="see-what-your-code-costs">See what your code costs</h1>
 <p class="lead">Mend is a programming language that aims to make memory, waiting and data movement visible. Anvil is the compiler behind it. Both are early, and everything we claim here can be run again.</p>
-<div class="products"><a class="product" href="/mend/"><div class="mark"><img src="/brand/knot-ink.svg" alt=""></div><h2>Mend</h2><p>The language. Functions, strict types and arithmetic that stops instead of giving a wrong answer.</p><b>Explore the language</b></a><a class="product dark" href="/anvil/"><div class="mark"><span class="anvil"></span></div><h2>Anvil</h2><p>The compiler. Follow a program from source text to a typed representation, C and a native binary.</p><b>Look inside the compiler</b></a></div>
-<h2 id="a-small-program">A small program</h2>
-<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
+<p class="actions"><a href="/playground/">Open the playground</a><a href="/mend/learn/">Learn Mend</a></p>
+<div class="products"><a class="product" href="/mend/"><div class="mark"><svg viewBox="110 195 400 200" aria-hidden="true"><path d="M-900 275H215Q252 275 275 311C228 327 177 321 70 321H-900Z M158 270C189 207 262 201 321 291L280 309Q254 270 216 270Z M297 254C451 164 501 366 371 378Q340 380 313 357C371 335 397 326 388 297Q379 269 345 282L326 289Q313 268 297 254Z M158 326C253 329 248 323 349 286Q378 275 384 301C391 326 353 334 295 360C225 393 171 370 158 326Z M441 275H1500V321H446Q451 299 441 275Z"/></svg></div><h2>Mend</h2><p>The language. Functions, strict types and arithmetic that stops instead of giving a wrong answer.</p><b>Explore the language</b></a><a class="product dark" href="/anvil/"><div class="mark"><svg viewBox="-20 0 340 185" aria-hidden="true"><path d="M4 41H102V28H294V78H264Q215 79 215 112Q215 145 261 157L274 160V182H208Q198 164 167 164Q136 164 126 182H60V160L73 157Q119 145 119 113Q119 97 95 94Q34 86 4 41Z M-900 182H1300V185H-900Z"/></svg></div><h2>Anvil</h2><p>The compiler. Follow a program from source text to a typed representation, C and a native binary.</p><b>Look inside the compiler</b></a></div>
+<h2 id="a-small-program-inside-and-out">A small program, inside and out</h2>
+<div class="pair"><div><p>What you write</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> next(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">if</i> n % <i class="num">2</i> == <i class="num">0</i> { <i class="key">return</i> n / <i class="num">2</i> }
+    <i class="key">return</i> n * <i class="num">3</i> + <i class="num">1</i>
+}
+
+<i class="key">fn</i> main() {
     <i class="key">let</i> <i class="key">mut</i> n = <i class="num">27</i>
     <i class="key">let</i> <i class="key">mut</i> steps = <i class="num">0</i>
     <i class="key">while</i> n != <i class="num">1</i> {
-        <i class="key">if</i> n % <i class="num">2</i> == <i class="num">0</i> { n = n / <i class="num">2</i> } <i class="key">else</i> { n = n * <i class="num">3</i> + <i class="num">1</i> }
+        n = next(n)
         steps = steps + <i class="num">1</i>
     }
     <i class="key">print</i>(steps)
 }</code></pre>
-<p>This counts the steps from 27 down to 1 and prints 111. Paste it into the <a href="/playground/">playground</a>, change the first number and run it in your browser.</p>
+</div><div><p>What Anvil makes of <code>next</code></p>
+<pre tabindex="0"><code>fn next($0 n: i64) -&gt; i64 {
+  b0:
+    %0: i64 = load $0                    ; 2:8
+    %1: i64 = const 2                    ; 2:12
+    %2: i64 = rem %0, %1                 ; 2:8 effects: trap
+    %3: i64 = const 0                    ; 2:17
+    %4: bool = eq %2, %3                 ; 2:8
+    branch %4, b1, b2                    ; 2:8
+  b1:
+    %5: i64 = load $0                    ; 2:28
+    %6: i64 = const 2                    ; 2:32
+    %7: i64 = div %5, %6                 ; 2:28 effects: trap
+    return %7                            ; 2:21
+  b2:
+    %8: i64 = load $0                    ; 3:12
+    %9: i64 = const 3                    ; 3:16
+    %10: i64 = mul %8, %9                ; 3:12 effects: trap
+    %11: i64 = const 1                   ; 3:20
+    %12: i64 = add %10, %11              ; 3:12 effects: trap
+    return %12                           ; 3:5
+}</code></pre>
+</div></div>
+<p>Starting from 27, it takes 111 steps to reach 1. On the right, each instruction keeps the line and column it came from, and <code>effects: trap</code> marks the arithmetic that may stop the program. Try both views in the <a href="/playground/">playground</a>.</p>
 <h2 id="latest-notes">Latest notes</h2>
-<p><div class="entries"><a class="entry" href="/overflow.html"><span>004 · Compiler</span><div><h3>What does an overflow check cost?</h3><p>Mend stops when a number gets too large. We measured the price, and in one program it was nothing.</p></div></a><a class="entry" href="/hidden-allocation.html"><span>003 · Experiment</span><div><h3>The allocation three calls away</h3><p>A clean-looking function starts using the heap. Can a tool find out why, and can it be sure?</p></div></a><a class="entry" href="/anvil.html"><span>002 · Anvil</span><div><h3>How Anvil turns a greeting into a program</h3><p>Follow a line of Mend through the first compiler, all the way to a native executable.</p></div></a></div></p>
+<p><div class="entries"><a class="entry" href="/two-checkers.html"><span>005 · Compiler</span><div><h3>Two checkers, one answer</h3><p>We rewrote Anvil’s type checker in Rust. The hard part was knowing that it was the same checker.</p></div></a><a class="entry" href="/overflow.html"><span>004 · Compiler</span><div><h3>What does an overflow check cost?</h3><p>Mend stops when a number gets too large. We measured the price, and in one program it was nothing.</p></div></a><a class="entry" href="/hidden-allocation.html"><span>003 · Experiment</span><div><h3>The allocation three calls away</h3><p>A clean-looking function starts using the heap. Can a tool find out why, and can it be sure?</p></div></a></div></p>
 <h2 id="where-things-stand">Where things stand</h2>
 <p>Mend can express small integer programs today. It has no arrays, structures, modules or heap allocation, and resource checks exist only as a <a href="/experiments/">research prototype</a>. The <a href="/roadmap/">roadmap</a> says what comes next.</p>
 </main>

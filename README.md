@@ -1,58 +1,88 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="blog/brand/mend-white.svg">
-  <img alt="Mend" width="320" src="blog/brand/mend-ink.svg">
-</picture>
+<img src="blog/brand/readme.svg" alt="Mend. See what your code costs. A small systems language, built in public." width="100%">
 
-An experimental programming language for making hidden allocations, waits and data transfers visible in performance-sensitive code.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/SPEC.md">Specification</a> ·
+  <a href="docs/STATUS.md">Status</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="experiments">Experiments</a> ·
+  <a href="https://github.com/medevilunknown/ANVIL">Anvil, the compiler</a>
+</p>
 
-**[Read Mend Build Notes](https://mend-build-notes.rohitkumargond129.chatgpt.site)** · [Reproduce experiment 001](experiments/001) · [Report a replication](https://github.com/medevilunknown/Mend/issues/new?template=replication.md)
+<p align="center">
+  <a href="https://github.com/medevilunknown/Mend/actions/workflows/test.yml"><img src="https://github.com/medevilunknown/Mend/actions/workflows/test.yml/badge.svg?branch=main" alt="Test status on main"></a>
+</p>
 
-## Start with Anvil
+A helper three calls away starts allocating memory, and your frame rate drops. Nothing in your code changed. Mend is an experimental language that aims to make such costs visible: hidden allocations, waits and data transfers.
 
-<img src="blog/brand/anvil-icon.svg" width="80" alt="Anvil compiler">
+That goal is ahead of us. Today Mend is a small, strict language that compiles to native code, next to a set of experiments that anyone can rerun.
 
-**[Anvil](https://github.com/medevilunknown/ANVIL)** now has its own compiler repository. This checkout includes a [pinned bootstrap](https://github.com/medevilunknown/ANVIL/commit/110d575c2c2a8d3c2b7067729d7e81e18eca123dcbed632d02f0a843dbf1e270) so you can run Mend without a second clone. Mend has functions, recursion, `if`, `while`, `let mut`, and `i64`, `bool` and `str` values. Overflow stops the program. The [specification](docs/SPEC.md) has the rules and [status](docs/STATUS.md) lists what is missing. Use Python 3.9+ and a C11 compiler on macOS or Linux.
+## Quick start
+
+You need Python 3.9 or newer and a C11 compiler, on macOS or Linux. A copy of the compiler is included, so there is nothing to install.
 
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-python3 compiler/anvil.py check examples/main.mend
 python3 compiler/anvil.py run examples/main.mend
-python3 compiler/anvil.py build examples/main.mend
-./build/main
-python3 compiler/anvil.py run examples/primes.mend
-python3 -m unittest discover -s tests
 ```
 
-Expect `Hello, Mend!` from the first two executions and 168 primes from the last. Open the repository folder in VS Code and use **Run Build Task** (Cmd+Shift+B on Mac) for the example. For syntax highlighting, install the [VS Code extension](editors/vscode). See [agent instructions](AGENTS.md), [the icon sheet](blog/brand/overview.svg) and [Anvil vectors](blog/brand/anvil.svg).
+```text
+Hello, Mend!
+```
 
+## A taste of Mend
 
+```rust
+fn gcd(a: i64, b: i64) -> i64 {
+    if b == 0 {
+        return a
+    }
+    return gcd(b, a % b)
+}
 
-## Experiments
+fn main() {
+    print(gcd(1071, 462))
+}
+```
 
-| Study | Question | Evidence |
+This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.mend` for an executable. For highlighting, install the [VS Code extension](editors/vscode) from this repository.
+
+| Works today | Does not exist yet |
+| --- | --- |
+| Functions, recursion, `if`, `while`, `return` | Arrays, structures, floats |
+| `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
+| `i64`, `bool` and `str`, with no implicit conversion | Modules, packages, a standard library |
+| Overflow and division by zero stop the program and say where | Allocation checks in the language |
+| Native executables on macOS and Linux | Windows support, a language server |
+
+[Status](docs/STATUS.md) has the details.
+
+## What we have measured
+
+| Question | Finding | Evidence |
 | --- | --- | --- |
-| [001 · Where did 16 MiB go?](experiments/001) | Why did removing a temporary array save 16 MiB of peak RAM while shrinking the executable by 32 bytes? | [30 Linux runs](experiments/001/results.csv) |
-| [002 · The hidden allocation](experiments/002) | Can we detect a temporary allocation added inside a helper before it reaches a game loop? | [Prototype for C, compared with clang and counted allocations](experiments/002/results.csv) |
+| [Where did 16 MiB go?](experiments/001) | Removing one temporary array saved 16 MiB of peak memory and 32 bytes of executable | [30 Linux runs](experiments/001/results.csv) |
+| [Can a tool find a hidden allocation?](experiments/002) | A prototype that reads C names the calls that lead to it, and says when it cannot know | [Verdicts compared with clang and counted allocations](experiments/002/results.csv) |
+| [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs within 1% of C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
 
-[Mend Bench](bench) compares Mend programs with C. [Results and limits](docs/BENCHMARKS.md).
+Each one is a small test on one kind of machine. The pages list the limits. If you get a different result, [report a replication](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).
 
-## Documentation
+## How the project fits together
 
-[Specification](docs/SPEC.md) · [Status](docs/STATUS.md) · [Roadmap](docs/ROADMAP.md) · [RFCs](docs/rfcs) · [Decisions](docs/DECISIONS.md) · [Research index](docs/RESEARCH.md) · [How Mend and Anvil fit together](docs/ARCHITECTURE.md)
+| Where | What |
+| --- | --- |
+| [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
+| [experiments](experiments), [bench](bench) | Questions, code and raw results |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/110d575c2c2a8d3c2b7067729d7e81e18eca123dcbed632d02f0a843dbf1e270) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
-## How we work
-
-1. Rebuild a small piece of a real application. Write down the expected output and the cost we want to change.
-2. Compare against an existing implementation. Keep the workload and quality fixed.
-3. Publish code, toolchain, raw runs, limitations and a plain-language explanation. Retain failed experiments and corrections.
-4. Invite independent runs. Keep the original CSV intact and add replications separately with the revision and machine configuration.
-5. Decide what belongs in the compiler, what a library can handle and what needs more evidence.
-
-For the first prototype we want one checked function callable from an existing game. An opaque dependency should be reported as unknown. The compiler should explain the call path responsible for each violation.
+Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.
 
 ## Contribute
 
-Open an issue with a counterexample, a reproduction or an application you want tested. For a code change, include a correctness check and instructions to reproduce the result. Remove private paths and identifiers from logs.
+The most useful things are a counterexample, a rerun of an experiment on your machine, or a real program with a cost you could not see. Open an issue for any of them. For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
 
-The website is served from [blog](blog). Its page sources are in [site](site). The companion source and recorded data live in [experiments](experiments).
+No license has been chosen yet, so there is no general permission to reuse the code.
+
+<sub>[Build notes](https://mend-build-notes.rohitkumargond129.chatgpt.site) · [Brand assets](blog/brand) · [For coding agents](AGENTS.md)</sub>

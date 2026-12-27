@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Two checkers, one answer · Mend and Anvil</title>
+<meta name="description" content="We rewrote Anvil’s type checker in Rust. The hard part was knowing that it was the same checker.">
+<meta property="og:title" content="Two checkers, one answer">
+<meta property="og:description" content="We rewrote Anvil’s type checker in Rust. The hard part was knowing that it was the same checker.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">005 · Compiler</p>
+<h1>Two checkers, one answer</h1>
+<p class="byline">Mend project · <time datetime="2026-12-27">27 December 2026</time> · 3 min read</p>
+<p>This program has two mistakes. Which one should the compiler mention?</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> total = <i class="num">1</i>
+    total = count
+}</code></pre>
+<p><code>total</code> was not declared with <code>mut</code>, so it cannot change. And nothing called <code>count</code> exists. Anvil reports one error at a time, and it picks the first:</p>
+<pre tabindex="0" data-language="text"><code>total.mend:3:5: error[E0302]: cannot assign to immutable binding total
+  3 |     total = count
+    |     ^^^^^
+total.mend:2:9: note: declare it with let mut to allow assignment
+  2 |     let total = 1
+    |         ^^^^^</code></pre>
+<p>A checker that complained about <code>count</code> would not be wrong. It would be different, though, and that matters when you are replacing one checker with another.</p>
+<h2 id="why-have-two">Why have two</h2>
+<p>Anvil started in Python because Python is quick to change and already on many machines. We want the lasting version in Rust. Moving a whole compiler at once means a long time with nothing to test, so we move one stage at a time. The lexer and parser went first. The type checker is the third piece.</p>
+<p>The Python version still builds every program. The Rust version runs beside it, and the tests ask both the same questions.</p>
+<h2 id="what-has-to-match">What has to match</h2>
+<p>For a program with a mistake, everything in the report: the code, the wording, the exact position and any notes.</p>
+<p>For a correct program, silence would be weak evidence. A checker that accepts everything is silent too. So the Rust version prints what it worked out: the type of every expression, and for every name, where that name was declared. Python’s answers must be identical.</p>
+<h2 id="where-the-programs-come-from">Where the programs come from</h2>
+<p>The test suite has examples of each kind of error, but people write tidy examples. We also generate programs. A generator writes a correct one, then a second step swaps a token or two: a type for another type, a name for another name, <code>mut</code> for nothing. Most results still look like a program, and most of them are wrong in some way.</p>
+<p>The regular tests compare 1,500 of these. We also ran 15,000 more once. The two checkers agreed on all of them.</p>
+<h2 id="testing-the-test">Testing the test</h2>
+<p>Agreement is only interesting if disagreement would show. So we broke the Rust checker on purpose, eight times, one bug at a time. We let functions change their parameters. We dropped a note. We allowed <code>==</code> on strings. The comparison caught all eight.</p>
+<h2 id="the-bug-we-did-not-plant">The bug we did not plant</h2>
+<p>The port did break something, in the parser, which we had not meant to touch.</p>
+<p>Error reports gained room for notes, so each one became larger. The parser calls itself for every nested parenthesis, and in Rust each of those calls reserves space for the error it might return. A test that feeds it 100,000 open parentheses ran out of stack before it reached the limit of 128 levels.</p>
+<p>Now an error is stored elsewhere and each call keeps only a pointer to it. The debug build needs less stack than it did before the port.</p>
+<h2 id="is-it-faster">Is it faster?</h2>
+<p>Time to check a whole file, including starting the process, on an Apple M2:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th class="number">Lines</th><th class="number">Python</th><th class="number">Rust</th></tr></thead><tbody><tr><td class="number">252</td><td class="number">48.8 ms</td><td class="number">2.7 ms</td></tr><tr><td class="number">2,502</td><td class="number">67.7 ms</td><td class="number">4.4 ms</td></tr><tr><td class="number">10,002</td><td class="number">136.5 ms</td><td class="number">9.9 ms</td></tr></tbody></table></div>
+<p>These are medians of five runs on one laptop, with generated code that repeats itself. On the small file, most of Python’s time is Python starting up. You will not notice any of this yet, because the Rust version cannot build a program.</p>
+<h2 id="try-it">Try it</h2>
+<p>You need Rust and Python installed. This compares the two on every test:</p>
+<pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/ANVIL.git
+cd ANVIL
+python3 -m unittest tests.test_differential -v</code></pre>
+<p>The typed representation is next, and then C output. After that the Rust compiler can build its first program.</p>
+<p><a href="https://github.com/medevilunknown/ANVIL/blob/60034c058273f7ea553025722dc0cbcf0cfed55fbe4a58f52ac02598286e3d51/crates/anvil-syntax/src/checker.rs">The Rust checker</a> · <a href="https://github.com/medevilunknown/ANVIL/blob/60034c058273f7ea553025722dc0cbcf0cfed55fbe4a58f52ac02598286e3d51/compiler/checker.py">The Python checker</a> · <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md">Method and limits</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+</body>
+</html>

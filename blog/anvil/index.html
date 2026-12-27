@@ -19,6 +19,7 @@
 <main id="content" class="page">
 <h1 id="anvil">Anvil</h1>
 <p class="lead">Anvil checks a Mend program, turns it into a small typed representation and hands C to your system’s compiler. You can stop at any stage and look at the result.</p>
+<div class="diagram" tabindex="0"><img src="/brand/anvil-pipeline.svg" alt="Source becomes a syntax tree, checked types, IR and C11. The interpreter runs the checked tree, the C becomes a native program, and both must print the same bytes. The first three stages exist in Python and Rust."></div>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/ANVIL.git
 cd ANVIL
 python3 compiler/anvil.py run examples/primes.mend</code></pre>
@@ -26,7 +27,7 @@ python3 compiler/anvil.py run examples/primes.mend</code></pre>
 <p><a href="/playground/#ir">See the stages in your browser</a> · <a href="/anvil/architecture/">Read the architecture</a> · <a href="https://github.com/medevilunknown/ANVIL">Source on GitHub</a></p>
 <h2 id="how-we-check-it">How we check it</h2>
 <p>Each program in the test corpus runs four ways: in an interpreter, and as native code with three different build settings. All four must print the same bytes. A generator also writes random programs and compares the interpreter with native code. 150 of them agreed on 27 December 2026.</p>
-<p>A new lexer and parser in Rust must produce exactly the same trees and errors as the Python version. It is the first piece of a faster compiler and is not used to build programs yet.</p>
+<p>The lexer, parser and type checker also exist in Rust. They must produce exactly the same trees, types and errors as the Python version. They are the first half of a faster compiler and are not used to build programs yet. <a href="/two-checkers.html">How the port is tested</a></p>
 <h2 id="limits">Limits</h2>
 <ul><li>One error at a time</li><li>macOS and Linux only</li><li>No optimizer of its own. The C compiler does that work</li><li>C is the only backend</li></ul>
 <p><a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md">Status in detail</a> · <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md">Compiler speed</a></p>
