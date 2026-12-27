@@ -1,0 +1,4 @@
+// Proposed syntax. The compiler is still in development.
+fn main() {
+    print("Hello, Mend!")
+}

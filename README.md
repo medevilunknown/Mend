@@ -1,4 +1,7 @@
-# Mend
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="blog/brand/mend-white.svg">
+  <img alt="Mend" width="320" src="blog/brand/mend-ink.svg">
+</picture>
 
 An experimental programming language for making hidden allocations, waits and data transfers visible in performance-sensitive code.
 
@@ -6,7 +9,7 @@ An experimental programming language for making hidden allocations, waits and da
 
 ## What works today
 
-The first reproducible experiment runs in C. Mend is in the research stage. There is no released compiler or installable CLI yet. The proposed source extension is `.me`.
+The first reproducible experiment runs in C. Mend is in the research stage. There is no released compiler or installable CLI yet. Mend source files use **`.mend`**. See [main.mend](examples/main.mend) for a syntax sketch and the [brand kit](blog/brand) for logos and icons.
 
 ## Experiments
 
