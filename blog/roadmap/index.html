@@ -20,7 +20,7 @@
 <h1 id="roadmap">Roadmap</h1>
 <p class="lead">In order, without dates. Nothing on this page works yet.</p>
 <h2 id="mend">Mend</h2>
-<ol><li>Settle the open questions about <a href="/research/resource-contracts/">resource contracts</a></li><li>Arrays and structures</li><li>Calling C functions</li><li>Allocation checks in the real compiler</li><li>A <code>mend</code> command and a language server</li><li>Ownership, heap allocation, modules and packages</li></ol>
+<ol><li><a href="/research/resource-contracts/">Resource contracts</a>: a function can rule out printing, trapping arithmetic or recursion, and the compiler checks it</li><li>Arrays and structures</li><li>Calling C functions, with test builds that check what you assumed about them</li><li>Leaving out overflow checks that are proven unnecessary</li><li>A <code>mend</code> command and a language server</li><li>Ownership and heap allocation, with allocation as something a contract can rule out</li><li>Modules and packages</li></ol>
 <h2 id="anvil">Anvil</h2>
 <ol><li>Offer the Rust version as a download, so that you do not need Rust to use it</li><li>Track effects through calls</li><li>Compare an LLVM backend with the C one</li></ol>
 <h2 id="help-with-it">Help with it</h2>
@@ -28,6 +28,7 @@
 <ul><li><a href="https://github.com/medevilunknown/ANVIL/issues/11">Try Anvil on Windows</a>, where nobody has run it yet</li><li><a href="https://github.com/medevilunknown/Mend/issues/5">Run the benchmarks on Linux x86-64</a></li></ul>
 <p>Neither needs any knowledge of compilers.</p>
 <p>Both projects are open source under the <a href="https://github.com/medevilunknown/Mend/blob/main/LICENSE">Apache License 2.0</a> with the <a href="https://github.com/medevilunknown/Mend/blob/main/EXCEPTION.txt">LLVM exception</a>, so you can ship what you compile.</p>
+<p>The order follows from a <a href="https://github.com/medevilunknown/Mend/blob/main/docs/BLOOD-STUDY.md">study of the Blood language</a>, which looks at what other languages do well and what is still open.</p>
 <p>The working documents are <a href="https://github.com/medevilunknown/Mend/blob/main/docs/ROADMAP.md">Mend’s roadmap</a> and <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/ROADMAP.md">Anvil’s roadmap</a>. For what already works, see <a href="/mend/">Mend</a> and <a href="/anvil/">Anvil</a>.</p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
