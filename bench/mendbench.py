@@ -101,6 +101,7 @@ def main():
             summary['cpu_ms_min'], summary['cpu_ms_max'] = min(s[1] for s in samples), max(s[1] for s in samples)
             print(f'{workload:<8} {variant:<10}', '  '.join(f'{k} {v:g}' for k, v in summary.items()))
     if outputs:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
         with outputs[0].open('w', newline='') as out:
             csv.writer(out).writerows([('workload', 'run', 'variant', *METRICS), *rows])
         outputs[1].write_text(json.dumps({
