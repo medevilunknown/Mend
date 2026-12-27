@@ -51,7 +51,10 @@ def native(module, args):
             return status if status >= 0 else 128 - status
         dest = Path('build') / args.file.stem
         dest.parent.mkdir(exist_ok=True)
-        shutil.copy(output, dest)
+        # Replace instead of overwriting: the old program may still be running.
+        partial = dest.with_name(f'.{dest.name}.{os.getpid()}')
+        shutil.copy(output, partial)
+        os.replace(partial, dest)
         print(dest)
     return 0
 
