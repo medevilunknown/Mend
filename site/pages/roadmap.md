@@ -9,7 +9,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. Arrays and structures
+1. [Arrays and structures](/research/arrays-and-structures/), as a draft
 2. Calling C functions, with test builds that check what you assumed about them
 3. Leaving out overflow checks that are proven unnecessary
 4. A `mend` command and a language server

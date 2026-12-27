@@ -11,5 +11,6 @@ description: Reproducible experiments that shape the design of Mend.
 | --- | --- | --- |
 | [001 · Where did 16 MiB go?](/memory.html) | What does one temporary array cost? | 16 MiB of peak memory and about twice the time, in C on Linux |
 | [002 · The hidden allocation](/hidden-allocation.html) | Can a tool find an allocation inside a dependency and name the path to it? | Yes when it can read the code. The answer can change with the optimizer |
+| [003 · Index checks and copies](https://github.com/medevilunknown/Mend/tree/main/experiments/003) | What does it cost to check every array index, or to copy an array for a call? | Checks: too little to see. A copy of 8,000 bytes: about 0.1 µs |
 
 Source and data are in the [experiments folder](https://github.com/medevilunknown/Mend/tree/main/experiments). If you get a different result, [tell us](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).
