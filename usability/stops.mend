@@ -1,0 +1,8 @@
+// 4 * 3 * 2 * 1
+fn factorial(n: i64) -> i64 {
+    return n * factorial(n - 1)
+}
+
+fn main() {
+    print(factorial(4))
+}

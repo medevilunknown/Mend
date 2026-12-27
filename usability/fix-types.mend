@@ -1,0 +1,9 @@
+fn between(low: i64, n: i64, high: i64) -> bool {
+    if low < n < high {
+        return true
+    }
+}
+
+fn main() {
+    print(between(1, 5))
+}

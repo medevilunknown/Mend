@@ -15,7 +15,7 @@
 
 A helper three calls away starts allocating memory, and your frame rate drops. Nothing in your code changed. Mend is an experimental language that aims to make such costs visible: hidden allocations, waits and data transfers.
 
-That goal is ahead of us. Today Mend is a small, strict language that compiles to native code, next to a set of experiments that anyone can rerun.
+That goal is ahead of us, and the [scorecard](docs/GOALS.md) shows how far. Today Mend is a small, strict language that compiles to native code, next to a set of experiments that anyone can rerun.
 
 ## Quick start
 
@@ -73,6 +73,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | Where | What |
 | --- | --- |
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
+| [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
 | [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/c75fa4e37a491f59629e265df187624077139d81c187bf8f40a285698a4c35da) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
