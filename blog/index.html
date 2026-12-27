@@ -1,10 +1,41 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mend Build Notes · Language and compiler journal</title>
-<meta name="description" content="Technical essays, experiments and reproducible benchmarks from the Mend language and Anvil compiler.">
-<link rel="icon" href="brand/favicon.svg"><link rel="stylesheet" href="journal.css">
-<header><a href="./"><img width="122" src="brand/mend-ink.svg" alt="Mend"></a><nav><a href="#notes">Notes</a><a href="https://github.com/medevilunknown/Mend">GitHub ↗</a></nav></header>
-<main><div class="hero"><div><small>MEND / ENGINEERING JOURNAL</small><h1>Build Notes</h1><p>We’re building Mend and its compiler, Anvil. Here we explain one design decision at a time, with code you can run and results you can check.</p></div><aside><img src="brand/anvil.svg" alt="Anvil compiler silhouette"></aside></div>
-<section id="notes"><small>THE JOURNAL &nbsp; / &nbsp; NEWEST FIRST</small>
-<a class="entry" href="anvil.html"><span>002 · COMPILER</span><div><h2>How Anvil turns a greeting into a program</h2><p>Follow a line of Mend through the compiler, all the way to a native executable.</p></div><b>↗</b></a>
-<a class="entry" href="memory.html"><span>001 · BENCHMARK</span><div><h2>Where did 16 MiB go?</h2><p>One fewer array, 32 bytes off the executable, and a much bigger change in RAM. Explore 30 runs.</p></div><b>↗</b></a></section>
-<section id="run"><small>WORKBENCH</small><nav><a href="https://github.com/medevilunknown/ANVIL">Anvil source ↗</a><a href="results.csv" download>Raw data ↓</a><a href="brand/icons/index.html">Icon library</a><a href="brand/overview.svg">Brand sheet</a></nav></section></main></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mend and Anvil</title>
+<meta name="description" content="A small systems language and its compiler, built in public with reproducible experiments.">
+<meta property="og:title" content="Mend and Anvil">
+<meta property="og:description" content="A small systems language and its compiler, built in public with reproducible experiments.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="page">
+<h1 id="see-what-your-code-costs">See what your code costs</h1>
+<p class="lead">Mend is a programming language that aims to make memory, waiting and data movement visible. Anvil is the compiler behind it. Both are early, and everything we claim here can be run again.</p>
+<div class="products"><a class="product" href="/mend/"><div class="mark"><img src="/brand/knot-ink.svg" alt=""></div><h2>Mend</h2><p>The language. Functions, strict types and arithmetic that stops instead of giving a wrong answer.</p><b>Explore the language</b></a><a class="product dark" href="/anvil/"><div class="mark"><span class="anvil"></span></div><h2>Anvil</h2><p>The compiler. Follow a program from source text to a typed representation, C and a native binary.</p><b>Look inside the compiler</b></a></div>
+<h2 id="a-small-program">A small program</h2>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> n = <i class="num">27</i>
+    <i class="key">let</i> <i class="key">mut</i> steps = <i class="num">0</i>
+    <i class="key">while</i> n != <i class="num">1</i> {
+        <i class="key">if</i> n % <i class="num">2</i> == <i class="num">0</i> { n = n / <i class="num">2</i> } <i class="key">else</i> { n = n * <i class="num">3</i> + <i class="num">1</i> }
+        steps = steps + <i class="num">1</i>
+    }
+    <i class="key">print</i>(steps)
+}</code></pre>
+<p>This counts the steps from 27 down to 1 and prints 111. Paste it into the <a href="/playground/">playground</a>, change the first number and run it in your browser.</p>
+<h2 id="latest-notes">Latest notes</h2>
+<p><div class="entries"><a class="entry" href="/overflow.html"><span>004 · Compiler</span><div><h3>What does an overflow check cost?</h3><p>Mend stops when a number gets too large. We measured the price, and in one program it was nothing.</p></div></a><a class="entry" href="/hidden-allocation.html"><span>003 · Experiment</span><div><h3>The allocation three calls away</h3><p>A clean-looking function starts using the heap. Can a tool find out why, and can it be sure?</p></div></a><a class="entry" href="/anvil.html"><span>002 · Anvil</span><div><h3>How Anvil turns a greeting into a program</h3><p>Follow a line of Mend through the first compiler, all the way to a native executable.</p></div></a></div></p>
+<h2 id="where-things-stand">Where things stand</h2>
+<p>Mend can express small integer programs today. It has no arrays, structures, modules or heap allocation, and resource checks exist only as a <a href="/experiments/">research prototype</a>. The <a href="/roadmap/">roadmap</a> says what comes next.</p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Discuss</a></div></footer>
+</body>
+</html>

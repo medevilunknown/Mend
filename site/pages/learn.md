@@ -1,0 +1,143 @@
+---
+url: /mend/learn/
+title: Learn Mend
+description: Write, run and break your first Mend programs.
+kind: document
+---
+# Learn Mend
+
+You can follow along in the [playground](/playground/) without installing anything. To build native programs you need Python 3.9 or newer and a C compiler named `cc`, on macOS or Linux.
+
+```sh
+git clone https://github.com/medevilunknown/Mend.git
+cd Mend
+python3 compiler/anvil.py run examples/main.mend
+```
+
+## Print something
+
+Every program starts in `main`. Put this in `hello.mend`:
+
+```mend
+fn main() {
+    print("Hello!")
+    print(6 * 7)
+    print(3 > 5)
+}
+```
+
+```output
+Hello!
+42
+false
+```
+
+`print` accepts text, whole numbers and true-or-false values, and ends the line for you. There are no semicolons.
+
+## Name a value
+
+```mend
+fn main() {
+    let width = 12
+    let height = 5
+    print(width * height)
+}
+```
+
+```output
+60
+```
+
+Try adding `width = 13` before the `print`. The compiler refuses and points at the line. Most names never need to change, so Mend asks you to mark the ones that do:
+
+```mend
+fn main() {
+    let mut total = 0
+    total = total + 12
+    total = total + 5
+    print(total)
+}
+```
+
+```output
+17
+```
+
+## Repeat and decide
+
+```mend
+fn main() {
+    let mut n = 1
+    while n <= 5 {
+        if n % 2 == 0 {
+            print("even")
+        } else {
+            print("odd")
+        }
+        n = n + 1
+    }
+}
+```
+
+```output
+odd
+even
+odd
+even
+odd
+```
+
+A condition must be a `bool`. `if n { }` is an error, because Mend will not guess whether 5 means true.
+
+## Write a function
+
+Say what goes in and what comes out. Everything a function promises to return, it must return on every path.
+
+```mend
+fn largest(a: i64, b: i64) -> i64 {
+    if a > b {
+        return a
+    }
+    return b
+}
+
+fn main() {
+    print(largest(4, 9))
+}
+```
+
+```output
+9
+```
+
+Remove the last `return b` and see what the compiler says.
+
+## Break the arithmetic
+
+An `i64` holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?
+
+```mend
+fn main() {
+    let biggest = 9223372036854775807
+    print("before")
+    print(biggest + 1)
+}
+```
+
+```output
+before
+trap: integer overflow at 4:11
+```
+
+The program stops and tells you where. Many languages would print a large negative number instead. [What does an overflow check cost?](/overflow.html) measures the price of this choice.
+
+## Next
+
+Ask the compiler what it sees:
+
+```sh
+python3 compiler/anvil.py emit-ir examples/primes.mend
+python3 compiler/anvil.py emit-c examples/primes.mend
+```
+
+[How Anvil works](/anvil/architecture/) explains the output. The [specification](/mend/docs/) has every rule.
