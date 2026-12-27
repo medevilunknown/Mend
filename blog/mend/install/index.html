@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Install Mend · Mend and Anvil</title>
+<meta name="description" content="From nothing to a running Mend program on macOS or Linux, with editor colours.">
+<meta property="og:title" content="Install Mend">
+<meta property="og:description" content="From nothing to a running Mend program on macOS or Linux, with editor colours.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/" aria-current=page>Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="install-mend">Install Mend</h1>
+<p>You need Git, Python 3.9 or newer, and a C compiler. Mend has no installer and changes nothing on your system: it is a folder, and you can delete it.</p>
+<p>Only want a look? The <a href="/playground/">playground</a> needs nothing.</p>
+<h2 id="1-get-the-tools">1. Get the tools</h2>
+<p>On macOS, this installs Git, Python and the C compiler. Skip it if you have Xcode.</p>
+<pre tabindex="0" data-language="sh"><code>xcode-select --install</code></pre>
+<p>On Debian or Ubuntu:</p>
+<pre tabindex="0" data-language="sh"><code>sudo apt install git python3 gcc</code></pre>
+<p>On other systems, install the same three with your package manager. Nobody has run Mend on Windows yet. <a href="https://github.com/medevilunknown/ANVIL/issues/11">Tell us</a> if you try.</p>
+<h2 id="2-get-mend">2. Get Mend</h2>
+<pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
+cd Mend
+python3 compiler/anvil.py run examples/main.mend</code></pre>
+<pre tabindex="0" data-language="text"><code>Hello, Mend!</code></pre>
+<h2 id="3-write-a-program">3. Write a program</h2>
+<p>Save this as <code>first.mend</code> in the same folder:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> square(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> n * n
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(square(<i class="num">12</i>))
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>144</code></pre>
+<p>Run it, or build a program that works without Mend:</p>
+<pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py run first.mend
+python3 compiler/anvil.py build first.mend
+build/first</code></pre>
+<h2 id="4-colours-in-vs-code">4. Colours in VS Code</h2>
+<p>The extension is not on the Marketplace yet. Build it from the same folder:</p>
+<pre tabindex="0" data-language="sh"><code>python3 editors/vscode/package.py</code></pre>
+<p>It prints the path of a <code>.vsix</code> file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose <strong>Extensions: Install from VSIX...</strong> and select that file. It adds colours, brackets and a file icon. It does not show errors yet.</p>
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody><tr><td><code>No such file or directory: &#x27;cc&#x27;</code></td><td>There is no C compiler. Repeat step 1, or run <code>python3 compiler/anvil.py interpret first.mend</code>, which does not need one</td></tr><tr><td><code>git: command not found</code></td><td>Repeat step 1</td></tr><tr><td>Anything else</td><td><a href="https://github.com/medevilunknown/Mend/issues/new">Open an issue</a> with the message and your system. If you got stuck, the guide is wrong, not you</td></tr></tbody></table></div>
+<h2 id="next">Next</h2>
+<p><a href="/mend/learn/">Learn Mend</a> · <a href="https://github.com/medevilunknown/Mend/blob/main/usability/README.md">Try six small tasks</a> and tell us where they were confusing</p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Written by site/build.py. Folded in reviews and not counted in GitHub's language statistics.
+blog/*.html linguist-generated
+blog/**/index.html linguist-generated
+blog/assets/** linguist-generated
+# Written by hand.
+blog/anvil.html -linguist-generated
+blog/memory.html -linguist-generated
+blog/brand/icons/index.html -linguist-generated

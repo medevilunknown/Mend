@@ -4,9 +4,12 @@
   "description": "Syntax highlighting for the experimental Mend language",
   "version": "0.1.0",
   "publisher": "medevilunknown",
-  "private": true,
+  "icon": "icons/mend.png",
+  "keywords": ["mend", "anvil", "systems language"],
   "license": "Apache-2.0 WITH LLVM-exception",
   "repository": {"type": "git", "url": "https://github.com/medevilunknown/Mend.git", "directory": "editors/vscode"},
+  "bugs": {"url": "https://github.com/medevilunknown/Mend/issues"},
+  "homepage": "https://github.com/medevilunknown/Mend#readme",
   "engines": {"vscode": "^1.75.0"},
   "categories": ["Programming Languages"],
   "contributes": {

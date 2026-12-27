@@ -7,7 +7,7 @@ description: A small systems language and its compiler, built in public with rep
 
 <p class="lead">Mend is a programming language that aims to make memory, waiting and data movement visible. Anvil is the compiler behind it. Both are early, and everything we claim here can be run again.</p>
 
-<p class="actions"><a href="/playground/">Open the playground</a><a href="/mend/learn/">Learn Mend</a></p>
+<p class="actions"><a href="/playground/">Open the playground</a><a href="/mend/install/">Install Mend</a></p>
 
 <div class="products"><a class="product" href="/mend/"><div class="mark">{{knot}}</div><h2>Mend</h2><p>The language. Functions, strict types and arithmetic that stops instead of giving a wrong answer.</p><b>Explore the language</b></a><a class="product dark" href="/anvil/"><div class="mark">{{anvil}}</div><h2>Anvil</h2><p>The compiler. Follow a program from source text to a typed representation, C and a native binary.</p><b>Look inside the compiler</b></a></div>
 

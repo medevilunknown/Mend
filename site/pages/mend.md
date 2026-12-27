@@ -51,7 +51,7 @@ fn main() {
 
 `@deny(io)` says that `area` never prints, neither itself nor through anything it calls. If someone adds a `print` three calls away, the program no longer compiles, and the error lists the calls that lead to it. You can also deny `arithmetic`, the operators that can stop a program, and `recursion`. [An example that goes wrong](/promises.html)
 
-[Learn the basics](/mend/learn/) · [Read the specification](/mend/docs/) · [Open the playground](/playground/)
+[Install Mend](/mend/install/) · [Learn the basics](/mend/learn/) · [Read the specification](/mend/docs/) · [Open the playground](/playground/)
 
 ## Proposed
 

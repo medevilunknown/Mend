@@ -46,7 +46,7 @@ fn main() {
 }
 ```
 
-This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.mend` for an executable. For highlighting, install the [VS Code extension](editors/vscode) from this repository.
+This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.mend` for an executable. For colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
 
 A function can also promise what it will never do, and the compiler checks everything it calls:
 

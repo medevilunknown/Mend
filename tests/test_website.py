@@ -1,6 +1,7 @@
 """The generated site is current, its links work and its Mend programs do what it says."""
 import importlib.util
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,20 @@ class Website(unittest.TestCase):
                         self.assertEqual(done.stdout.decode(), expected)
                     checked += 1
         self.assertGreater(checked, 8)
+
+    def test_installation_guide_works_as_written(self):
+        text = (ROOT / 'site/pages/install.md').read_text(encoding='utf8')
+        commands = [line for block in re.findall(r'```sh\n(.*?)```', text, re.S) for line in block.splitlines()
+                    if re.match(r'python3 |\./|build/', line)]
+        self.assertGreater(len(commands), 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / 'Mend'
+            shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns('.git', 'build', '__pycache__', 'blog'))
+            (copy / 'first.mend').write_text(EXAMPLE.search(text)[1], encoding='utf8')
+            for command in commands:
+                done = subprocess.run(command.replace('python3', f'"{sys.executable}"', 1), shell=True, cwd=str(copy),
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(done.returncode, 0, command + '\n' + done.stdout.decode())
 
 
 if __name__ == '__main__':

@@ -15,7 +15,8 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - Draft [specification 0.1](/mend/docs/) and an RFC process
 - Mend Bench, with a first comparison against C
 - Experiment 002 on hidden allocations
-- VS Code syntax highlighting
+- VS Code syntax highlighting, with a script that builds an installable package
+- An [installation guide](/mend/install/) and a page that counts [who uses Mend](/mend/ecosystem/)
 - This website and the playground
 
 **Anvil** · [pull request 18](https://github.com/medevilunknown/ANVIL/pull/18)
