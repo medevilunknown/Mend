@@ -90,11 +90,31 @@ odd</code></pre>
 <pre tabindex="0" data-language="output"><code>before
 trap: integer overflow at 4:11</code></pre>
 <p>The program stops and tells you where. Many languages would print a large negative number instead. <a href="/overflow.html">What does an overflow check cost?</a> measures the price of this choice.</p>
+<h2 id="make-a-promise">Make a promise</h2>
+<p><code>area</code> should calculate and nothing else. Say so, and the compiler checks it:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">@deny</i>(io)
+<i class="key">fn</i> area(width: <i class="type">i64</i>, height: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> width * height
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(area(<i class="num">12</i>, <i class="num">5</i>))
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>60</code></pre>
+<p><code>io</code> stands for printing. Now add <code>print(&quot;measuring&quot;)</code> inside <code>area</code>:</p>
+<pre tabindex="0" data-language="text"><code>area.mend:1:7: error[E0400]: area denies io but can reach it
+  1 | @deny(io)
+    |       ^^
+area.mend:3:5: note: area prints
+  3 |     print("measuring")
+    |     ^^^^^^^^^^^^^^^^^^</code></pre>
+<p>The promise also covers every function that <code>area</code> calls. <a href="/promises.html">Can a function promise not to print?</a> has a longer example.</p>
 <h2 id="next">Next</h2>
 <p>Ask the compiler what it sees:</p>
-<pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py emit-ir examples/primes.mend
+<pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py effects examples/primes.mend
+python3 compiler/anvil.py emit-ir examples/primes.mend
 python3 compiler/anvil.py emit-c examples/primes.mend</code></pre>
-<p><a href="/anvil/architecture/">How Anvil works</a> explains the output. The <a href="/mend/docs/">specification</a> has every rule.</p>
+<p><a href="/anvil/architecture/">How Anvil works</a> explains the last two. The <a href="/mend/docs/">specification</a> has every rule.</p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
 </body>

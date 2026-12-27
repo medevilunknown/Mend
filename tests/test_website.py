@@ -1,4 +1,5 @@
 """The generated site is current, its links work and its Mend programs do what it says."""
+import importlib.util
 import re
 import subprocess
 import sys
@@ -66,6 +67,12 @@ class Website(unittest.TestCase):
             if '/assets/site.css' in text:
                 page = Page(text)
                 self.assertEqual((page.h1, page.unlabelled), (1, []), path)
+
+    def test_contracts_are_coloured(self):
+        spec = importlib.util.spec_from_file_location('build', ROOT / 'site/build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        self.assertEqual(build.highlight('@deny(io)\nfn'), '<i class="key">@deny</i>(io)\n<i class="key">fn</i>')
 
     def test_mend_examples_run_as_shown(self):
         checked = 0

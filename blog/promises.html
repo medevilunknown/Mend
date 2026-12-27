@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Can a function promise not to print? · Mend and Anvil</title>
+<meta name="description" content="One line says what a function must never do. The compiler checks everything it calls.">
+<meta property="og:title" content="Can a function promise not to print?">
+<meta property="og:description" content="One line says what a function must never do. The compiler checks everything it calls.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">009 · Language</p>
+<h1>Can a function promise not to print?</h1>
+<p class="byline">Mend project · <time datetime="2026-12-27">27 December 2026</time> · 3 min read</p>
+<p>This program works out a score. The function <code>score</code> should only calculate, so its first line makes a promise: <code>@deny(io)</code>, no printing.</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">@deny</i>(io)
+<i class="key">fn</i> score(hits: <i class="type">i64</i>, misses: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> clamp(hits * <i class="num">10</i> - misses)
+}
+
+<i class="key">fn</i> clamp(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">if</i> n &gt; <i class="num">1000000</i> {
+        <i class="key">return</i> capped()
+    }
+    <i class="key">return</i> n
+}
+
+<i class="key">fn</i> capped() -&gt; <i class="type">i64</i> {
+    <i class="key">print</i>(<i class="text">"score capped"</i>)
+    <i class="key">return</i> <i class="num">1000000</i>
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(score(<i class="num">12</i>, <i class="num">7</i>))
+}</code></pre>
+<p>The promise is broken, two calls away. Someone left a message in <code>capped</code>. The message appears only for scores above a million, so a test with normal scores would never show it. Without the first line, the program prints <code>113</code> and looks fine.</p>
+<p>With it, the program does not compile:</p>
+<pre tabindex="0" data-language="text"><code>score.mend:1:7: error[E0400]: score denies io but can reach it
+  1 | @deny(io)
+    |       ^^
+score.mend:3:12: note: score calls clamp
+  3 |     return clamp(hits * 10 - misses)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+score.mend:8:16: note: clamp calls capped
+  8 |         return capped()
+    |                ^^^^^^^^
+score.mend:14:5: note: capped prints
+ 14 |     print("score capped")
+    |     ^^^^^^^^^^^^^^^^^^^^^</code></pre>
+<p>Read it from top to bottom and you have the whole way from the promise to the cause.</p>
+<h2 id="three-things-to-rule-out">Three things to rule out</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Name</th><th>The function never</th></tr></thead><tbody><tr><td><code>io</code></td><td>prints</td></tr><tr><td><code>arithmetic</code></td><td>uses an operator that can stop the program, such as <code>+</code> or <code>/</code></td></tr><tr><td><code>recursion</code></td><td>starts a chain of calls that can come back to a function already in it</td></tr></tbody></table></div>
+<p>You can list several: <code>@deny(io, recursion)</code>.</p>
+<h2 id="how-it-knows">How it knows</h2>
+<p>The compiler notes what each function does itself. Then it passes that on to the callers, and to their callers, until nothing changes. It never runs your program or guesses which way an <code>if</code> will go.</p>
+<p>To see the result without making a promise, ask for it. For the same program without its first line:</p>
+<pre tabindex="0" data-language="text"><code>$ python3 compiler/anvil.py effects score.mend
+score
+  io          clamp at 2:12, capped at 7:16, print at 13:5
+  arithmetic  * at 2:18
+clamp
+  io          capped at 7:16, print at 13:5
+capped
+  io          print at 13:5
+main
+  io          print at 18:5
+  arithmetic  score at 18:11, * at 2:18</code></pre>
+<h2 id="what-it-costs">What it costs</h2>
+<p>Nothing when the program runs. We removed the message, then compared the C code with and without the promise. Only the line numbers differed, because the promise takes up a line.</p>
+<p>The compiler has more to do. Checking 8,764 generated lines used to take 229 ms with the Python version on an Apple M2 and now takes 294 ms, promises or not. The Rust version needs 21 ms.</p>
+<h2 id="where-it-is-too-strict">Where it is too strict</h2>
+<p>The compiler looks at what could happen, not at what does. It refuses <code>score</code> even in a program that never gets near a million points. <code>n + 1</code> counts as arithmetic that can stop the program, even where <code>n</code> is always small. When the compiler accepts a promise, it means every run.</p>
+<h2 id="do-we-believe-it">Do we believe it?</h2>
+<p>We test the claims against real runs. The interpreter records what each function in our test programs actually does, and a test fails if one did more than the compiler said. We also put nine faults into the new code on purpose. The tests caught all nine.</p>
+<p>That is evidence, not proof. The test programs are small, and so is the language.</p>
+<h2 id="what-is-missing">What is missing</h2>
+<p>The promise we want most is “this never allocates memory”. Mend cannot allocate yet, so it cannot be broken either. We tried the idea on C code in <a href="/hidden-allocation.html">an earlier note</a>. Calls to C code will need a third answer besides yes and no: “I cannot tell”.</p>
+<p>The idea is not new. Swift, Clang and SPARK can check promises of this kind, each in its own way. We want it to be an ordinary part of the language, with an error that shows the way.</p>
+<p><a href="/mend/docs/#contracts">The rules</a> · <a href="https://github.com/medevilunknown/ANVIL/pull/18">The change</a> · <a href="/research/resource-contracts/">The draft for memory</a> · <a href="/playground/">Try it in the playground</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

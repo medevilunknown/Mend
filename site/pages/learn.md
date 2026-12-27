@@ -131,13 +131,46 @@ trap: integer overflow at 4:11
 
 The program stops and tells you where. Many languages would print a large negative number instead. [What does an overflow check cost?](/overflow.html) measures the price of this choice.
 
+## Make a promise
+
+`area` should calculate and nothing else. Say so, and the compiler checks it:
+
+```mend
+@deny(io)
+fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+
+fn main() {
+    print(area(12, 5))
+}
+```
+
+```output
+60
+```
+
+`io` stands for printing. Now add `print("measuring")` inside `area`:
+
+```text
+area.mend:1:7: error[E0400]: area denies io but can reach it
+  1 | @deny(io)
+    |       ^^
+area.mend:3:5: note: area prints
+  3 |     print("measuring")
+    |     ^^^^^^^^^^^^^^^^^^
+```
+
+The promise also covers every function that `area` calls. [Can a function promise not to print?](/promises.html) has a longer example.
+
 ## Next
 
 Ask the compiler what it sees:
 
 ```sh
+python3 compiler/anvil.py effects examples/primes.mend
 python3 compiler/anvil.py emit-ir examples/primes.mend
 python3 compiler/anvil.py emit-c examples/primes.mend
 ```
 
-[How Anvil works](/anvil/architecture/) explains the output. The [specification](/mend/docs/) has every rule.
+[How Anvil works](/anvil/architecture/) explains the last two. The [specification](/mend/docs/) has every rule.

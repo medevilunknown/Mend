@@ -15,6 +15,7 @@ That goal is ahead of us. This page separates what you can use from what we are 
 - `let` for values that stay fixed, `let mut` for values that change
 - Three types with no implicit conversion: `i64`, `bool` and `str`
 - Overflow, division by zero and recursion that is too deep stop the program and give the source position
+- `@deny`, a promise about what a function never does, checked through every call
 - Native executables on macOS and Linux
 - Syntax highlighting for VS Code, installed from the repository
 
@@ -35,11 +36,26 @@ fn main() {
 21
 ```
 
+## Promises
+
+```mend
+@deny(io)
+fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+
+fn main() {
+    print(area(12, 5))
+}
+```
+
+`@deny(io)` says that `area` never prints, neither itself nor through anything it calls. If someone adds a `print` three calls away, the program no longer compiles, and the error lists the calls that lead to it. You can also deny `arithmetic`, the operators that can stop a program, and `recursion`. [An example that goes wrong](/promises.html)
+
 [Learn the basics](/mend/learn/) · [Read the specification](/mend/docs/) · [Open the playground](/playground/)
 
 ## Proposed
 
-[Resource contracts](/research/resource-contracts/) would let a function promise not to allocate, and have the compiler check everything it calls. This is a draft. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
+The same promise for memory: a function that never allocates. Mend has no heap yet, so there is nothing to check. The [draft](/research/resource-contracts/) also covers calls to C code, which the compiler cannot look into. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
 
 ## Does not exist yet
 
