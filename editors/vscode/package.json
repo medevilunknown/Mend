@@ -1,0 +1,21 @@
+{
+  "name": "mend-language",
+  "displayName": "Mend",
+  "description": "Syntax highlighting for the experimental Mend language",
+  "version": "0.1.0",
+  "publisher": "medevilunknown",
+  "private": true,
+  "repository": {"type": "git", "url": "https://github.com/medevilunknown/Mend.git", "directory": "editors/vscode"},
+  "engines": {"vscode": "^1.75.0"},
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [{
+      "id": "mend",
+      "aliases": ["Mend"],
+      "extensions": [".mend"],
+      "configuration": "./language-configuration.json",
+      "icon": {"light": "./icons/mend.svg", "dark": "./icons/mend.svg"}
+    }],
+    "grammars": [{"language": "mend", "scopeName": "source.mend", "path": "./syntaxes/mend.tmLanguage.json"}]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Mend",
+  "scopeName": "source.mend",
+  "patterns": [
+    {"name": "comment.line.double-slash.mend", "match": "//.*$"},
+    {
+      "name": "string.quoted.double.mend", "begin": "\"", "end": "\"|$",
+      "patterns": [
+        {"name": "constant.character.escape.mend", "match": "\\\\([\"\\\\/bfnrt]|u[0-9A-Fa-f]{4})"},
+        {"name": "invalid.illegal.escape.mend", "match": "\\\\."}
+      ]
+    },
+    {
+      "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {"1": {"name": "keyword.declaration.function.mend"}, "2": {"name": "entity.name.function.mend"}}
+    },
+    {"match": "(:|->)\\s*(i64|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
+    {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
+    {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut)\\b"},
+    {"name": "support.function.builtin.mend", "match": "\\bprint\\b"},
+    {"name": "constant.language.boolean.mend", "match": "\\b(true|false)\\b"},
+    {"name": "constant.numeric.decimal.mend", "match": "\\b(0|[1-9][0-9]*)\\b"},
+    {"name": "entity.name.function.call.mend", "match": "\\b[A-Za-z_][A-Za-z_0-9]*(?=\\()"},
+    {"name": "keyword.operator.mend", "match": "==|!=|<=|>=|&&|\\|\\||[-+*/%<>!=]"}
+  ]
+}
