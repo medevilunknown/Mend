@@ -14,13 +14,14 @@ if not __package__:
     # Run as a script: import siblings through the package, not the script folder.
     sys.path[0] = str(Path(__file__).resolve().parent.parent)
 
-from compiler import checker, emit_c, interpreter, ir, lowering, parsing, syntax
+from compiler import checker, effects, emit_c, interpreter, ir, lowering, parsing, syntax
 from compiler.source import Diagnostic, Source
 
 ACTIONS = {
     'check': 'validate without running anything',
     'run': 'compile and run',
     'build': 'write a native executable to build/',
+    'effects': 'show what each function can do, and through which calls',
     'interpret': 'run with the reference interpreter, no C compiler needed',
     'emit-ast': 'print the syntax tree as JSON',
     'emit-ir': 'print the typed intermediate representation',
@@ -29,9 +30,10 @@ ACTIONS = {
 
 
 def to_module(program):
-    """Lower a checked program and verify the result."""
+    """Lower a checked program, verify the result and check the contracts."""
     module = lowering.lower(program)
     ir.validate(module)
+    effects.enforce(program, module)
     return module
 
 
@@ -67,6 +69,7 @@ def execute(args):
         print(json.dumps(syntax.to_json(tree)))
         return 0
     program = checker.check(tree)
+    module = to_module(program)
     if args.action == 'check':
         return 0
     if args.action == 'interpret':
@@ -75,7 +78,9 @@ def execute(args):
         finally:
             sys.stdout.flush()
         return 0
-    module = to_module(program)
+    if args.action == 'effects':
+        print(json.dumps(effects.to_json(module)) if args.json else effects.to_text(module))
+        return 0
     if args.action == 'emit-ir':
         print(json.dumps(ir.to_json(module)) if args.json else ir.to_text(module))
         return 0
@@ -92,7 +97,7 @@ def main():
     parser.add_argument('action', choices=ACTIONS, metavar='action')
     parser.add_argument('file', type=Path)
     parser.add_argument('--json', action='store_true',
-                        help='machine-readable diagnostics, and JSON for emit-ir')
+                        help='machine-readable diagnostics, and JSON for effects and emit-ir')
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'),
                         help='C11 compiler executable, defaults to CC or cc')
     args = parser.parse_args()

@@ -14,13 +14,14 @@ An identifier starts with an ASCII letter or underscore and continues with ASCII
 fn let mut print if else while return true false
 ```
 
-`i64`, `bool` and `str` are type names only where a type is expected. They can also name bindings.
+`i64`, `bool` and `str` are type names only where a type is expected. They can also name bindings. `deny` and the names of effects are special only in a [contract](#contracts).
 
 ## Grammar
 
 ```text
 program    = function*
-function   = "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "->" type ] block
+function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "->" type ] block
+contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
 type       = "i64" | "bool" | "str"
 block      = "{" statement* "}"
@@ -82,6 +83,31 @@ A function with a result type must return on every path. The check looks at stru
 
 A call used as a statement may discard its result.
 
+## Contracts
+
+`@deny(...)` before a function lists effects that the function must not have:
+
+```rust
+@deny(io, recursion)
+fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+```
+
+A function has an effect if its own code causes it, or if it calls a function that has it:
+
+| Effect | Cause |
+| --- | --- |
+| `io` | `print` |
+| `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values |
+| `recursion` | A call that can lead back to the function that makes it |
+
+Conditions are not evaluated. A `print` behind `if false` counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.
+
+A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.
+
+`arithmetic` does not cover the trap for too many nested calls. That trap has no effect of its own.
+
 ## Evaluation
 
 Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result.
@@ -124,14 +150,16 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0203 | Duplicate function |
 | E0204 | Missing or invalid `main` |
 | E0205 | Unknown type |
+| E0206 | Unknown or repeated effect in a contract |
 | E0300 | Type mismatch |
 | E0301 | Wrong number of arguments |
 | E0302 | Assignment to an immutable binding |
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement |
+| E0400 | A function can reach an effect it denies |
 
 ## Not in the language yet
 
-Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, effects and resource contracts.
+Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

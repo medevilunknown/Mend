@@ -18,20 +18,20 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="rfc-0001-resource-contracts">RFC 0001 · Resource contracts</h1>
-<p>Status: Draft · Date: 2026-12-27</p>
-<p>Contracts are not implemented. Anvil has no contract syntax, foreign calls or heap allocation. <a href="https://github.com/medevilunknown/ANVIL/pull/17">Anvil pull request 17</a> adds the inference they need, for effects that exist today.</p>
+<p>Status: Draft, implemented in part · Date: 2026-12-27</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Part</th><th>State</th></tr></thead><tbody><tr><td><code>@deny</code> for <code>io</code>, <code>arithmetic</code> and <code>recursion</code>, with the path in the error</td><td><a href="/mend/docs/#contracts">In the language</a> since Anvil <a href="https://github.com/medevilunknown/ANVIL/commit/bb5626e79e858c30a3bc4189f8f7352d672cdbb87181a6f75f1361c5b67a8ea2"><code>bb5626e</code></a></td></tr><tr><td><code>alloc</code> and <code>free</code></td><td>Draft. There is no heap yet</td></tr><tr><td>Foreign functions, <code>@assume</code>, and the results Trusted and Unknown</td><td>Draft. There are no foreign calls yet</td></tr><tr><td>Function values, modules</td><td>Draft. Neither exists yet</td></tr></tbody></table></div>
 <h2 id="problem">Problem</h2>
 <p>A frame update must not allocate. The function looks clean, but a helper three calls away starts using a temporary buffer. Tests still pass, and the cost appears later as a slow frame. <a href="https://github.com/medevilunknown/Mend/blob/main/experiments/002">Experiment 002</a> reproduces this.</p>
 <h2 id="proposal">Proposal</h2>
 <p>A function can deny effects:</p>
-<pre tabindex="0" data-language="rust"><code>@deny(alloc)
+<pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(alloc)
 <i class="key">fn</i> update(count: <i class="type">i64</i>) {
     step(count)
 }</code></pre>
 <p>The compiler infers which effects each function can reach. A contract is checked against that set, and the error names every call on the shortest path to the cause.</p>
 <p>Foreign functions have unknown effects unless their declaration makes a claim:</p>
 <pre tabindex="0" data-language="rust"><code>extern <i class="key">fn</i> wind(count: <i class="type">i64</i>)                 <i class="note">// unknown, rejected inside @deny(alloc)</i>
-@assume(no alloc) extern <i class="key">fn</i> clamp(count: <i class="type">i64</i>)  <i class="note">// trusted, not checked</i></code></pre>
+<i class="key">@assume</i>(no alloc) extern <i class="key">fn</i> clamp(count: <i class="type">i64</i>)  <i class="note">// trusted, not checked</i></code></pre>
 <p>Each contract has one result:</p>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Result</th><th>Meaning</th><th>Build</th></tr></thead><tbody><tr><td>Verified</td><td>Everything reachable was analyzed and has no denied effect</td><td>passes</td></tr><tr><td>Trusted</td><td>The same, but relying on at least one <code>@assume</code></td><td>passes, listed in a report</td></tr><tr><td>Unknown</td><td>Something reachable was not analyzed</td><td>fails</td></tr><tr><td>Violated</td><td>A denied effect is reachable</td><td>fails</td></tr></tbody></table></div>
 <p>Unknown and Violated both fail, but they need different fixes, so the diagnostics differ.</p>
@@ -42,7 +42,7 @@
 <h2 id="open-questions">Open questions</h2>
 <ol><li>Which effects come first? Allocation is measurable now. Blocking needs a precise definition.</li><li>How do function values carry effects? They probably need to be part of the function's type.</li><li>Are inferred effects part of a library's public interface? If so, adding an allocation is a breaking change.</li><li>Should <code>free</code> count as <code>alloc</code>? Clang rejects it in <code>nonallocating</code> functions. The prototype permits it.</li></ol>
 <h2 id="proposed-answers">Proposed answers</h2>
-<p>Added after the <a href="https://github.com/medevilunknown/Mend/blob/main/docs/BLOOD-STUDY.md">Blood study</a>. Not decided. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/7">issue 7</a>.</p>
+<p>Added after the <a href="https://github.com/medevilunknown/Mend/blob/main/docs/BLOOD-STUDY.md">Blood study</a>. The first one is implemented. The others are not decided. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/7">issue 7</a>.</p>
 <ol><li><strong>Start with <code>io</code>, <code>arithmetic</code> and <code>recursion</code>.</strong> They exist in the language now, so contracts can be built and tested before there is a heap. <code>alloc</code> follows with the heap. Blocking waits for a definition.</li><li><strong>Function values carry their effects in their type.</strong> Until that exists, a call through a value is unknown.</li><li><strong>Public effects are part of the interface and are written down.</strong> Inside a module they are inferred. An edit that adds one gives an error at that function, not in its callers.</li><li><strong><code>free</code> is an effect of its own.</strong> It can take a lock or an unpredictable time, but it does not use more memory. <code>@deny(alloc, free)</code> covers both.</li></ol>
 <p>An <code>@assume</code> should also be tested: a test build watches the foreign call and fails if the assumption is false.</p>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0001-resource-contracts.md">Edit this page on GitHub</a></p>

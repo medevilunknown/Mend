@@ -133,7 +133,13 @@ class Param(Node):
 
 
 @dataclass(eq=False)
+class Effect(Node):
+    name: str
+
+
+@dataclass(eq=False)
 class Function(Node):
+    deny: List[Effect]      # the effects its contract rules out
     name: str
     name_span: Span
     params: List[Param]

@@ -27,7 +27,7 @@ We do not aim to win every benchmark or to have the longest list of features.
 | Blood says | Mend's version | Evidence needed | Today |
 | --- | --- | --- | --- |
 | Memory safety without a garbage collector or lifetime parameters | The same, with an independent check of the compiler's answers | Corpus of accepted and refused programs, and fuzzing with a memory checker | No heap, so nothing to protect yet |
-| Functions list the services they use | Functions can also promise what they never do | Every contract result compared with real runs | In review in [Anvil](https://github.com/medevilunknown/ANVIL/pull/18): printing, checked arithmetic, recursion |
+| Functions list the services they use | Functions can also promise what they never do | Every contract result compared with real runs | Works for printing, checked arithmetic and recursion. [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py) compares the claims with test runs. Nothing about memory yet |
 | Fast | As fast as C that does the same checks, then faster by proving checks unnecessary | Mend Bench with raw runs | Within 1% of checked C on three small loops, measured before calls were checked for depth. Up to 31% slower than unchecked C |
 | Checks a one-line change in 0.2 s, in 3.6 million lines | Check fast enough to run on every key press | Time against file size, published with the method | Rust version: 10,002 lines to C in 25.8 ms. Nothing is reused between runs |
 | Property tests with shrinking and replay | `mend test` with the same | Each failure repeats from its printed token | Anvil has generated tests for itself. Nothing for users |

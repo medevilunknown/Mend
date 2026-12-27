@@ -18,6 +18,14 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 18](https://github.com/medevilunknown/ANVIL/pull/18)
+
+- `@deny` before a function [rules out](/promises.html) printing, checked arithmetic or recursion in everything it calls
+
+**Anvil** · [pull request 17](https://github.com/medevilunknown/ANVIL/pull/17)
+
+- `anvil effects` lists what each function can do, and through which calls
+
 **Anvil** · [pull request 16](https://github.com/medevilunknown/ANVIL/pull/16)
 
 - Fixed: interrupting `anvil run` in the Rust version left a temporary folder behind

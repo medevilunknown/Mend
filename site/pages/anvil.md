@@ -19,6 +19,7 @@ python3 compiler/anvil.py run examples/primes.mend
 | --- | --- |
 | `check` | Errors with the source line and a stable code |
 | `interpret` | Program output without a C compiler |
+| `effects` | What each function can do, and through which calls |
 | `emit-ast` | The syntax tree as JSON |
 | `emit-ir` | The typed representation, as text or JSON |
 | `emit-c` | The generated C11 |

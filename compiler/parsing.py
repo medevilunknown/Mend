@@ -74,7 +74,9 @@ class Parser:
         return ast.Program(Span(0, self.token.span.end), functions, self.source)
 
     def function(self):
-        start = self.expect('fn')
+        start = self.token
+        deny = self.contract() if self.accept('@') else []
+        self.expect('fn')
         name = self.expect('name')
         self.expect('(')
         params = []
@@ -88,7 +90,21 @@ class Parser:
         self.expect(')')
         result = self.type() if self.accept('->') else None
         body = self.block()
-        return ast.Function(_span(start, body), name.value, name.span, params, result, body)
+        return ast.Function(_span(start, body), deny, name.value, name.span, params, result, body)
+
+    def contract(self):
+        if self.token.value != 'deny':
+            self.fail('expected deny after @')
+        self.advance()
+        self.expect('(')
+        effects = []
+        while not effects or self.token.kind != ')':
+            name = self.expect('name')
+            effects.append(ast.Effect(name.span, name.value))
+            if not self.accept(','):
+                break
+        self.expect(')')
+        return effects
 
     def type(self):
         token = self.expect('name')

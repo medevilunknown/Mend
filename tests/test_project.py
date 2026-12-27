@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from compiler.checker import TYPES
+from compiler.effects import EFFECTS
 from compiler.lexer import KEYWORDS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,6 +46,17 @@ class Editor(unittest.TestCase):
         for op in '+ - * / % < > <= >= == != && || ! ='.split():
             self.assertEqual(scope(op), 'keyword.operator.mend', op)
         self.assertEqual(scope('letter('), 'entity.name.function.call.mend')
+
+    def test_grammar_covers_contracts(self):
+        grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())
+        rule = next(p for p in grammar['patterns'] if re.match(p.get('begin', '$^'), '@deny(io)'))
+        names = re.compile(rule['patterns'][0]['match'])
+        for effect in EFFECTS:
+            self.assertTrue(names.fullmatch(effect), effect)
+        self.assertIsNone(names.fullmatch('ioo'))
+        self.assertTrue(re.match(rule['end'], ')'))
+        # An unfinished contract must not swallow the function after it.
+        self.assertTrue(re.match(rule['end'], 'fn main'))
 
     def test_manifest_files_exist(self):
         manifest = json.loads((self.folder / 'package.json').read_text())['contributes']

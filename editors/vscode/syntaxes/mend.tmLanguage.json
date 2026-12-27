@@ -12,6 +12,14 @@
       ]
     },
     {
+      "begin": "@\\s*deny\\b", "end": "\\)|(?=\\bfn\\b)",
+      "beginCaptures": {"0": {"name": "storage.modifier.contract.mend"}},
+      "patterns": [
+        {"name": "constant.language.effect.mend", "match": "\\b(io|arithmetic|recursion)\\b"},
+        {"name": "comment.line.double-slash.mend", "match": "//.*$"}
+      ]
+    },
+    {
       "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z_0-9]*)",
       "captures": {"1": {"name": "keyword.declaration.function.mend"}, "2": {"name": "entity.name.function.mend"}}
     },

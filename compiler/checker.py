@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import syntax as ast
+from .effects import EFFECTS
 from .source import Diagnostic, Span
 
 TYPES = ('i64', 'bool', 'str')
@@ -67,6 +68,14 @@ class Checker:
             for ty in [p.type for p in function.params] + [function.result]:
                 if ty:
                     self.annotation(ty)
+            denied = set()
+            for effect in function.deny:
+                if effect.name not in EFFECTS:
+                    self.fail('E0206', effect.span,
+                              f'unknown effect {effect.name}, expected io, arithmetic or recursion')
+                elif effect.name in denied:
+                    self.fail('E0206', effect.span, f'{effect.name} is denied twice')
+                denied.add(effect.name)
         for function in self.program.functions:
             self.check_function(function)
 

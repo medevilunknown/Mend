@@ -24,10 +24,11 @@
 <p>A source file is UTF-8 and ends in <code>.mend</code>. Spaces, tabs, carriage returns and line feeds separate tokens and have no other meaning. A comment runs from <code>//</code> to the end of the line.</p>
 <p>An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:</p>
 <pre tabindex="0" data-language="text"><code>fn let mut print if else while return true false</code></pre>
-<p><code>i64</code>, <code>bool</code> and <code>str</code> are type names only where a type is expected. They can also name bindings.</p>
+<p><code>i64</code>, <code>bool</code> and <code>str</code> are type names only where a type is expected. They can also name bindings. <code>deny</code> and the names of effects are special only in a <a href="#contracts">contract</a>.</p>
 <h2 id="grammar">Grammar</h2>
 <pre tabindex="0" data-language="text"><code>program    = function*
-function   = "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "-&gt;" type ] block
+function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "-&gt;" type ] block
+contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
 type       = "i64" | "bool" | "str"
 block      = "{" statement* "}"
@@ -66,6 +67,17 @@ total = total + limit</code></pre>
 <p>A program has one <code>main</code>, with no parameters and no result. Functions can be called before they are defined and can be recursive. Names are unique.</p>
 <p>A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a <code>return</code>, or an <code>if</code> whose two branches both return. A <code>while</code> never counts. A statement after one that always returns is an error.</p>
 <p>A call used as a statement may discard its result.</p>
+<h2 id="contracts">Contracts</h2>
+<p><code>@deny(...)</code> before a function lists effects that the function must not have:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(io, recursion)
+<i class="key">fn</i> area(width: <i class="type">i64</i>, height: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> width * height
+}</code></pre>
+<p>A function has an effect if its own code causes it, or if it calls a function that has it:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Effect</th><th>Cause</th></tr></thead><tbody><tr><td><code>io</code></td><td><code>print</code></td></tr><tr><td><code>arithmetic</code></td><td><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> or a minus sign before anything but a literal, whatever the values</td></tr><tr><td><code>recursion</code></td><td>A call that can lead back to the function that makes it</td></tr></tbody></table></div>
+<p>Conditions are not evaluated. A <code>print</code> behind <code>if false</code> counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.</p>
+<p>A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.</p>
+<p><code>arithmetic</code> does not cover the trap for too many nested calls. That trap has no effect of its own.</p>
 <h2 id="evaluation">Evaluation</h2>
 <p>Operands and arguments are evaluated left to right. <code>&amp;&amp;</code> and <code>||</code> skip the right operand when the left decides the result.</p>
 <p>Arithmetic takes and returns <code>i64</code>. Ordering compares <code>i64</code>. <code>==</code> and <code>!=</code> compare two <code>i64</code> or two <code>bool</code> values. Division truncates toward zero, and the remainder has the sign of the dividend.</p>
@@ -78,9 +90,9 @@ total = total + limit</code></pre>
 <p>Integer, division and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps">Anvil lists the unusual cases</a> in which a process can still run out of stack and be ended by the operating system.</p>
 <h2 id="diagnostics">Diagnostics</h2>
 <p>A rejected program produces at least one error, each with a stable code. An implementation may leave out errors that follow from others.</p>
-<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding</td></tr><tr><td>E0202</td><td>Unknown function</td></tr><tr><td>E0203</td><td>Duplicate function</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr></tbody></table></div>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding</td></tr><tr><td>E0202</td><td>Unknown function</td></tr><tr><td>E0203</td><td>Duplicate function</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0206</td><td>Unknown or repeated effect in a contract</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr><tr><td>E0400</td><td>A function can reach an effect it denies</td></tr></tbody></table></div>
 <h2 id="not-in-the-language-yet">Not in the language yet</h2>
-<p>Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, effects and resource contracts.</p>
+<p>Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three <a href="#contracts">effects</a> above.</p>
 <p>Proposals live in <a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs">rfcs</a>. An accepted RFC is still not part of the language until it appears above.</p>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/SPEC.md">Edit this page on GitHub</a></p>
 </main>
