@@ -18,6 +18,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 13](https://github.com/medevilunknown/ANVIL/pull/13)
+
+- Typing a semicolon now gets an explanation instead of “unexpected character”
+
 **Anvil** · pull requests [3](https://github.com/medevilunknown/ANVIL/pull/3), [4](https://github.com/medevilunknown/ANVIL/pull/4) and [5](https://github.com/medevilunknown/ANVIL/pull/5)
 
 - The Rust version checks, builds and runs programs, with C identical to the Python version’s

@@ -27,8 +27,10 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 Known problems and open questions are on GitHub, for [Mend](https://github.com/medevilunknown/Mend/issues) and [Anvil](https://github.com/medevilunknown/ANVIL/issues). Two places to start:
 
-- [Explain semicolons in the error message](https://github.com/medevilunknown/ANVIL/issues/8), a small change to the compiler
-- [Run the benchmarks on Linux x86-64](https://github.com/medevilunknown/Mend/issues/5), no compiler knowledge needed
+- [Try Anvil on Windows](https://github.com/medevilunknown/ANVIL/issues/11), where nobody has run it yet
+- [Run the benchmarks on Linux x86-64](https://github.com/medevilunknown/Mend/issues/5)
+
+Neither needs any knowledge of compilers.
 
 Both projects are open source under the [Apache License 2.0](https://github.com/medevilunknown/Mend/blob/main/LICENSE) with the [LLVM exception](https://github.com/medevilunknown/Mend/blob/main/EXCEPTION.txt), so you can ship what you compile.
 
