@@ -15,7 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE, OUT = ROOT / 'site', ROOT / 'blog'
 sys.path.insert(0, str(ROOT))
+from compiler import checker, ir, lowering, parsing  # noqa: E402
 from compiler.lexer import KEYWORDS  # noqa: E402
+from compiler.source import Source  # noqa: E402
 
 # Set to the public address, without a trailing slash, once the Vercel domain is
 # confirmed. Canonical links, the sitemap and the feed need absolute URLs.
@@ -223,11 +225,30 @@ def benchmark():
             f'<a href="{REPO}bench/results/{path.stem}.csv">Every run</a></figcaption></figure>')
 
 
+# The marks from blog/brand, with a ribbon and a ground line long enough to run off the card.
+KNOT = ('<svg viewBox="110 195 400 200" aria-hidden="true"><path d="M-900 275H215Q252 275 275 311C228 327 177 321 70 321H-900Z '
+        'M158 270C189 207 262 201 321 291L280 309Q254 270 216 270Z '
+        'M297 254C451 164 501 366 371 378Q340 380 313 357C371 335 397 326 388 297Q379 269 345 282L326 289Q313 268 297 254Z '
+        'M158 326C253 329 248 323 349 286Q378 275 384 301C391 326 353 334 295 360C225 393 171 370 158 326Z '
+        'M441 275H1500V321H446Q451 299 441 275Z"/></svg>')
+ANVIL = ('<svg viewBox="-20 0 340 185" aria-hidden="true"><path d="M4 41H102V28H294V78H264Q215 79 215 112Q215 145 261 157L274 160V182H208Q198 164 167 164Q136 164 126 182H60'
+         'V160L73 157Q119 145 119 113Q119 97 95 94Q34 86 4 41Z M-900 182H1300V185H-900Z"/></svg>')
+
+
+def first_function_ir(path):
+    """The IR of the first function in the first Mend program on a page."""
+    program = re.search(r'```mend\n(.*?)```', path.read_text(encoding='utf8'), re.S)[1]
+    module = lowering.lower(checker.check(parsing.parse(Source(path.name, program.encode()))))
+    ir.validate(module)
+    return ir.to_text(module).strip().split('\n}\n')[0].strip() + '\n}'
+
+
 def build():
     """Return every generated file as {path relative to blog/: bytes}."""
     notes, files = articles(), {}
     values = {'latest': entries(notes[:3]), 'notes': entries(notes), 'benchmark': benchmark(),
-              'knot': '<img src="/brand/knot-ink.svg" alt="">', 'anvil': '<span class="anvil"></span>',
+              'knot': KNOT, 'anvil': ANVIL,
+              'ir': '<pre tabindex="0"><code>' + html.escape(first_function_ir(SITE / 'pages/index.md'), quote=False) + '</code></pre>',
               'icons': ''.join(f'<li><img src="/brand/icons/{p.name}" alt="" width="24" height="24">{p.stem}</li>'
                                for p in sorted((OUT / 'brand/icons').glob('*.svg')))}
 

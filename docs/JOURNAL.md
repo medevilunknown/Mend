@@ -4,6 +4,8 @@ Use medevilunknown/Mend as the Vercel Git project. Select blog as Root Directory
 
 The site covers Mend and Anvil equally. Only describe a feature as available if it works in the pinned compiler.
 
+The home page shows IR that the build script makes with the pinned compiler, so it changes when the pin does. blog/brand/anvil-pipeline.svg is a copy of brand/pipeline.svg in ANVIL. Update both when a stage changes.
+
 Run python3 site/build.py after editing site/, docs/ or an example, and commit the output. Preview with python3 -m http.server 8080 --directory blog from the Mend repo and open http://localhost:8080/. Check a new article, the playground, the icon gallery and the mobile layout. Keep agent instructions and compiler files outside the served folder, except the copy the playground loads from assets/anvil.json.
 
 Once the public address is confirmed, set SITE_URL in site/build.py and rebuild. That adds canonical links, the sitemap and the RSS feed.
