@@ -1,0 +1,166 @@
+"""Abstract syntax tree. Fields marked derived are filled in by the checker."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from typing import Any, List, Optional
+
+from .source import Source, Span
+
+
+def derived():
+    return field(default=None, repr=False, compare=False, metadata={'derived': True})
+
+
+@dataclass(eq=False)
+class Node:
+    span: Span
+
+
+@dataclass(eq=False)
+class Type(Node):
+    name: str
+
+
+@dataclass(eq=False)
+class Expr(Node):
+    pass
+
+
+@dataclass(eq=False)
+class Int(Expr):
+    value: int
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Bool(Expr):
+    value: bool
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Str(Expr):
+    value: str
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Name(Expr):
+    name: str
+    ty: Any = derived()
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
+class Unary(Expr):
+    op: str
+    operand: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Binary(Expr):
+    op: str
+    left: Expr
+    right: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Call(Expr):
+    name: str
+    name_span: Span
+    args: List[Expr]
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Block(Node):
+    statements: List[Node]
+
+
+@dataclass(eq=False)
+class Let(Node):
+    name: str
+    name_span: Span
+    mutable: bool
+    type: Optional[Type]
+    value: Expr
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
+class Assign(Node):
+    name: str
+    name_span: Span
+    value: Expr
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
+class Print(Node):
+    value: Expr
+
+
+@dataclass(eq=False)
+class CallStatement(Node):
+    call: Call
+
+
+@dataclass(eq=False)
+class If(Node):
+    condition: Expr
+    then: Block
+    otherwise: Optional[Block]  # else-if becomes a block holding one If
+
+
+@dataclass(eq=False)
+class While(Node):
+    condition: Expr
+    body: Block
+
+
+@dataclass(eq=False)
+class Return(Node):
+    value: Optional[Expr]
+
+
+@dataclass(eq=False)
+class Param(Node):
+    name: str
+    type: Type
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
+class Function(Node):
+    name: str
+    name_span: Span
+    params: List[Param]
+    result: Optional[Type]
+    body: Block
+
+
+@dataclass(eq=False)
+class Program(Node):
+    functions: List[Function]
+    source: Source = derived()
+
+
+def to_json(program):
+    byte_span = program.source.byte_span
+
+    def convert(value):
+        if isinstance(value, Span):
+            return byte_span(value)
+        if isinstance(value, list):
+            return [convert(item) for item in value]
+        if isinstance(value, Node):
+            out = {'kind': type(value).__name__}
+            for item in fields(value):
+                if not item.metadata.get('derived'):
+                    out[item.name] = convert(getattr(value, item.name))
+            return out
+        return value
+
+    return {'schema': 'anvil-ast/0', **convert(program)}

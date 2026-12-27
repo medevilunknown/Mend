@@ -1,116 +1,108 @@
-"""Anvil bootstrap. Parse Mend to a sequence of constant UTF-8 prints."""
+"""Anvil bootstrap driver: check, inspect, interpret, build and run Mend programs."""
+from __future__ import annotations
+
 import argparse
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
+if not __package__:
+    # Run as a script: import siblings through the package, not the script folder.
+    sys.path[0] = str(Path(__file__).resolve().parent.parent)
 
-def parse(source):
-    """Resolve immutable bindings before lowering to an output-only IR."""
-    tokens = re.finditer(r'//[^\n]*|\s+|"(?:[^"\\\n]|\\.)*"|[A-Za-z_]\w*|.', source)
-    stream = iter((t.group(), t.start()) for t in tokens
-                  if not t.group().isspace() and not t.group().startswith('//'))
-    end = (None, len(source))
+from compiler import checker, emit_c, interpreter, ir, lowering, parsing, syntax
+from compiler.source import Diagnostic, Source
 
-    def fail(pos, message):
-        line = source.count('\n', 0, pos) + 1
-        col = pos - source.rfind('\n', 0, pos)
-        raise ValueError(f'{line}:{col}: {message}')
-
-    def expect(expected):
-        token, pos = next(stream, end)
-        if token != expected:
-            fail(pos, f'expected {expected or "end of file"}')
-
-    def literal(token, pos):
-        if token and token.startswith('"'):
-            try:
-                return json.loads(token).encode('utf8')
-            except (ValueError, UnicodeError):
-                pass
-        fail(pos, 'expected a valid UTF-8 string literal')
-
-    for token in ('fn', 'main', '(', ')', '{'):
-        expect(token)
-    names = {}
-    prints = []
-    while True:
-        op, pos = next(stream, end)
-        if op == '}':
-            break
-        if op == 'let':
-            name, loc = next(stream, end)
-            if not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*', name or '') or name in ('let', 'fn', 'print'):
-                fail(loc, 'expected identifier')
-            if name in names:
-                fail(loc, f'duplicate binding {name}')
-            expect('=')
-            names[name] = literal(*next(stream, end))
-        elif op == 'print':
-            expect('(')
-            arg, loc = next(stream, end)
-            if arg in names:
-                prints.append(names[arg])
-            elif arg and arg.isidentifier():
-                fail(loc, f'unknown binding {arg}')
-            else:
-                prints.append(literal(arg, loc))
-            expect(')')
-        else:
-            fail(pos, 'expected let, print or closing brace')
-    expect(None)
-    return tuple(prints)
+ACTIONS = {
+    'check': 'validate without running anything',
+    'run': 'compile and run',
+    'build': 'write a native executable to build/',
+    'interpret': 'run with the reference interpreter, no C compiler needed',
+    'emit-ast': 'print the syntax tree as JSON',
+    'emit-ir': 'print the typed intermediate representation',
+    'emit-c': 'print the generated C11',
+}
 
 
-def emit_c(strings):
-    lines = ['#include <stdio.h>', 'int main(void) {']
-    for data in strings:
-        # Fixed-width octal escapes keep input bytes out of C syntax.
-        encoded = ''.join(f'\\{b:03o}' for b in data + b'\n')
-        n = len(data) + 1
-        lines.append(f'  if (fwrite("{encoded}", 1, {n}, stdout) != {n}) return 1;')
-    return '\n'.join(lines + ['  return fflush(stdout) != 0;', '}'])
+def to_module(program):
+    """Lower a checked program and verify the result."""
+    module = lowering.lower(program)
+    ir.validate(module)
+    return module
 
 
 def compile_source(source):
-    return emit_c(parse(source))
+    """Translate Mend source text to C11."""
+    tree = parsing.parse(Source('source.mend', source.encode('utf8')))
+    return emit_c.emit(to_module(checker.check(tree)))
+
+
+def native(module, args):
+    with tempfile.TemporaryDirectory() as tmp:
+        output = Path(tmp) / 'program'
+        subprocess.run([args.cc, '-std=c11', '-O2', '-x', 'c', '-', '-o', str(output)],
+                       input=emit_c.emit(module).encode(), check=True)
+        if args.action == 'run':
+            status = subprocess.run([str(output)]).returncode
+            return status if status >= 0 else 128 - status
+        dest = Path('build') / args.file.stem
+        dest.parent.mkdir(exist_ok=True)
+        shutil.copy(output, dest)
+        print(dest)
+    return 0
+
+
+def execute(args):
+    if args.file.suffix != '.mend':
+        raise ValueError(f'{args.file}: expected a .mend file')
+    tree = parsing.parse(Source(str(args.file), args.file.read_bytes()))
+    if args.action == 'emit-ast':
+        print(json.dumps(syntax.to_json(tree)))
+        return 0
+    program = checker.check(tree)
+    if args.action == 'check':
+        return 0
+    if args.action == 'interpret':
+        try:
+            interpreter.run(program, sys.stdout.buffer.write)
+        finally:
+            sys.stdout.flush()
+        return 0
+    module = to_module(program)
+    if args.action == 'emit-ir':
+        print(json.dumps(ir.to_json(module)) if args.json else ir.to_text(module))
+        return 0
+    if args.action == 'emit-c':
+        print(emit_c.emit(module), end='')
+        return 0
+    return native(module, args)
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='anvil')
-    parser.add_argument('action', choices=['check', 'build', 'run', 'emit-c'])
+    parser = argparse.ArgumentParser(
+        prog='anvil', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog='actions:\n' + '\n'.join(f'  {name:<10} {text}' for name, text in ACTIONS.items()))
+    parser.add_argument('action', choices=ACTIONS, metavar='action')
     parser.add_argument('file', type=Path)
+    parser.add_argument('--json', action='store_true',
+                        help='machine-readable diagnostics, and JSON for emit-ir')
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'),
                         help='C11 compiler executable, defaults to CC or cc')
     args = parser.parse_args()
     try:
-        if args.file.suffix != '.mend':
-            raise ValueError('expected a .mend file')
-        ir = parse(args.file.read_text(encoding='utf8'))
-        if args.action == 'check':
-            return 0
-        code = emit_c(ir)
-        if args.action == 'emit-c':
-            print(code)
-            return 0
-        with tempfile.TemporaryDirectory() as tmp:
-            output = Path(tmp) / 'program'
-            subprocess.run([args.cc, '-std=c11', '-x', 'c', '-', '-o', str(output)],
-                           input=code.encode(), check=True)
-            if args.action == 'run':
-                return subprocess.run([str(output)]).returncode
-            dest = Path('build') / args.file.stem
-            dest.parent.mkdir(exist_ok=True)
-            shutil.copy(output, dest)
-            print(dest)
-        return 0
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        print(f'{args.file}:{error}', file=sys.stderr)
+        return execute(args)
+    except Diagnostic as error:
+        print(json.dumps(error.to_json()) if args.json else error.render(), file=sys.stderr)
+        return 1
+    except interpreter.Trap as trap:
+        print(trap, file=sys.stderr)
+        return 101
+    except (OSError, ValueError, subprocess.CalledProcessError, interpreter.LimitReached) as error:
+        print(f'anvil: {error}', file=sys.stderr)
         return 1
 
 

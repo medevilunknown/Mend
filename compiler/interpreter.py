@@ -1,0 +1,136 @@
+"""Reference interpreter over the checked tree.
+
+It shares the frontend with the native path but none of the lowering or C
+emission, so differential tests can compare the two.
+"""
+from __future__ import annotations
+
+import sys
+import threading
+
+from . import syntax as ast
+
+MAX_CALLS = 1000
+
+
+class Trap(Exception):
+    pass
+
+
+class LimitReached(Exception):
+    """A limit of this interpreter, not a language rule."""
+
+
+class _Return(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
+def run(program, write):
+    """Execute main. write receives output bytes. Raises Trap on a runtime error."""
+    failure = []
+
+    def target():
+        try:
+            Interpreter(program, write).call('main', [])
+        except RecursionError:
+            failure.append(LimitReached('interpreter stack limit reached'))
+        except BaseException as error:
+            failure.append(error)
+
+    # Tree walking needs a deeper stack than Python allows by default.
+    limit, size = sys.getrecursionlimit(), threading.stack_size(512 * 1024 * 1024)
+    sys.setrecursionlimit(200_000)
+    try:
+        thread = threading.Thread(target=target)
+        thread.start()
+        thread.join()
+    finally:
+        sys.setrecursionlimit(limit)
+        threading.stack_size(size)
+    if failure:
+        raise failure[0]
+
+
+class Interpreter:
+    def __init__(self, program, write):
+        self.source = program.source
+        self.functions = {f.name: f for f in program.functions}
+        self.write = write
+        self.calls = 0
+
+    def trap(self, reason, node):
+        raise Trap('trap: %s at %d:%d' % (reason, *self.source.position(node.span.start)))
+
+    def call(self, name, args):
+        function = self.functions[name]
+        self.calls += 1
+        if self.calls > MAX_CALLS:
+            raise LimitReached(f'interpreter call depth exceeds {MAX_CALLS}')
+        try:
+            self.block(function.body, {p.binding: a for p, a in zip(function.params, args)})
+        except _Return as result:
+            return result.value
+        finally:
+            self.calls -= 1
+
+    def block(self, block, env):
+        for node in block.statements:
+            if isinstance(node, (ast.Let, ast.Assign)):
+                env[node.binding] = self.value(node.value, env)
+            elif isinstance(node, ast.Print):
+                value = self.value(node.value, env)
+                if isinstance(value, bool):
+                    value = 'true' if value else 'false'
+                self.write(f'{value}\n'.encode('utf8'))
+            elif isinstance(node, ast.CallStatement):
+                self.value(node.call, env)
+            elif isinstance(node, ast.If):
+                if self.value(node.condition, env):
+                    self.block(node.then, env)
+                elif node.otherwise:
+                    self.block(node.otherwise, env)
+            elif isinstance(node, ast.While):
+                while self.value(node.condition, env):
+                    self.block(node.body, env)
+            else:
+                raise _Return(None if node.value is None else self.value(node.value, env))
+
+    def value(self, node, env):
+        if isinstance(node, (ast.Int, ast.Bool, ast.Str)):
+            return node.value
+        if isinstance(node, ast.Name):
+            return env[node.binding]
+        if isinstance(node, ast.Call):
+            return self.call(node.name, [self.value(arg, env) for arg in node.args])
+        if isinstance(node, ast.Unary):
+            value = self.value(node.operand, env)
+            return not value if node.op == '!' else self.fit(-value, node)
+        left = self.value(node.left, env)
+        if node.op == '&&':
+            return left and self.value(node.right, env)
+        if node.op == '||':
+            return left or self.value(node.right, env)
+        right = self.value(node.right, env)
+        op = node.op
+        if op in ('/', '%'):
+            if right == 0:
+                self.trap('division by zero', node)
+            quotient = abs(left) // abs(right)
+            if (left < 0) != (right < 0):
+                quotient = -quotient
+            self.fit(quotient, node)
+            return quotient if op == '/' else left - quotient * right
+        if op == '+':
+            return self.fit(left + right, node)
+        if op == '-':
+            return self.fit(left - right, node)
+        if op == '*':
+            return self.fit(left * right, node)
+        return {'==': left == right, '!=': left != right, '<': left < right,
+                '<=': left <= right, '>': left > right, '>=': left >= right}[op]
+
+    def fit(self, value, node):
+        if not -2 ** 63 <= value < 2 ** 63:
+            self.trap('integer overflow', node)
+        return value
