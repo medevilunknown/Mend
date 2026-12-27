@@ -85,6 +85,8 @@ The most useful things are a counterexample, a rerun of an experiment on your ma
 
 For a code change, include a check that it is correct and the steps to reproduce the result. Remove private paths and names from logs. Failed experiments and corrections stay in the record.
 
-No license has been chosen yet, so there is no general permission to reuse the code.
+## License
+
+[Apache License 2.0](LICENSE) with the [LLVM exception](EXCEPTION.txt). You can use, change and share the code, also commercially, if you keep the license and notices. Programs you compile are yours: the exception covers the small runtime that Anvil puts into them. Unless you say otherwise, contributions you send in are under the same terms.
 
 <sub>[Build notes](https://mend-build-notes.rohitkumargond129.chatgpt.site) · [Brand assets](blog/brand) · [For coding agents](AGENTS.md)</sub>

@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "medevilunknown",
   "private": true,
+  "license": "Apache-2.0 WITH LLVM-exception",
   "repository": {"type": "git", "url": "https://github.com/medevilunknown/Mend.git", "directory": "editors/vscode"},
   "engines": {"vscode": "^1.75.0"},
   "categories": ["Programming Languages"],

@@ -9,3 +9,5 @@
 **004 · Contracts will be checked before optimization.** Proposed in [RFC 0001](rfcs/0001-resource-contracts.md), based on experiment 002.
 
 **005 · The website is static and its output is committed.** Vercel needs no build step and a preview is a folder. The playground downloads Python and runs the real compiler only when someone presses Run, so there is no third implementation to maintain.
+
+**006 · Apache License 2.0 with the LLVM exception.** It is permissive and includes a patent grant. Anvil puts its own runtime code into the C it generates, so the exception matters: people can ship compiled programs without carrying our notices. Mend and Anvil use the same terms, because Mend includes a copy of the compiler.
