@@ -1,0 +1,87 @@
+---
+url: /mend/install/
+title: Install Mend
+description: From nothing to a running Mend program on macOS or Linux, with editor colours.
+kind: document
+---
+# Install Mend
+
+You need Git, Python 3.9 or newer, and a C compiler. Mend has no installer and changes nothing on your system: it is a folder, and you can delete it.
+
+Only want a look? The [playground](/playground/) needs nothing.
+
+## 1. Get the tools
+
+On macOS, this installs Git, Python and the C compiler. Skip it if you have Xcode.
+
+```sh
+xcode-select --install
+```
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install git python3 gcc
+```
+
+On other systems, install the same three with your package manager. Nobody has run Mend on Windows yet. [Tell us](https://github.com/medevilunknown/ANVIL/issues/11) if you try.
+
+## 2. Get Mend
+
+```sh
+git clone https://github.com/medevilunknown/Mend.git
+cd Mend
+python3 compiler/anvil.py run examples/main.mend
+```
+
+```text
+Hello, Mend!
+```
+
+## 3. Write a program
+
+Save this as `first.mend` in the same folder:
+
+```mend
+fn square(n: i64) -> i64 {
+    return n * n
+}
+
+fn main() {
+    print(square(12))
+}
+```
+
+```output
+144
+```
+
+Run it, or build a program that works without Mend:
+
+```sh
+python3 compiler/anvil.py run first.mend
+python3 compiler/anvil.py build first.mend
+build/first
+```
+
+## 4. Colours in VS Code
+
+The extension is not on the Marketplace yet. Build it from the same folder:
+
+```sh
+python3 editors/vscode/package.py
+```
+
+It prints the path of a `.vsix` file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose **Extensions: Install from VSIX...** and select that file. It adds colours, brackets and a file icon. It does not show errors yet.
+
+## If something goes wrong
+
+| You see | Do this |
+| --- | --- |
+| `No such file or directory: 'cc'` | There is no C compiler. Repeat step 1, or run `python3 compiler/anvil.py interpret first.mend`, which does not need one |
+| `git: command not found` | Repeat step 1 |
+| Anything else | [Open an issue](https://github.com/medevilunknown/Mend/issues/new) with the message and your system. If you got stuck, the guide is wrong, not you |
+
+## Next
+
+[Learn Mend](/mend/learn/) · [Try six small tasks](https://github.com/medevilunknown/Mend/blob/main/usability/README.md) and tell us where they were confusing

@@ -27,13 +27,13 @@ REPO = 'https://github.com/medevilunknown/Mend/blob/main/'
 NAV = [('Mend', '/mend/'), ('Anvil', '/anvil/'), ('Playground', '/playground/'),
        ('Notes', '/blog/'), ('Benchmarks', '/benchmarks/')]
 FOOTER = [
-    ('Mend', [('Overview', '/mend/'), ('Learn', '/mend/learn/'), ('Specification', '/mend/docs/'),
+    ('Mend', [('Overview', '/mend/'), ('Install', '/mend/install/'), ('Learn', '/mend/learn/'), ('Specification', '/mend/docs/'),
               ('Source', 'https://github.com/medevilunknown/Mend')]),
     ('Anvil', [('Overview', '/anvil/'), ('Architecture', '/anvil/architecture/'),
                ('Compiler explorer', '/playground/#ir'), ('Source', 'https://github.com/medevilunknown/ANVIL')]),
     ('Work', [('Notes', '/blog/'), ('Experiments', '/experiments/'), ('Research', '/research/'),
               ('Benchmarks', '/benchmarks/')]),
-    ('Project', [('Roadmap', '/roadmap/'), ('Changelog', '/changelog/'), ('Brand', '/brand/'),
+    ('Project', [('Roadmap', '/roadmap/'), ('Ecosystem', '/mend/ecosystem/'), ('Changelog', '/changelog/'), ('Brand', '/brand/'),
                  ('Issues', 'https://github.com/medevilunknown/Mend/issues')]),
 ]
 # Repository documents published as pages, and where links to them should go.

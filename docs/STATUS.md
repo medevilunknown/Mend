@@ -7,7 +7,7 @@ Updated 2026-12-27. Mend is experimental and has no release.
 | Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `bool`, `str` |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic` and `recursion`. Allocation is a [draft RFC](rfcs/0001-resource-contracts.md) and a [research prototype for C](../experiments/002) |
-| VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode). Not published. No language server |
+| VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |
 | Mend Bench | [Three workloads against C](../bench) |
 | Website | [Static pages and a browser playground](../blog). Deployment is tracked separately |
 | `mend` command, packages, standard library, formatter, linter, debugger | Not started |

@@ -5,7 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 from compiler.checker import TYPES
 from compiler.effects import EFFECTS
@@ -65,6 +67,37 @@ class Editor(unittest.TestCase):
         for path in (language['configuration'], *language['icon'].values(), manifest['grammars'][0]['path']):
             self.assertTrue((self.folder / path).is_file(), path)
         json.loads((self.folder / language['configuration']).read_text())
+
+    def test_package_is_complete_and_repeatable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            built = []
+            for name in ('a.vsix', 'b.vsix'):
+                path = Path(tmp) / name
+                subprocess.run([sys.executable, str(self.folder / 'package.py'), str(path)], check=True, stdout=subprocess.PIPE)
+                built.append(path.read_bytes())
+            self.assertEqual(*built)
+            with zipfile.ZipFile(path) as package:
+                self.assertIsNone(package.testzip())
+                names = set(package.namelist())
+                manifest = json.loads(package.read('extension/package.json'))
+                about = ElementTree.fromstring(package.read('extension.vsixmanifest'))
+                types = ElementTree.fromstring(package.read('[Content_Types].xml'))
+        space = '{http://schemas.microsoft.com/developer/vsx-schema/2011}'
+        identity = about.find(f'.//{space}Identity')
+        self.assertEqual((identity.get('Id'), identity.get('Publisher'), identity.get('Version')),
+                         (manifest['name'], manifest['publisher'], manifest['version']))
+        # The Marketplace refuses private extensions.
+        self.assertNotIn('private', manifest)
+        offered = manifest['contributes']
+        language = offered['languages'][0]
+        needed = [manifest['icon'], language['configuration'], *language['icon'].values(), offered['grammars'][0]['path'],
+                  'README.md', 'LICENSE.txt', 'EXCEPTION.txt']
+        for file in needed:
+            self.assertIn((Path('extension') / file).as_posix(), names)
+        for asset in about.iter(f'{space}Asset'):
+            self.assertIn(asset.get('Path'), names)
+        known = {t.get('Extension') for t in types}
+        self.assertLessEqual({n.rsplit('.', 1)[1] for n in names if n != '[Content_Types].xml'}, {k.lstrip('.') for k in known})
 
 
 class Workloads(unittest.TestCase):

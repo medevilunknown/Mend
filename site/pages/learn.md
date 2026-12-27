@@ -6,7 +6,7 @@ kind: document
 ---
 # Learn Mend
 
-You can follow along in the [playground](/playground/) without installing anything. To build native programs you need Python 3.9 or newer and a C compiler named `cc`, on macOS or Linux.
+You can follow along in the [playground](/playground/) without installing anything. To build native programs, [install Mend](/mend/install/) first. In short:
 
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
