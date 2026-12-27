@@ -9,12 +9,13 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. Settle the open questions about [resource contracts](/research/resource-contracts/)
+1. [Resource contracts](/research/resource-contracts/): a function can rule out printing, trapping arithmetic or recursion, and the compiler checks it
 2. Arrays and structures
-3. Calling C functions
-4. Allocation checks in the real compiler
+3. Calling C functions, with test builds that check what you assumed about them
+4. Leaving out overflow checks that are proven unnecessary
 5. A `mend` command and a language server
-6. Ownership, heap allocation, modules and packages
+6. Ownership and heap allocation, with allocation as something a contract can rule out
+7. Modules and packages
 
 ## Anvil
 
@@ -32,5 +33,7 @@ Known problems and open questions are on GitHub, for [Mend](https://github.com/m
 Neither needs any knowledge of compilers.
 
 Both projects are open source under the [Apache License 2.0](https://github.com/medevilunknown/Mend/blob/main/LICENSE) with the [LLVM exception](https://github.com/medevilunknown/Mend/blob/main/EXCEPTION.txt), so you can ship what you compile.
+
+The order follows from a [study of the Blood language](../../docs/BLOOD-STUDY.md), which looks at what other languages do well and what is still open.
 
 The working documents are [Mend’s roadmap](../../docs/ROADMAP.md) and [Anvil’s roadmap](https://github.com/medevilunknown/ANVIL/blob/main/docs/ROADMAP.md). For what already works, see [Mend](/mend/) and [Anvil](/anvil/).

@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-27
 
-Nothing here is implemented. Anvil has no contract syntax, foreign calls or heap allocation.
+Contracts are not implemented. Anvil has no contract syntax, foreign calls or heap allocation. [Anvil pull request 17](https://github.com/medevilunknown/ANVIL/pull/17) adds the inference they need, for effects that exist today.
 
 ## Problem
 
@@ -55,3 +55,14 @@ A contract is about reachable code, not execution. A denied call behind a condit
 2. How do function values carry effects? They probably need to be part of the function's type.
 3. Are inferred effects part of a library's public interface? If so, adding an allocation is a breaking change.
 4. Should `free` count as `alloc`? Clang rejects it in `nonallocating` functions. The prototype permits it.
+
+## Proposed answers
+
+Added after the [Blood study](../BLOOD-STUDY.md). Not decided. Comments are welcome in [issue 7](https://github.com/medevilunknown/Mend/issues/7).
+
+1. **Start with `io`, `arithmetic` and `recursion`.** They exist in the language now, so contracts can be built and tested before there is a heap. `alloc` follows with the heap. Blocking waits for a definition.
+2. **Function values carry their effects in their type.** Until that exists, a call through a value is unknown.
+3. **Public effects are part of the interface and are written down.** Inside a module they are inferred. An edit that adds one gives an error at that function, not in its callers.
+4. **`free` is an effect of its own.** It can take a lock or an unpredictable time, but it does not use more memory. `@deny(alloc, free)` covers both.
+
+An `@assume` should also be tested: a test build watches the foreign call and fails if the assumption is false.
