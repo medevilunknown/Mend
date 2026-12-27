@@ -46,8 +46,12 @@ def compile_source(source):
 def native(module, args):
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / 'program'
-        subprocess.run([args.cc, '-std=c11', '-O2', '-x', 'c', '-', '-o', str(output)],
-                       input=emit_c.emit(module).encode(), check=True)
+        try:
+            subprocess.run([args.cc, '-std=c11', '-O2', '-x', 'c', '-', '-o', str(output)],
+                           input=emit_c.emit(module).encode(), check=True)
+        except FileNotFoundError:
+            raise ValueError(f'cannot find the C compiler {args.cc}. Install one (macOS: xcode-select --install, '
+                             'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc') from None
         if args.action == 'run':
             status = subprocess.run([str(output)]).returncode
             return status if status >= 0 else 128 - status

@@ -87,7 +87,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/bb5626e79e858c30a3bc4189f8f7352d672cdbb87181a6f75f1361c5b67a8ea2) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/75db9e436e717a336f5ad12b81670d9933bb9108a0f09b753e24f3e680c6ac1a) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

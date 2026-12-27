@@ -19,6 +19,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - An [installation guide](/mend/install/) and a page that counts [who uses Mend](/mend/ecosystem/)
 - This website and the playground
 
+**Anvil** · [pull request 19](https://github.com/medevilunknown/ANVIL/pull/19)
+
+- Without a C compiler, `run` and `build` say what to install
+
 **Anvil** · [pull request 18](https://github.com/medevilunknown/ANVIL/pull/18)
 
 - `@deny` before a function [rules out](/promises.html) printing, checked arithmetic or recursion in everything it calls
