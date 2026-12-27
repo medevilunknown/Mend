@@ -63,6 +63,8 @@ For `run`, the Rust version puts the program in a temporary folder. We tried to 
 
 There is a price. If you interrupt `anvil run` with Ctrl-C, the Rust version leaves that folder behind. We would rather have that than a program that sometimes does not start.
 
+**Update, later the same day:** we no longer have to choose. A small helper process now waits for `anvil` to end and then removes the folder. Ctrl-C does not reach the helper, so it can still clean up. [The change](https://github.com/medevilunknown/ANVIL/pull/16)
+
 ## Building with the Rust version
 
 It has the same commands as the Python version, except the interpreter, and you need [Rust](https://www.rust-lang.org/tools/install) to build it:
