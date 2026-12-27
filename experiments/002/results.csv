@@ -1,0 +1,10 @@
+case,source_only_O0,source_only_O2,with_vendor_O0,clang_function_effects,allocations_O0,allocations_O2
+update_in_place,VERIFIED,VERIFIED,VERIFIED,no warning,0,0
+update_recursive,VERIFIED,VERIFIED,VERIFIED,no warning,0,0
+update_direct,VIOLATED,VIOLATED,VIOLATED,warning,1,1
+update_smooth,VIOLATED,VIOLATED,VIOLATED,warning,1,1
+update_wind,UNKNOWN,UNKNOWN,VIOLATED,warning,1,1
+update_clamp,UNKNOWN,UNKNOWN,VERIFIED,warning,0,0
+update_dead_buffer,VIOLATED,VERIFIED,VIOLATED,warning,1,0
+update_callback:clamp,UNKNOWN,UNKNOWN,UNKNOWN,warning,0,0
+update_callback:wind,UNKNOWN,UNKNOWN,UNKNOWN,warning,1,1
