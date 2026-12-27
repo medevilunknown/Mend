@@ -26,13 +26,16 @@ class _Return(Exception):
         self.value = value
 
 
-def run(program, write):
-    """Execute main. write receives output bytes. Raises Trap on a runtime error."""
+def run(program, write, make=None):
+    """Execute main. write receives output bytes. Raises Trap on a runtime error.
+
+    make builds the interpreter, for tests that watch what a program does.
+    """
     failure = []
 
     def target():
         try:
-            Interpreter(program, write).call('main', [])
+            (make or Interpreter)(program, write).call('main', [])
         except RecursionError:
             failure.append(LimitReached('interpreter stack limit reached'))
         except BaseException as error:

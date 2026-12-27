@@ -2,7 +2,7 @@
 
 Can a tool find an allocation added deep inside a helper, and name the calls that lead to it?
 
-This is a research prototype that reads C. It is not part of Anvil, and Mend has no resource contracts yet. The findings feed [RFC 0001](../../docs/rfcs/0001-resource-contracts.md).
+This is a research prototype that reads C. It is not part of Anvil, and Mend's own contracts do not cover allocation yet. The findings feed [RFC 0001](../../docs/rfcs/0001-resource-contracts.md).
 
 ## Reproduce
 

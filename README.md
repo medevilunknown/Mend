@@ -15,7 +15,7 @@
 
 A helper three calls away starts allocating memory, and your frame rate drops. Nothing in your code changed. Mend is an experimental language that aims to make such costs visible: hidden allocations, waits and data transfers.
 
-That goal is ahead of us, and the [scorecard](docs/GOALS.md) shows how far. Today Mend is a small, strict language that compiles to native code, next to a set of experiments that anyone can rerun.
+That goal is ahead of us, and the [scorecard](docs/GOALS.md) shows how far. Today Mend is a small, strict language that compiles to native code and can check a first few promises, next to a set of experiments that anyone can rerun.
 
 ## Quick start
 
@@ -48,12 +48,24 @@ fn main() {
 
 This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.mend` for an executable. For highlighting, install the [VS Code extension](editors/vscode) from this repository.
 
+A function can also promise what it will never do, and the compiler checks everything it calls:
+
+```rust
+@deny(io)
+fn update(n: i64) {
+    step(n)
+}
+```
+
+If `step` prints, or anything it calls does, the program is rejected and the error lists the calls that lead there. The [specification](docs/SPEC.md#contracts) has the rules.
+
 | Works today | Does not exist yet |
 | --- | --- |
 | Functions, recursion, `if`, `while`, `return` | Arrays, structures, floats |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
 | `i64`, `bool` and `str`, with no implicit conversion | Modules, packages, a standard library |
-| Overflow, division by zero and endless recursion stop the program and say where | Allocation checks in the language |
+| Overflow, division by zero and endless recursion stop the program and say where | Calls to C and other languages |
+| `@deny` for printing, checked arithmetic and recursion | Contracts about memory or waiting |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.
@@ -75,7 +87,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/c75fa4e37a491f59629e265df187624077139d81c187bf8f40a285698a4c35da) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/bb5626e79e858c30a3bc4189f8f7352d672cdbb87181a6f75f1361c5b67a8ea2) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

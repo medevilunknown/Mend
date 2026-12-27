@@ -5,8 +5,8 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 1. Copy [0000-template.md](0000-template.md) to the next number and open a pull request with status **Draft**.
 2. Discuss it there. Add counterexamples to the RFC, not only to the comments.
 3. A maintainer merges it as **Accepted** or **Rejected** and records why. Rejected RFCs stay in the folder.
-4. After the compiler, corpus and [specification](../SPEC.md) include it, the status becomes **Implemented** with the Anvil commit.
+4. After the compiler, corpus and [specification](../SPEC.md) include it, the status becomes **Implemented** with the Anvil commit. If only some of it is included, the RFC says which parts and stays open.
 
 | RFC | Status |
 | --- | --- |
-| [0001 · Resource contracts](0001-resource-contracts.md) | Draft |
+| [0001 · Resource contracts](0001-resource-contracts.md) | Draft, implemented in part |

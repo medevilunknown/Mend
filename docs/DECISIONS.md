@@ -6,7 +6,7 @@
 
 **003 · The specification describes only what works.** Ideas belong in [rfcs](rfcs).
 
-**004 · Contracts will be checked before optimization.** Proposed in [RFC 0001](rfcs/0001-resource-contracts.md), based on experiment 002.
+**004 · Contracts are checked before optimization.** Proposed in [RFC 0001](rfcs/0001-resource-contracts.md), based on experiment 002. `@deny` works this way: Anvil checks it before it writes any C.
 
 **005 · The website is static and its output is committed.** Vercel needs no build step and a preview is a folder. The playground downloads Python and runs the real compiler only when someone presses Run, so there is no third implementation to maintain.
 

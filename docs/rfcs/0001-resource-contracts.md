@@ -1,8 +1,13 @@
 # RFC 0001 · Resource contracts
 
-Status: Draft · Date: 2026-12-27
+Status: Draft, implemented in part · Date: 2026-12-27
 
-Contracts are not implemented. Anvil has no contract syntax, foreign calls or heap allocation. [Anvil pull request 17](https://github.com/medevilunknown/ANVIL/pull/17) adds the inference they need, for effects that exist today.
+| Part | State |
+| --- | --- |
+| `@deny` for `io`, `arithmetic` and `recursion`, with the path in the error | [In the language](../SPEC.md#contracts) since Anvil [`bb5626e`](https://github.com/medevilunknown/ANVIL/commit/bb5626e79e858c30a3bc4189f8f7352d672cdbb87181a6f75f1361c5b67a8ea2) |
+| `alloc` and `free` | Draft. There is no heap yet |
+| Foreign functions, `@assume`, and the results Trusted and Unknown | Draft. There are no foreign calls yet |
+| Function values, modules | Draft. Neither exists yet |
 
 ## Problem
 
@@ -58,7 +63,7 @@ A contract is about reachable code, not execution. A denied call behind a condit
 
 ## Proposed answers
 
-Added after the [Blood study](../BLOOD-STUDY.md). Not decided. Comments are welcome in [issue 7](https://github.com/medevilunknown/Mend/issues/7).
+Added after the [Blood study](../BLOOD-STUDY.md). The first one is implemented. The others are not decided. Comments are welcome in [issue 7](https://github.com/medevilunknown/Mend/issues/7).
 
 1. **Start with `io`, `arithmetic` and `recursion`.** They exist in the language now, so contracts can be built and tested before there is a heap. `alloc` follows with the heap. Blocking waits for a definition.
 2. **Function values carry their effects in their type.** Until that exists, a call through a value is unknown.
