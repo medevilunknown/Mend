@@ -1,0 +1,16 @@
+// Finds the primes below 50 by crossing out multiples.
+fn main() {
+    let mut composite = [50 of false]
+    let mut i = 2
+    while i < composite.len {
+        if !composite[i] {
+            print(i)
+            let mut multiple = i * i
+            while multiple < composite.len {
+                composite[multiple] = true
+                multiple = multiple + i
+            }
+        }
+        i = i + 1
+    }
+}

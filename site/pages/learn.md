@@ -112,6 +112,30 @@ fn main() {
 
 Remove the last `return b` and see what the compiler says.
 
+## Keep a list
+
+An array holds a fixed number of values of one type. Counting starts at 0:
+
+```mend
+fn main() {
+    let mut steps = [4200, 8100, 6400]
+    steps[2] = 9000
+    let mut total = 0
+    let mut day = 0
+    while day < steps.len {
+        total = total + steps[day]
+        day = day + 1
+    }
+    print(total)
+}
+```
+
+```output
+21300
+```
+
+`[100 of 0]` makes a hundred zeros. Change `<` to `<=` and run it again. The program stops, because there is no `steps[3]`. [What is past the end of an array?](/past-the-end.html) shows what the same slip does in C.
+
 ## Break the arithmetic
 
 An `i64` holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?

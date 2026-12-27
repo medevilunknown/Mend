@@ -8,6 +8,18 @@ kind: document
 
 Neither project has a release yet. Dates refer to changes on the main branch.
 
+## 28 December 2026
+
+**Anvil** · [pull request 20](https://github.com/medevilunknown/ANVIL/pull/20)
+
+- Arrays of a fixed size: `[1, 2, 3]`, `[100 of false]`, `a[i]` and `a.len`
+- An index outside an array [stops the program](/past-the-end.html), or is an error if it is written as a number
+- Arrays that do not fit on the stack stop the program with a message
+
+**Mend**
+
+- The specification and the VS Code colours cover arrays
+
 ## 27 December 2026
 
 **Mend**

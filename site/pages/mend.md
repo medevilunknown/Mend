@@ -14,7 +14,8 @@ That goal is ahead of us. This page separates what you can use from what we are 
 - Functions, recursion, `if`, `while` and `return`
 - `let` for values that stay fixed, `let mut` for values that change
 - Three types with no implicit conversion: `i64`, `bool` and `str`
-- Overflow, division by zero and recursion that is too deep stop the program and give the source position
+- [Arrays](/mend/docs/#arrays) of a fixed size
+- Overflow, division by zero, an index outside an array and recursion that is too deep stop the program and give the source position
 - `@deny`, a promise about what a function never does, checked through every call
 - Native executables on macOS and Linux
 - Syntax highlighting for VS Code, installed from the repository
@@ -59,4 +60,4 @@ The same promise for memory: a function that never allocates. Mend has no heap y
 
 ## Does not exist yet
 
-Arrays, structures, floats, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to other languages.
+Structures, arrays of arrays, floats, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to other languages.

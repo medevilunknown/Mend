@@ -45,9 +45,18 @@ class Editor(unittest.TestCase):
             self.assertRegex(scope(word), r'^(keyword|constant\.language|support\.function)', word)
         for name in TYPES:
             self.assertEqual(scope(': ' + name), 'support.type.mend')
+            self.assertEqual(scope(f'[8 of {name}]'), 'support.type.mend')
+        self.assertEqual(scope('[8 of 0]'), 'keyword.other.of.mend')
+        # The word is not reserved.
+        self.assertNotIn('of', KEYWORDS)
         for op in '+ - * / % < > <= >= == != && || ! ='.split():
             self.assertEqual(scope(op), 'keyword.operator.mend', op)
         self.assertEqual(scope('letter('), 'entity.name.function.call.mend')
+
+    def test_brackets_are_matched(self):
+        settings = json.loads((self.folder / 'language-configuration.json').read_text())
+        self.assertIn(['[', ']'], settings['brackets'])
+        self.assertIn({'open': '[', 'close': ']'}, settings['autoClosingPairs'])
 
     def test_grammar_covers_contracts(self):
         grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())

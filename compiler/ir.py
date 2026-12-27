@@ -2,6 +2,17 @@
 
 A slot holds a named binding and may be stored many times. A register is
 assigned once. Every instruction keeps the span of the source it came from.
+
+Arrays live only in slots. A register holds a reference to one, for these:
+
+address  of the array in a slot. A parameter holds only the reference it was given
+result   of the place where the caller wants the result
+item     reads an element, set writes one. Both check the index
+put      writes the element at a constant index
+fill     writes one value to every element
+copy     writes all elements of the second array to the first
+
+A call that gives an array takes the place for it as an extra last argument.
 """
 from __future__ import annotations
 
@@ -10,12 +21,14 @@ from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
 from .source import Source, Span
+from .arrays import split_array, split_reference
 
 ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), **{op: ('trap',) for op in ARITHMETIC}}
+EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'item': ('trap',), 'set': ('trap',),
+           **{op: ('trap',) for op in ARITHMETIC}}
 
 
 @dataclass
@@ -24,7 +37,7 @@ class Instruction:
     ty: Optional[str]       # result type, None when there is no result
     dst: Optional[int]
     args: tuple
-    imm: Any                # constant value, slot index or callee name
+    imm: Any                # constant value, slot index, callee name or element index
     span: Span
 
 
@@ -145,32 +158,58 @@ class _Validator:
             self.fail(n, f'unknown slot ${index}')
         return self.function.slots[index].ty
 
+    def scalar_slot(self, n, item):
+        ty = self.slot(n, item.imm)
+        if split_array(ty):
+            self.fail(n, f'{item.op} of a slot that holds {ty}')
+        return ty
+
     def instruction(self, n, item):
         args, op = [self.types[a] for a in item.args], item.op
         if op == 'const':
             kind = {bool: 'bool', int: 'i64', str: 'str'}.get(type(item.imm))
             wanted, result = [], kind
         elif op == 'load':
-            wanted, result = [], self.slot(n, item.imm)
+            wanted, result = [], self.scalar_slot(n, item)
         elif op == 'store':
-            wanted, result = [self.slot(n, item.imm)], None
+            wanted, result = [self.scalar_slot(n, item)], None
+        elif op == 'address':
+            ty = self.slot(n, item.imm)
+            if not split_array(ty):
+                self.fail(n, f'address of a slot that holds {ty}')
+            wanted, result = [], '&' + ty
+        elif op == 'result':
+            if not split_array(self.function.result):
+                self.fail(n, f'result place in a function that returns {self.function.result}')
+            wanted, result = [], '&' + self.function.result
+        elif op in ('item', 'set', 'put', 'fill', 'copy'):
+            array = split_reference(args[0]) if args else None
+            if not array:
+                self.fail(n, f'{op} needs a reference to an array, found {args[0] if args else "nothing"}')
+            length, element = array
+            if op == 'put' and not 0 <= item.imm < length:
+                self.fail(n, f'put at {item.imm} is outside an array of {length}')
+            others = {'item': ['i64'], 'set': ['i64', element], 'copy': [args[0]]}
+            wanted, result = [args[0]] + others.get(op, [element]), element if op == 'item' else None
         elif op in ARITHMETIC:
             wanted, result = ['i64', 'i64'], 'i64'
         elif op in ORDERED:
             wanted, result = ['i64', 'i64'], 'bool'
         elif op in EQUALITY:
-            wanted, result = [args[0]] * 2 if args and args[0] != 'str' else ['i64', 'i64'], 'bool'
+            wanted, result = ['bool' if args[:1] == ['bool'] else 'i64'] * 2, 'bool'
         elif op == 'neg':
             wanted, result = ['i64'], 'i64'
         elif op == 'not':
             wanted, result = ['bool'], 'bool'
         elif op == 'print':
-            wanted, result = args[:1] or ['value'], None
+            wanted, result = args[:1] if args and not split_reference(args[0]) else ['value'], None
         elif op == 'call':
             callee = self.functions.get(item.imm)
             if callee is None:
                 self.fail(n, f'unknown function {item.imm}')
-            wanted, result = [s.ty for s in callee.slots[:callee.params]], callee.result
+            wanted, result = [_passed(s.ty) for s in callee.slots[:callee.params]], callee.result
+            if split_array(result):
+                wanted, result = wanted + [_passed(result)], None
         else:
             self.fail(n, f'unknown operation {op}')
         self.expect(n, f'{op} operand', args, wanted)
@@ -178,14 +217,20 @@ class _Validator:
 
     def terminator(self, n, item):
         args = [self.types[a] for a in item.args]
+        result = self.function.result
         shape = {'jump': ([], 1), 'branch': (['bool'], 2),
-                 'return': ([self.function.result] if self.function.result else [], 0)}
+                 'return': ([result] if result and not split_array(result) else [], 0)}
         if item.kind not in shape:
             self.fail(n, f'unknown terminator {item.kind}')
         wanted, targets = shape[item.kind]
         self.expect(n, f'{item.kind} operand', args, wanted)
         if len(item.targets) != targets:
             self.fail(n, f'{item.kind} needs {targets} targets')
+
+
+def _passed(ty):
+    """The type of the register that passes a value to a function."""
+    return '&' + ty if split_array(ty) else ty
 
 
 def to_text(module):
@@ -197,11 +242,11 @@ def to_text(module):
         lines.append(f'    {text:<36} ; {where}{suffix}')
 
     def immediate(item):
-        if item.op in ('load', 'store'):
+        if item.op in ('load', 'store', 'address'):
             return f'${item.imm}'
         if item.op == 'const':
             return json.dumps(item.imm)
-        return item.imm or ''
+        return '' if item.imm is None else str(item.imm)
 
     for f in module.functions:
         params = ', '.join(f'${n} {s.name}: {s.ty}' for n, s in enumerate(f.slots[:f.params]))

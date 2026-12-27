@@ -24,6 +24,13 @@
       "captures": {"1": {"name": "keyword.declaration.function.mend"}, "2": {"name": "entity.name.function.mend"}}
     },
     {"match": "(:|->)\\s*(i64|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
+    {
+      "match": "(\\[)\\s*([0-9]+)\\s+(of)\\b(?:\\s+(i64|bool|str)\\b)?",
+      "captures": {
+        "1": {"name": "punctuation.section.array.mend"}, "2": {"name": "constant.numeric.decimal.mend"},
+        "3": {"name": "keyword.other.of.mend"}, "4": {"name": "support.type.mend"}
+      }
+    },
     {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
     {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut)\\b"},
     {"name": "support.function.builtin.mend", "match": "\\bprint\\b"},
