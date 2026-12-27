@@ -11,7 +11,7 @@ An experimental programming language for making hidden allocations, waits and da
 
 <img src="blog/brand/anvil-icon.svg" width="80" alt="Anvil compiler">
 
-**Anvil** is the bootstrap compiler for Mend. It accepts one `fn main() { ... }` containing zero or more `print("text")` calls, JSON-style string escapes and // line comments. Each call prints a newline. This prototype uses Python 3.9+ and a C11 compiler named cc on macOS or Linux. Resource checking and the planned Rust frontend are future work.
+**[Anvil](https://github.com/medevilunknown/ANVIL)** now has its own compiler repository. This checkout includes a [pinned bootstrap](https://github.com/medevilunknown/ANVIL/commit/6e172b278bc3bf039da845570ec569d967f2372f6d1123898612f055343e6119) so you can run Mend without a second clone. It supports one main function, immutable string bindings and print calls. Try [greeting.mend](examples/greeting.mend). Use Python 3.9+ and a C11 compiler on macOS or Linux. Resource checking and the planned Rust frontend remain future work.
 
 ```sh
 git clone https://github.com/medevilunknown/Mend.git

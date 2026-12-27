@@ -1,0 +1,5 @@
+fn main() {
+    let greeting = "Hello from Anvil!"
+    print(greeting)
+    print("Mend → C11 → native")
+}
