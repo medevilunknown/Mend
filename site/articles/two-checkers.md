@@ -81,6 +81,6 @@ python3 -m unittest tests.test_differential -v
 
 The typed representation is next, and then C output. After that the Rust compiler can build its first program.
 
-**Update, later the same day:** it can. [What happened when we tried `build`](/killed-program.html)
+**Update, later the same day:** it can. [What happened when we tried `build`](/killed-program.html) And Anvil no longer stops at the first error. [What it leaves out](/one-typo.html)
 
 [The Rust checker](https://github.com/medevilunknown/ANVIL/blob/60034c058273f7ea553025722dc0cbcf0cfed55fbe4a58f52ac02598286e3d51/crates/anvil-syntax/src/checker.rs) · [The Python checker](https://github.com/medevilunknown/ANVIL/blob/60034c058273f7ea553025722dc0cbcf0cfed55fbe4a58f52ac02598286e3d51/compiler/checker.py) · [Method and limits](https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md)

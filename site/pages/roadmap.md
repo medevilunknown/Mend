@@ -19,9 +19,8 @@ description: What comes next for the Mend language and the Anvil compiler.
 ## Anvil
 
 1. Offer the Rust version as a download, so that you do not need Rust to use it
-2. Report more than one error at a time
-3. Track effects through calls
-4. Compare an LLVM backend with the C one
+2. Track effects through calls
+3. Compare an LLVM backend with the C one
 
 ## Help with it
 

@@ -18,6 +18,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - VS Code syntax highlighting
 - This website and the playground
 
+**Anvil** · [pull request 14](https://github.com/medevilunknown/ANVIL/pull/14)
+
+- All name and type errors are [reported in one run](/one-typo.html)
+- Breaking: `--json` prints one `anvil-diagnostic/1` document with a list of errors
+
 **Anvil** · [pull request 13](https://github.com/medevilunknown/ANVIL/pull/13)
 
 - Typing a semicolon now gets an explanation instead of “unexpected character”

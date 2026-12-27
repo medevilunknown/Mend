@@ -107,7 +107,7 @@ One case is undefined: recursion deeper than the native stack. The operating sys
 
 ## Diagnostics
 
-A rejected program produces one error with a stable code.
+A rejected program produces at least one error, each with a stable code. An implementation may leave out errors that follow from others.
 
 | Code | Meaning |
 | --- | --- |
