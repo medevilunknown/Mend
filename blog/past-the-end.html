@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What is past the end of an array? · Mend and Anvil</title>
+<meta name="description" content="The same small mistake gives C a believable wrong answer. Mend now has arrays, and stops.">
+<meta property="og:title" content="What is past the end of an array?">
+<meta property="og:description" content="The same small mistake gives C a believable wrong answer. Mend now has arrays, and stops.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">010 · Language</p>
+<h1>What is past the end of an array?</h1>
+<p class="byline">Mend project · <time datetime="2026-12-28">28 December 2026</time> · 2 min read</p>
+<p>Here are the steps someone walked in a week. How many were there in total?</p>
+<pre tabindex="0" data-language="c"><code>int64_t sum(const int64_t *steps, int64_t len) {
+    int64_t total = 0;
+    int64_t day = 1;
+    while (day &lt;= len) {
+        total = total + steps[day];
+        day = day + 1;
+    }
+    return total;
+}
+
+int main(void) {
+    int64_t week[7] = {4200, 8100, 6400, 9900, 3000, 12500, 7000};
+    printf("%" PRId64 "\n", sum(week, 7));
+}</code></pre>
+<p>The answer is 51100. The loop is wrong: it counts the days from 1 to 7, but C counts from 0. It leaves out Monday and reads an eighth day that does not exist.</p>
+<p>We compiled this C program four ways on an Apple M2, with all the usual warnings on. There were none. Then we ran each version four times:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Compiler</th><th>It printed</th></tr></thead><tbody><tr><td>gcc 15.2, <code>-O0</code></td><td>46900 every time</td></tr><tr><td>gcc 15.2, <code>-O2</code></td><td>6706132240 every time</td></tr><tr><td>Apple clang 21, <code>-O2</code></td><td>8521236736 every time</td></tr><tr><td>Apple clang 21, <code>-O0</code></td><td>Four different numbers with 18 or 19 digits</td></tr></tbody></table></div>
+<p>The big numbers are at least suspicious. The first line is the dangerous one. 46900 is a perfectly normal number of steps, it comes out every time, and it is wrong. Whatever lay behind the array happened to be zero.</p>
+<p>C does not say what should happen here, so none of these compilers made a mistake.</p>
+<h2 id="the-same-slip-in-mend">The same slip in Mend</h2>
+<p>Mend has arrays since today. This is the same program:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> sum(steps: [<i class="num">7</i> <i class="key">of</i> <i class="type">i64</i>]) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> day = <i class="num">1</i>
+    <i class="key">while</i> day &lt;= steps.len {
+        total = total + steps[day]
+        day = day + <i class="num">1</i>
+    }
+    <i class="key">return</i> total
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> week = [<i class="num">4200</i>, <i class="num">8100</i>, <i class="num">6400</i>, <i class="num">9900</i>, <i class="num">3000</i>, <i class="num">12500</i>, <i class="num">7000</i>]
+    <i class="key">print</i>(sum(week))
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>trap: index out of range at 5:25</code></pre>
+<p>Line 5, column 25 is <code>steps[day]</code>. There is no answer, because there is no right one.</p>
+<p>It does not catch everything. Leaving out Monday is also a mistake, and Mend cannot know that. If the loop had stopped one day earlier, it would have printed 46900 as well.</p>
+<p>If you write the wrong index as a number, the program does not even compile:</p>
+<pre tabindex="0" data-language="text"><code>week.mend:3:16: error[E0305]: index 7 is outside an array of 7
+  3 |     print(week[7])
+    |                ^</code></pre>
+<h2 id="what-does-the-check-cost">What does the check cost?</h2>
+<p>Every time a program reads or writes an element, it first compares the index with the length. Before we built this, we <a href="https://github.com/medevilunknown/Mend/tree/main/experiments/003">measured it in C</a> with three programs. With checks they took between 7% less and 3% more time. The 3% came from a program in which the C compiler had proved every check unnecessary and removed it, so both versions were identical. Differences of this size are noise.</p>
+<p>That was one busy computer and three small loops, so it rules out a large cost, not a small one. We have not compared arrays in Mend itself with C yet.</p>
+<h2 id="no-copies-behind-your-back">No copies behind your back</h2>
+<p><code>week</code> has seven numbers. It could have a hundred thousand, and then it matters what <code>sum(week)</code> does with them. In Mend, a function cannot change what it is given. So the compiler can hand over the address of the array instead of a copy, and no program can tell the difference.</p>
+<p><code>let other = week</code> does copy, because afterwards you may change one of them. Later, a function should be able to promise that it never does this. That is <a href="/research/arrays-and-structures/">still a proposal</a>.</p>
+<h2 id="how-we-tested-it">How we tested it</h2>
+<ul><li>The program generator now writes arrays. For 220 new programs, the interpreter and the compiled program agreed on every byte. Some of those programs stop at a wrong index, and they stop at the same place.</li><li>We ran 47 programs with tools that watch for reads outside memory. They found nothing.</li><li>We put ten mistakes into the compiler on purpose. The tests found nine. The tenth showed that a test was missing, so we wrote it.</li></ul>
+<h2 id="what-is-missing">What is missing</h2>
+<p>The length is part of the type, so <code>sum</code> only takes seven days. Arrays cannot hold arrays, and there are no structures. An array lives on the stack, which is often 8 MB. A larger one stops the program with a message.</p>
+<p><a href="/mend/docs/#arrays">The rules</a> · <a href="https://github.com/medevilunknown/ANVIL/pull/20">The change</a> · <a href="/playground/">Try it in the playground</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

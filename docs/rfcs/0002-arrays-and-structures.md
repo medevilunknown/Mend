@@ -1,8 +1,8 @@
 # RFC 0002 · Arrays and structures
 
-Status: Draft · Date: 2026-12-28
+Status: Draft, implemented in part · Date: 2026-12-28
 
-Nothing here is implemented. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
+The first step works since [Anvil #20](https://github.com/medevilunknown/ANVIL/pull/20): arrays, index checks, passing by address and the larger stack check. The [specification](../SPEC.md#arrays) has the rules. Structures, nesting and the `copy` effect are not implemented. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
 
 ## Problem
 
@@ -103,7 +103,9 @@ Elements lie next to each other in order. Fields lie in the order written, align
 
 ### Large values
 
-A named value lives on the stack. A million `i64` values need 8 MB, which is often the whole stack. Anvil knows how much each function needs, so its check before a call has to include that amount, also for functions that call nothing, and for `main`. Such a program then stops with the existing message instead of crashing.
+A named value lives on the stack. A million `i64` values need 8 MB, which is often the whole stack. Anvil knows how much each function needs, so its check before a call has to include that amount, also for functions that call nothing, and for `main`. Such a program then stops with a message instead of crashing.
+
+*Changed while building it:* the message is `arrays do not fit on the stack`. The existing one, `too many nested calls`, would be wrong for a program without any. The check leaves out functions that call nothing and have less than 1024 bytes of arrays.
 
 ## Errors
 
@@ -150,7 +152,7 @@ A function also cannot change an array in place. It returns a new one, which cos
 
 Each step lands in both Anvil versions with corpus programs and generated tests.
 
-1. Arrays of `i64` and `bool`, index checks, passing by address, and the larger stack check
+1. Arrays of `i64` and `bool`, index checks, passing by address, and the larger stack check. *Done, also for `str`*
 2. Structures and nesting
 3. The `copy` effect
 4. The sieve in Mend Bench, against C with and without checks

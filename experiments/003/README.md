@@ -2,7 +2,7 @@
 
 What would it cost if Mend stopped a program that reads outside an array? And what does it cost to copy an array for a function call, instead of passing its address?
 
-This is C, because Mend has no arrays yet. The findings feed [RFC 0002](../../docs/rfcs/0002-arrays-and-structures.md).
+This is C, because Mend had no arrays when we ran it. The findings feed [RFC 0002](../../docs/rfcs/0002-arrays-and-structures.md).
 
 ## Reproduce
 

@@ -18,8 +18,8 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="rfc-0002-arrays-and-structures">RFC 0002 · Arrays and structures</h1>
-<p>Status: Draft · Date: 2026-12-28</p>
-<p>Nothing here is implemented. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/6">issue 6</a>.</p>
+<p>Status: Draft, implemented in part · Date: 2026-12-28</p>
+<p>The first step works since <a href="https://github.com/medevilunknown/ANVIL/pull/20">Anvil #20</a>: arrays, index checks, passing by address and the larger stack check. The <a href="/mend/docs/#arrays">specification</a> has the rules. Structures, nesting and the <code>copy</code> effect are not implemented. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/6">issue 6</a>.</p>
 <h2 id="problem">Problem</h2>
 <p>A Mend program can hold a fixed number of whole numbers, each with its own name. It cannot hold a table, a list of points or the state of a game. Finding all primes below a million with a sieve is impossible, and so is almost every real program.</p>
 <p>Other languages solve this and add two problems that Mend exists to avoid: reading outside an array, and copies that nobody sees.</p>
@@ -32,7 +32,7 @@
 }
 
 <i class="key">fn</i> main() {
-    <i class="key">let</i> <i class="key">mut</i> composite = [<i class="num">1000</i> of <i class="key">false</i>]
+    <i class="key">let</i> <i class="key">mut</i> composite = [<i class="num">1000</i> <i class="key">of</i> <i class="key">false</i>]
     <i class="key">let</i> <i class="key">mut</i> count = <i class="num">0</i>
     <i class="key">let</i> <i class="key">mut</i> i = <i class="num">2</i>
     <i class="key">while</i> i &lt; composite.len {
@@ -68,13 +68,14 @@
 <h3 id="copies-are-an-effect">Copies are an effect</h3>
 <p>Some copies remain: <code>let b = a</code>, <code>b = a</code>, <code>game.board = board</code>, <code>[8 of p]</code> or <code>Pair(a: p, b: p)</code> for an existing <code>p</code>, and <code>return</code> of a value that has a name. They are easy to write without noticing. So <code>copy</code> joins the effects of <a href="/research/resource-contracts/">RFC 0001</a>:</p>
 <pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(copy)
-<i class="key">fn</i> step(board: [<i class="num">4096</i> of <i class="type">i64</i>]) -&gt; <i class="type">i64</i> { ... }</code></pre>
+<i class="key">fn</i> step(board: [<i class="num">4096</i> <i class="key">of</i> <i class="type">i64</i>]) -&gt; <i class="type">i64</i> { ... }</code></pre>
 <p>A function has the effect if it, or anything it calls, copies an existing array or structure. <code>anvil effects</code> also shows the size: <code>copy of 32768 bytes at 7:13</code>. Creating a value, passing it and reading one <code>i64</code> out of it are not copies.</p>
 <p>The rule describes the source, not what the optimizer makes of it. That matches decision 004: a promise should not depend on the optimization level.</p>
 <h3 id="layout">Layout</h3>
 <p>Elements lie next to each other in order. Fields lie in the order written, aligned as in C. The compiler never reorders them. This lets a programmer reason about memory now, and lets structures cross the C boundary later.</p>
 <h3 id="large-values">Large values</h3>
-<p>A named value lives on the stack. A million <code>i64</code> values need 8 MB, which is often the whole stack. Anvil knows how much each function needs, so its check before a call has to include that amount, also for functions that call nothing, and for <code>main</code>. Such a program then stops with the existing message instead of crashing.</p>
+<p>A named value lives on the stack. A million <code>i64</code> values need 8 MB, which is often the whole stack. Anvil knows how much each function needs, so its check before a call has to include that amount, also for functions that call nothing, and for <code>main</code>. Such a program then stops with a message instead of crashing.</p>
+<p><em>Changed while building it:</em> the message is <code>arrays do not fit on the stack</code>. The existing one, <code>too many nested calls</code>, would be wrong for a program without any. The check leaves out functions that call nothing and have less than 1024 bytes of arrays.</p>
 <h2 id="errors">Errors</h2>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>[1, true]</code></td><td>E0300, type mismatch</td></tr><tr><td><code>let a: [3 of i64] = [1, 2]</code></td><td>E0300, the length is part of the type</td></tr><tr><td><code>a[0] = 1</code> where <code>a</code> is not <code>let mut</code></td><td>E0302</td></tr><tr><td><code>[1, 2, 3][3]</code></td><td>E0305, new: a literal index outside the array</td></tr><tr><td><code>Point(x: 1)</code></td><td>E0301, a field is missing</td></tr><tr><td><code>p.z</code></td><td>E0207, new: unknown field</td></tr><tr><td><code>struct A { a: A }</code></td><td>E0208, new: contains itself</td></tr></tbody></table></div>
 <h2 id="costs">Costs</h2>
@@ -88,7 +89,7 @@
 <ol><li><strong>Changing in place.</strong> A later step could be <code>fn sort(mut a: [100 of i64])</code>, called as <code>sort(mut table)</code>. The caller lends the variable and cannot use it twice in the same call. Is that enough until there is ownership? An in-place sort and a matrix product would show it.</li><li><strong>Should an index check be an effect,</strong> like <code>arithmetic</code>? Almost every function with an array would have it, so denying it is only useful once checks can be proven unnecessary.</li><li><strong>Is <code>copy</code> too strict for small structures?</strong> Copying a <code>Point</code> costs as much as two numbers. A size limit would help, but it adds a number that people must know.</li><li><strong><code>[8 of i64]</code> or something more familiar?</strong> A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could compare both.</li></ol>
 <h2 id="order-of-work">Order of work</h2>
 <p>Each step lands in both Anvil versions with corpus programs and generated tests.</p>
-<ol><li>Arrays of <code>i64</code> and <code>bool</code>, index checks, passing by address, and the larger stack check</li><li>Structures and nesting</li><li>The <code>copy</code> effect</li><li>The sieve in Mend Bench, against C with and without checks</li></ol>
+<ol><li>Arrays of <code>i64</code> and <code>bool</code>, index checks, passing by address, and the larger stack check. <em>Done, also for <code>str</code></em></li><li>Structures and nesting</li><li>The <code>copy</code> effect</li><li>The sieve in Mend Bench, against C with and without checks</li></ol>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0002-arrays-and-structures.md">Edit this page on GitHub</a></p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>

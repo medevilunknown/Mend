@@ -80,7 +80,13 @@ class Interpreter:
     def block(self, block, env):
         for node in block.statements:
             if isinstance(node, (ast.Let, ast.Assign)):
-                env[node.binding] = self.value(node.value, env)
+                value = self.value(node.value, env)
+                # Only here can an array get a second name. Elsewhere sharing it cannot be observed.
+                env[node.binding] = list(value) if isinstance(value, list) else value
+            elif isinstance(node, ast.AssignItem):
+                array, index = env[node.binding], self.value(node.index, env)
+                value = self.value(node.value, env)
+                array[self.within(index, array, node)] = value
             elif isinstance(node, ast.Print):
                 value = self.value(node.value, env)
                 if isinstance(value, bool):
@@ -106,6 +112,15 @@ class Interpreter:
             return env[node.binding]
         if isinstance(node, ast.Call):
             return self.call(node.name, [self.value(arg, env) for arg in node.args])
+        if isinstance(node, ast.Array):
+            return [self.value(item, env) for item in node.items]
+        if isinstance(node, ast.Fill):
+            return [self.value(node.value, env)] * node.length
+        if isinstance(node, ast.Index):
+            array, index = self.value(node.base, env), self.value(node.index, env)
+            return array[self.within(index, array, node)]
+        if isinstance(node, ast.Field):
+            return len(self.value(node.base, env))
         if isinstance(node, ast.Unary):
             value = self.value(node.operand, env)
             return not value if node.op == '!' else self.fit(-value, node)
@@ -132,6 +147,11 @@ class Interpreter:
             return self.fit(left * right, node)
         return {'==': left == right, '!=': left != right, '<': left < right,
                 '<=': left <= right, '>': left > right, '>=': left >= right}[op]
+
+    def within(self, index, array, node):
+        if not 0 <= index < len(array):
+            self.trap('index out of range', node)
+        return index
 
     def fit(self, value, node):
         if not -2 ** 63 <= value < 2 ** 63:

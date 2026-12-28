@@ -18,23 +18,24 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/" aria-current=page>Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="mend-language-specification">Mend language specification</h1>
-<p>Version 0.1 draft, 2026-12-27. This describes what the pinned <a href="https://github.com/medevilunknown/ANVIL">Anvil</a> compiler accepts and does. It can change without notice until a release. <a href="#not-in-the-language-yet">Not in the language yet</a> lists what is missing.</p>
+<p>Version 0.1 draft, 2026-12-28. This describes what the pinned <a href="https://github.com/medevilunknown/ANVIL">Anvil</a> compiler accepts and does. It can change without notice until a release. <a href="#not-in-the-language-yet">Not in the language yet</a> lists what is missing.</p>
 <p>Every rule here is covered by a program in Anvil's <a href="https://github.com/medevilunknown/ANVIL/tree/main/tests/conformance">conformance corpus</a>.</p>
 <h2 id="source-text">Source text</h2>
 <p>A source file is UTF-8 and ends in <code>.mend</code>. Spaces, tabs, carriage returns and line feeds separate tokens and have no other meaning. A comment runs from <code>//</code> to the end of the line.</p>
 <p>An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:</p>
 <pre tabindex="0" data-language="text"><code>fn let mut print if else while return true false</code></pre>
-<p><code>i64</code>, <code>bool</code> and <code>str</code> are type names only where a type is expected. They can also name bindings. <code>deny</code> and the names of effects are special only in a <a href="#contracts">contract</a>.</p>
+<p><code>i64</code>, <code>bool</code> and <code>str</code> are type names only where a type is expected. They can also name bindings. <code>deny</code> and the names of effects are special only in a <a href="#contracts">contract</a>, and <code>of</code> only after the length of an <a href="#arrays">array</a>.</p>
 <h2 id="grammar">Grammar</h2>
 <pre tabindex="0" data-language="text"><code>program    = function*
 function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "-&gt;" type ] block
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
-type       = "i64" | "bool" | "str"
+type       = "i64" | "bool" | "str" | "[" integer "of" type "]"
 block      = "{" statement* "}"
 
 statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
            | name "=" expression
+           | name "[" expression "]" "=" expression
            | "print" "(" expression ")"
            | call
            | if
@@ -47,16 +48,28 @@ and        = compare { "&amp;&amp;" compare }
 compare    = sum [ ( "==" | "!=" | "&lt;" | "&lt;=" | "&gt;" | "&gt;=" ) sum ]
 sum        = product { ( "+" | "-" ) product }
 product    = unary { ( "*" | "/" | "%" ) unary }
-unary      = ( "-" | "!" ) unary | primary
-primary    = integer | string | "true" | "false" | name | call | "(" expression ")"
+unary      = ( "-" | "!" ) unary | postfix
+postfix    = primary { "[" expression "]" | "." name }
+primary    = integer | string | "true" | "false" | name | call | array | "(" expression ")"
+array      = "[" expression { "," expression } [ "," ] "]"
+           | "[" integer "of" expression "]"
 call       = name "(" [ expression { "," expression } [ "," ] ] ")"</code></pre>
 <p>There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. <code>return</code> takes a value unless the next token is <code>}</code>. Comparisons do not chain: write <code>a &lt; b &amp;&amp; b &lt; c</code>.</p>
-<p>An implementation may limit nesting. Anvil allows 128 levels of blocks, parentheses and expression depth.</p>
+<p>An implementation may limit nesting. Anvil allows 128 levels of blocks, parentheses, brackets and expression depth.</p>
 <h2 id="types-and-values">Types and values</h2>
-<div class="scroll" tabindex="0"><table><thead><tr><th>Type</th><th>Values</th></tr></thead><tbody><tr><td><code>i64</code></td><td>Signed 64-bit integers</td></tr><tr><td><code>bool</code></td><td><code>true</code> and <code>false</code></td></tr><tr><td><code>str</code></td><td>Immutable UTF-8 text</td></tr></tbody></table></div>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Type</th><th>Values</th></tr></thead><tbody><tr><td><code>i64</code></td><td>Signed 64-bit integers</td></tr><tr><td><code>bool</code></td><td><code>true</code> and <code>false</code></td></tr><tr><td><code>str</code></td><td>Immutable UTF-8 text</td></tr><tr><td><code>[N of T]</code></td><td><a href="#arrays">Arrays</a> of <code>N</code> values of type <code>T</code></td></tr></tbody></table></div>
 <p>There are no implicit conversions. A function without <code>-&gt;</code> returns nothing, and its call cannot be used as a value.</p>
 <p><strong>Integer literals</strong> are decimal, without leading zeros or separators. <code>9223372036854775808</code> is valid only directly after a minus sign.</p>
 <p><strong>String literals</strong> use double quotes on one line. Escapes are <code>\&quot;</code>, <code>\\</code>, <code>\/</code>, <code>\b</code>, <code>\f</code>, <code>\n</code>, <code>\r</code>, <code>\t</code> and <code>\uXXXX</code>. Characters above U+FFFF use a surrogate pair. An unpaired surrogate is rejected. A string can contain a zero byte.</p>
+<h2 id="arrays">Arrays</h2>
+<p>An array holds a fixed number of values of one type, which is <code>i64</code>, <code>bool</code> or <code>str</code>. The length is part of the type. It is a literal from 1 to 16777216.</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">let</i> <i class="key">mut</i> steps = [<i class="num">4200</i>, <i class="num">8100</i>, <i class="num">6400</i>]
+<i class="key">let</i> seen: [<i class="num">100</i> <i class="key">of</i> <i class="type">bool</i>] = [<i class="num">100</i> <i class="key">of</i> <i class="key">false</i>]
+steps[<i class="num">0</i>] = steps[<i class="num">1</i>] + <i class="num">1</i>
+<i class="key">print</i>(steps.len)</code></pre>
+<p><code>[a, b, c]</code> lists the elements, at least one and all of the same type. <code>[100 of value]</code> evaluates <code>value</code> once and makes that many copies. <code>a[i]</code> is an element. The first has index 0. <code>a[i] = value</code> changes one and needs <code>let mut</code>. <code>a.len</code> is the length, an <code>i64</code>.</p>
+<p>An index below 0 or not below the length stops the program. If the index is a literal, the program is rejected.</p>
+<p>An array is a value like any other. After <code>let b = a</code>, a change to <code>b</code> does not affect <code>a</code>. A parameter cannot be changed, so an implementation can pass an array to a function without copying it. <code>==</code>, <code>!=</code> and <code>print</code> do not take arrays, and an array cannot hold arrays yet.</p>
 <h2 id="bindings">Bindings</h2>
 <p><code>let</code> creates a binding that cannot change. <code>let mut</code> creates one that can be assigned a value of the same type. Parameters cannot be assigned. Every binding has an initial value.</p>
 <pre tabindex="0" data-language="rust"><code><i class="key">let</i> limit = <i class="num">10</i>
@@ -77,22 +90,22 @@ total = total + limit</code></pre>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Effect</th><th>Cause</th></tr></thead><tbody><tr><td><code>io</code></td><td><code>print</code></td></tr><tr><td><code>arithmetic</code></td><td><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> or a minus sign before anything but a literal, whatever the values</td></tr><tr><td><code>recursion</code></td><td>A call that can lead back to the function that makes it</td></tr></tbody></table></div>
 <p>Conditions are not evaluated. A <code>print</code> behind <code>if false</code> counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.</p>
 <p>A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.</p>
-<p><code>arithmetic</code> does not cover the trap for too many nested calls. That trap has no effect of its own.</p>
+<p><code>arithmetic</code> does not cover the traps for an index out of range, too many nested calls and arrays that do not fit. These traps have no effect of their own.</p>
 <h2 id="evaluation">Evaluation</h2>
-<p>Operands and arguments are evaluated left to right. <code>&amp;&amp;</code> and <code>||</code> skip the right operand when the left decides the result.</p>
+<p>Operands and arguments are evaluated left to right. <code>&amp;&amp;</code> and <code>||</code> skip the right operand when the left decides the result. In <code>a[i] = value</code>, the index comes first, then the value, then the check of the index.</p>
 <p>Arithmetic takes and returns <code>i64</code>. Ordering compares <code>i64</code>. <code>==</code> and <code>!=</code> compare two <code>i64</code> or two <code>bool</code> values. Division truncates toward zero, and the remainder has the sign of the dividend.</p>
 <p>These stop the program with a <strong>trap</strong>:</p>
-<div class="scroll" tabindex="0"><table><thead><tr><th>Condition</th><th>Message</th></tr></thead><tbody><tr><td>A result outside <code>i64</code>, including <code>-9223372036854775808 / -1</code> and its remainder</td><td><code>integer overflow</code></td></tr><tr><td>Division or remainder by zero</td><td><code>division by zero</code></td></tr><tr><td>A call when too little stack is left</td><td><code>too many nested calls</code></td></tr></tbody></table></div>
-<p>A trap keeps output already printed, writes <code>trap: REASON at LINE:COLUMN</code> to standard error and exits with status 101. Arithmetic traps are the same in every build. How deep calls can nest depends on the system, the C compiler and its settings.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Condition</th><th>Message</th></tr></thead><tbody><tr><td>A result outside <code>i64</code>, including <code>-9223372036854775808 / -1</code> and its remainder</td><td><code>integer overflow</code></td></tr><tr><td>Division or remainder by zero</td><td><code>division by zero</code></td></tr><tr><td>An index outside an array</td><td><code>index out of range</code></td></tr><tr><td>A call when too little stack is left</td><td><code>too many nested calls</code></td></tr><tr><td>A call, or the start of <code>main</code>, when too little stack is left for the arrays</td><td><code>arrays do not fit on the stack</code></td></tr></tbody></table></div>
+<p>A trap keeps output already printed, writes <code>trap: REASON at LINE:COLUMN</code> to standard error and exits with status 101. Arithmetic and index traps are the same in every build. How deep calls can nest and how large arrays can be depends on the system, the C compiler and its settings.</p>
 <p><code>print</code> writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when <code>main</code> returns.</p>
 <h2 id="memory-and-undefined-behaviour">Memory and undefined behaviour</h2>
-<p>Values are copied on assignment and when passed to a function. A string copy shares its constant bytes. Nothing in the language allocates heap memory.</p>
-<p>Integer, division and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps">Anvil lists the unusual cases</a> in which a process can still run out of stack and be ended by the operating system.</p>
+<p>Two names never share a value that can change. Assigning an array to a name copies it. A string copy shares its constant bytes. Arrays live on the stack. Nothing in the language allocates heap memory.</p>
+<p>Integer, division, index and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps">Anvil lists the unusual cases</a> in which a process can still run out of stack and be ended by the operating system.</p>
 <h2 id="diagnostics">Diagnostics</h2>
 <p>A rejected program produces at least one error, each with a stable code. An implementation may leave out errors that follow from others.</p>
-<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding</td></tr><tr><td>E0202</td><td>Unknown function</td></tr><tr><td>E0203</td><td>Duplicate function</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0206</td><td>Unknown or repeated effect in a contract</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr><tr><td>E0400</td><td>A function can reach an effect it denies</td></tr></tbody></table></div>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding</td></tr><tr><td>E0202</td><td>Unknown function</td></tr><tr><td>E0203</td><td>Duplicate function</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0206</td><td>Unknown or repeated effect in a contract</td></tr><tr><td>E0207</td><td>Unknown field</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr><tr><td>E0305</td><td>A literal index is outside the array</td></tr><tr><td>E0306</td><td>An array length is not from 1 to 16777216</td></tr><tr><td>E0400</td><td>A function can reach an effect it denies</td></tr></tbody></table></div>
 <h2 id="not-in-the-language-yet">Not in the language yet</h2>
-<p>Floats, other integer sizes, structures, enumerations, pattern matching, arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three <a href="#contracts">effects</a> above.</p>
+<p>Floats, other integer sizes, structures, enumerations, pattern matching, arrays of arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three <a href="#contracts">effects</a> above.</p>
 <p>Proposals live in <a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs">rfcs</a>. An accepted RFC is still not part of the language until it appears above.</p>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/SPEC.md">Edit this page on GitHub</a></p>
 </main>

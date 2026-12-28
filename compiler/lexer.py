@@ -14,7 +14,7 @@ _TOKEN = re.compile(r'''
   | (?P<name>[A-Za-z_][A-Za-z_0-9]*)
   | (?P<int>[0-9][A-Za-z_0-9]*)
   | (?P<string>")
-  | (?P<symbol>->|==|!=|<=|>=|&&|\|\||[-+*/%<>!=(){},:@])
+  | (?P<symbol>->|==|!=|<=|>=|&&|\|\||[-+*/%<>!=(){}\[\],:.@])
 ''', re.VERBOSE)
 _CHUNK = re.compile(r'[^"\\\x00-\x1f]*')
 _HEX4 = re.compile(r'[0-9A-Fa-f]{4}')

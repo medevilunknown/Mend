@@ -22,6 +22,12 @@ class Type(Node):
 
 
 @dataclass(eq=False)
+class ArrayType(Node):
+    length: int
+    element: Node
+
+
+@dataclass(eq=False)
 class Expr(Node):
     pass
 
@@ -75,6 +81,35 @@ class Call(Expr):
 
 
 @dataclass(eq=False)
+class Array(Expr):
+    items: List[Expr]
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Fill(Expr):
+    """An array with length copies of one value."""
+    length: int
+    value: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Index(Expr):
+    base: Expr
+    index: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Field(Expr):
+    base: Expr
+    name: str
+    name_span: Span
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
 class Block(Node):
     statements: List[Node]
 
@@ -93,6 +128,15 @@ class Let(Node):
 class Assign(Node):
     name: str
     name_span: Span
+    value: Expr
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
+class AssignItem(Node):
+    name: str
+    name_span: Span
+    index: Expr
     value: Expr
     binding: Any = derived()
 

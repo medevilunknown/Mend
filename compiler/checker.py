@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
+from .arrays import array_of, split_array
 
 TYPES = ('i64', 'bool', 'str')
 UNIT = 'unit'
@@ -81,11 +82,19 @@ class Checker:
 
     @staticmethod
     def known(ty):
+        if isinstance(ty, ast.ArrayType):
+            nested = isinstance(ty.element, ast.ArrayType)
+            return array_of(ty.length, None if nested else Checker.known(ty.element))
         return ty.name if ty.name in TYPES else None
 
     def annotation(self, ty):
         """The type an annotation names, reporting it if there is none."""
-        if not self.known(ty):
+        if isinstance(ty, ast.ArrayType):
+            if isinstance(ty.element, ast.ArrayType):
+                self.fail('E0205', ty.element.span, 'an array cannot hold arrays yet')
+            else:
+                self.annotation(ty.element)
+        elif not self.known(ty):
             self.fail('E0205', ty.span, f'unknown type {ty.name}, expected i64, bool or str')
         return self.known(ty)
 
@@ -141,6 +150,36 @@ class Checker:
             return None
         return ty
 
+    def element(self, node):
+        """Check an expression that has to produce something an array can hold."""
+        ty = self.value(node)
+        if split_array(ty):
+            self.fail('E0300', node.span, 'an array cannot hold arrays yet')
+            return None
+        return ty
+
+    def indexed(self, ty, span, index):
+        """Check an index into a value of some type and return the type of the element."""
+        array = split_array(ty)
+        if ty and not array:
+            self.fail('E0300', span, f'expected an array, found {ty}')
+        self.require(index, 'i64')
+        if not array:
+            return None
+        length, element = array
+        if isinstance(index, ast.Int) and not 0 <= index.value < length:
+            self.fail('E0305', index.span, f'index {index.value} is outside an array of {length}')
+        return element
+
+    def assigned(self, node):
+        """The type of the binding that is assigned, after checking that it can be."""
+        binding = node.binding = self.resolve(node.name, node.name_span)
+        if binding and not binding.mutable:
+            binding.mutable = True  # One missing mut is one error.
+            self.fail('E0302', node.name_span, f'cannot assign to immutable binding {node.name}',
+                      (binding.span, 'declare it with let mut to allow assignment'))
+        return binding and binding.ty
+
     def block(self, block):
         """Return whether every path through the block returns."""
         self.scopes.append({})
@@ -162,14 +201,16 @@ class Checker:
                 ty = self.value(node.value)
             node.binding = self.declare(node.name, ty, node.mutable, node.name_span)
         elif isinstance(node, ast.Assign):
-            binding = node.binding = self.resolve(node.name, node.name_span)
-            if binding and not binding.mutable:
-                binding.mutable = True  # One missing mut is one error.
-                self.fail('E0302', node.name_span, f'cannot assign to immutable binding {node.name}',
-                          (binding.span, 'declare it with let mut to allow assignment'))
-            self.require(node.value, binding and binding.ty)
+            ty = self.assigned(node)
+            self.require(node.value, ty)
+        elif isinstance(node, ast.AssignItem):
+            ty = self.assigned(node)
+            element = self.indexed(ty, node.name_span, node.index)
+            self.require(node.value, element)
         elif isinstance(node, ast.Print):
-            self.value(node.value)
+            ty = self.value(node.value)
+            if split_array(ty):
+                self.fail('E0300', node.value.span, f'print takes i64, bool or str, found {ty}')
         elif isinstance(node, ast.CallStatement):
             self.expression(node.call)
         elif isinstance(node, ast.If):
@@ -214,6 +255,26 @@ class Checker:
             return ty
         if isinstance(node, ast.Call):
             return self.call(node)
+        if isinstance(node, ast.Array):
+            ty = None
+            for item in node.items:
+                # The first element whose type is known decides for the others.
+                if ty is None:
+                    ty = self.element(item)
+                else:
+                    self.require(item, ty)
+            return array_of(len(node.items), ty)
+        if isinstance(node, ast.Fill):
+            return array_of(node.length, self.element(node.value))
+        if isinstance(node, ast.Index):
+            return self.indexed(self.expression(node.base), node.base.span, node.index)
+        if isinstance(node, ast.Field):
+            ty = self.expression(node.base)
+            if ty and not split_array(ty):
+                self.fail('E0300', node.base.span, f'expected an array, found {ty}')
+            elif ty and node.name != 'len':
+                self.fail('E0207', node.name_span, f'an array has no field {node.name}, only len')
+            return 'i64' if split_array(ty) and node.name == 'len' else None
         if node.op in ('==', '!='):
             ty = self.expression(node.left)
             if ty not in ('i64', 'bool', None):

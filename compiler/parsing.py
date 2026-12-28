@@ -16,6 +16,8 @@ sys.setrecursionlimit(max(sys.getrecursionlimit(), 5000))
 # Weakest first. Comparisons do not chain.
 LEVELS = (('||',), ('&&',), ('==', '!=', '<', '<=', '>', '>='), ('+', '-'), ('*', '/', '%'))
 COMPARISON = 2
+# Two arrays of this size already exceed the usual stack.
+MAX_LENGTH = 2 ** 24
 
 
 def parse(source):
@@ -107,8 +109,30 @@ class Parser:
         return effects
 
     def type(self):
-        token = self.expect('name')
-        return ast.Type(token.span, token.value)
+        start = self.token
+        if not self.accept('['):
+            token = self.expect('name')
+            return ast.Type(token.span, token.value)
+        self.enter()
+        if self.token.kind != 'int':
+            self.fail('the length of an array must be an integer literal')
+        length = self.length()
+        element = self.type()
+        self.leave()
+        return ast.ArrayType(_span(start, self.expect(']')), length, element)
+
+    def length(self):
+        """The length of an array and the word of. That word is not reserved."""
+        token = self.advance()
+        if not 1 <= token.value <= MAX_LENGTH:
+            self.fail(f'an array has 1 to {MAX_LENGTH} elements', token.span, 'E0306')
+        if not self.at_of():
+            self.fail('expected of')
+        self.advance()
+        return token.value
+
+    def at_of(self):
+        return self.token.kind == 'name' and self.token.value == 'of'
 
     def block(self):
         self.enter()
@@ -148,8 +172,13 @@ class Parser:
             if self.token.kind == '(':
                 call = self.call(start)
                 return ast.CallStatement(call.span, call)
+            if self.token.kind == '[':
+                index, _, _ = self.subscript()
+                self.expect('=')
+                value = self.expression()
+                return ast.AssignItem(_span(start, value), start.value, start.span, index, value)
             if not self.accept('='):
-                self.fail('expected = or ( after identifier')
+                self.fail('expected =, [ or ( after identifier')
             value = self.expression()
             return ast.Assign(_span(start, value), start.value, start.span, value)
         self.fail('expected a statement or }')
@@ -199,7 +228,7 @@ class Parser:
             number = self.advance()
             return ast.Int(_span(start, number), -number.value), 1
         if start.kind not in ('-', '!'):
-            return self.primary()
+            return self.postfix()
         self.advance()
         self.enter()
         operand, depth = self.unary()
@@ -207,6 +236,29 @@ class Parser:
         if depth >= MAX_DEPTH:
             self.too_deep(start.span)
         return ast.Unary(_span(start, operand), start.kind, operand), depth + 1
+
+    def postfix(self):
+        node, depth = self.primary()
+        while self.token.kind in ('[', '.'):
+            if self.token.kind == '[':
+                index, index_depth, end = self.subscript()
+                node, depth = ast.Index(_span(node, end), node, index), max(depth, index_depth) + 1
+            else:
+                self.advance()
+                if self.token.kind != 'name':
+                    self.fail('expected the name of a field')
+                name = self.advance()
+                node, depth = ast.Field(_span(node, name), node, name.value, name.span), depth + 1
+            if depth > MAX_DEPTH:
+                self.too_deep(node.span)
+        return node, depth
+
+    def subscript(self):
+        self.enter()
+        self.expect('[')
+        index, depth = self.binary(0)
+        self.leave()
+        return index, depth, self.expect(']')
 
     def primary(self):
         token = self.token
@@ -228,7 +280,35 @@ class Parser:
             self.leave()
             self.expect(')')
             return result
+        if token.kind == '[':
+            return self.array()
         self.fail('expected an expression')
+
+    def array(self):
+        self.enter()
+        start = self.expect('[')
+        if self.token.kind == ']':
+            self.fail('an array needs at least one element')
+        after = self.tokens[self.at + 1]
+        if self.token.kind == 'int' and after.kind == 'name' and after.value == 'of':
+            length = self.length()
+            value, depth = self.binary(0)
+            node = ast.Fill(_span(start, self.expect(']')), length, value)
+        else:
+            items, depth = [], 0
+            while self.token.kind != ']':
+                item, item_depth = self.binary(0)
+                if self.at_of():
+                    self.fail('the length of an array must be an integer literal', item.span)
+                items.append(item)
+                depth = max(depth, item_depth)
+                if not self.accept(','):
+                    break
+            node = ast.Array(_span(start, self.expect(']')), items)
+        self.leave()
+        if depth >= MAX_DEPTH:
+            self.too_deep(start.span)
+        return node, depth + 1
 
     def call(self, name):
         self.enter()

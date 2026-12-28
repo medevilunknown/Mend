@@ -80,6 +80,21 @@ odd</code></pre>
 }</code></pre>
 <pre tabindex="0" data-language="output"><code>9</code></pre>
 <p>Remove the last <code>return b</code> and see what the compiler says.</p>
+<h2 id="keep-a-list">Keep a list</h2>
+<p>An array holds a fixed number of values of one type. Counting starts at 0:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> steps = [<i class="num">4200</i>, <i class="num">8100</i>, <i class="num">6400</i>]
+    steps[<i class="num">2</i>] = <i class="num">9000</i>
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> day = <i class="num">0</i>
+    <i class="key">while</i> day &lt; steps.len {
+        total = total + steps[day]
+        day = day + <i class="num">1</i>
+    }
+    <i class="key">print</i>(total)
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>21300</code></pre>
+<p><code>[100 of 0]</code> makes a hundred zeros. Change <code>&lt;</code> to <code>&lt;=</code> and run it again. The program stops, because there is no <code>steps[3]</code>. <a href="/past-the-end.html">What is past the end of an array?</a> shows what the same slip does in C.</p>
 <h2 id="break-the-arithmetic">Break the arithmetic</h2>
 <p>An <code>i64</code> holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?</p>
 <pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {

@@ -75,6 +75,13 @@ class Website(unittest.TestCase):
         spec.loader.exec_module(build)
         self.assertEqual(build.highlight('@deny(io)\nfn'), '<i class="key">@deny</i>(io)\n<i class="key">fn</i>')
 
+    def test_array_types_are_coloured(self):
+        spec = importlib.util.spec_from_file_location('build', ROOT / 'site/build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        self.assertEqual(build.highlight('[8 of i64]'), '[<i class="num">8</i> <i class="key">of</i> <i class="type">i64</i>]')
+        self.assertEqual(build.highlight('of = 1'), 'of = <i class="num">1</i>')
+
     def test_mend_examples_run_as_shown(self):
         checked = 0
         for path in sorted((ROOT / 'site').rglob('*.md')):
