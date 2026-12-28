@@ -1,0 +1,16 @@
+// Adds 1 to one number of a board and returns the new board.
+fn add_one(board: [1000 of i64], at: i64) -> [1000 of i64] {
+    let mut next = board
+    next[at] = next[at] + 1
+    return next
+}
+
+fn main() {
+    let mut board = [1000 of 0]
+    let mut i = 0
+    while i < 1000000 {
+        board = add_one(board, i % 1000)
+        i = i + 1
+    }
+    print(board[0] + board[999])
+}

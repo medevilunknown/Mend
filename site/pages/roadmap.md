@@ -9,12 +9,11 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. [Changing a value in place](/research/changing-in-place/), so that a function does not have to copy it
-2. Calling C functions, with test builds that check what you assumed about them
-3. Leaving out overflow and index checks that are proven unnecessary
-4. A `mend` command and a language server
-5. Ownership and heap allocation, with allocation as something a contract can rule out
-6. Modules and packages
+1. Calling C functions, with test builds that check what you assumed about them
+2. Leaving out overflow and index checks that are proven unnecessary
+3. A `mend` command and a language server
+4. Ownership and heap allocation, with allocation as something a contract can rule out
+5. Modules and packages
 
 ## Anvil
 

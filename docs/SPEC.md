@@ -21,7 +21,7 @@ fn let mut print if else while return true false struct
 ```text
 program    = ( structure | function )*
 structure  = "struct" name "{" param { "," param } [ "," ] "}"
-function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "->" type ] block
+function   = [ contract ] "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ] block
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
 type       = "i64" | "bool" | "str" | name | "[" integer "of" type "]"
@@ -48,7 +48,8 @@ postfix    = primary { "[" expression "]" | "." name }
 primary    = integer | string | "true" | "false" | name | call | new | array | "(" expression ")"
 array      = "[" expression { "," expression } [ "," ] "]"
            | "[" integer "of" expression "]"
-call       = name "(" [ expression { "," expression } [ "," ] ] ")"
+call       = name "(" [ argument { "," argument } [ "," ] ] ")"
+argument   = expression | "mut" ( name | place )
 new        = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"
 ```
 
@@ -87,7 +88,7 @@ print(steps.len)
 
 An index below 0 or not below the length stops the program. If the index is a literal, the program is rejected.
 
-An array is a value like any other. After `let b = a`, a change to `b` does not affect `a`. A parameter cannot be changed, so an implementation can pass an array to a function without copying it. `==`, `!=` and `print` do not take arrays.
+An array is a value like any other. After `let b = a`, a change to `b` does not affect `a`. A parameter without `mut` cannot be changed, so an implementation can pass an array to a function without copying it. A function can change an array that is [lent](#lending) to it. `==`, `!=` and `print` do not take arrays.
 
 ## Structures
 
@@ -110,13 +111,13 @@ This prints `3`. A structure has at least one field, and its field names are all
 
 `Point(x: 1, y: 2)` makes a value. It gives every field once, by name, in any order. `p.x` is a field, and `p.x = value` changes it if `p` is `let mut`. Fields and elements can be combined, as in `robot.seen[1].x = 5`.
 
-Structures are values like arrays: `let b = a` makes `b` independent, a parameter cannot be changed, and `==`, `!=` and `print` do not take them.
+Structures are values like arrays: `let b = a` makes `b` independent, a function can change only what is [lent](#lending) to it, and `==`, `!=` and `print` do not take them.
 
 A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` takes 8 bytes, a `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
 
 ## Bindings
 
-`let` creates a binding that cannot change. `let mut` creates one that can be assigned a value of the same type. Parameters cannot be assigned. Every binding has an initial value.
+`let` creates a binding that cannot change. `let mut` creates one that can be assigned a value of the same type. Parameters cannot be assigned, except those marked [`mut`](#lending). Every binding has an initial value.
 
 ```rust
 let limit = 10
@@ -133,6 +134,32 @@ A program has one `main`, with no parameters and no result. Functions can be cal
 A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a `return`, or an `if` whose two branches both return. A `while` never counts. A statement after one that always returns is an error.
 
 A call used as a statement may discard its result.
+
+## Lending
+
+A parameter marked `mut` lets the function change a variable of its caller. The caller writes `mut` as well:
+
+```rust
+fn swap(mut a: [6 of i64], i: i64, k: i64) {
+    let old = a[i]
+    a[i] = a[k]
+    a[k] = old
+}
+
+fn main() {
+    let mut numbers = [5, 3, 9, -1, 3, 0]
+    swap(mut numbers, 0, 5)
+    print(numbers[0])
+}
+```
+
+This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
+
+If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. An `i64`, `bool` or `str` read from the variable is allowed.
+
+Arguments are still evaluated from left to right. A number that was read before a change keeps its value: `a[0] + bump(mut a)` uses the old `a[0]`.
+
+Lending has no effect of its own in a [contract](#contracts).
 
 ## Contracts
 
@@ -162,9 +189,9 @@ These have the effect `copy`, if the value is an array or a structure:
 
 - Using a name, an element or a field as the value of a binding, an assignment, an element, a field or a `return`: `let b = a`, `[a, a]`, `Pair(first: a, second: b)`
 - Filling an array with one: `[8 of a]`
-- Assigning a new value that reads the variable it is assigned to: `a = f(a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
+- Assigning a new value that reads or lends the variable it is assigned to: `a = f(a)`, `a = f(mut a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
 
-Making a value, passing one to a function and reading an `i64`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
+Making a value, passing or lending one to a function and reading an `i64`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
 
 `arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
@@ -190,7 +217,7 @@ A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to sta
 
 ## Memory and undefined behaviour
 
-Two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.
+During a call, a [lent](#lending) variable has a second name in the function, and nothing else in that call can refer to it. Otherwise two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.
 
 Integer, division, index and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and [Anvil lists the unusual cases](https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps) in which a process can still run out of stack and be ended by the operating system.
 
@@ -217,11 +244,13 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0208 | A structure contains itself |
 | E0300 | Type mismatch |
 | E0301 | Wrong number of arguments, or a field is missing or given twice |
-| E0302 | Assignment to an immutable binding or to the length of an array |
+| E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array |
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement |
 | E0305 | A literal index is outside the array |
 | E0306 | An array length is not from 1 to 16777216, or a type is too large |
+| E0307 | `mut` is missing, not allowed or used with something that cannot be lent |
+| E0308 | A lent variable is used by another argument of the same call |
 | E0400 | A function can reach an effect it denies |
 
 ## Not in the language yet

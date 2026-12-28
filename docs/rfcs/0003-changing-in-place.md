@@ -1,8 +1,8 @@
 # RFC 0003 · Changing in place
 
-Status: Draft · Date: 2026-12-28
+Status: Draft, implemented · Date: 2026-12-28
 
-This answers question 1 of [RFC 0002](0002-arrays-and-structures.md#open-questions). A version for both Anvil compilers is being tested. It is not part of the language yet.
+This answers question 1 of [RFC 0002](0002-arrays-and-structures.md#open-questions). Anvil implements it since [a313175](https://github.com/medevilunknown/ANVIL/commit/a3131759319947bea6c31b282c521bc129bbbd35bde6600722489fa7ed73c74d), and the [specification](../SPEC.md#lending) has the rules. The questions below stay open.
 
 ## Problem
 
@@ -72,7 +72,7 @@ Arguments are still evaluated from left to right. A number that was read before 
 
 ## Costs
 
-- **Memory and time:** none at a call. It passes one address, as every array parameter does already. An experiment will compare it with returning a copy.
+- **Memory and time:** none at a call. It passes one address, as every array parameter does already. [Experiment 005](../../experiments/005) compares it with returning a copy.
 - **Compile time:** a walk over the arguments of calls that lend something. Not measured.
 - **Readers** learn that `mut` in a call means "this can change".
 - **Existing programs** keep their meaning. `mut` is already reserved.
@@ -94,6 +94,6 @@ Arguments are still evaluated from left to right. A number that was read before 
 
 ## Order of work
 
-1. Both Anvil versions, with corpus programs, and generated programs that lend.
-2. A comparison with returning a copy, and an in-place sort that passes `@deny(copy)`.
+1. Done: both Anvil versions, with corpus programs, and generated programs that lend.
+2. Done: a [comparison](../../experiments/005) with returning a copy, and an [in-place sort](https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/lend_sort.mend) that passes `@deny(copy)`.
 3. A program with structures in Mend Bench.

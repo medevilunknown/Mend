@@ -92,10 +92,38 @@
     "No comparison, printing or methods"
    ],
    "remaining": [
-    "A benchmark with structures",
-    "Changing a structure in place"
+    "A benchmark with structures"
    ],
-   "next_action": "Write an RFC for changing in place"
+   "next_action": "Add a program with structures to Mend Bench"
+  },
+  {
+   "id": "language.lending",
+   "description": "Changing an array or structure that the caller lends",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "BENCHMARKED",
+   "depends_on": [
+    "language.structures"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "docs/rfcs/0003-changing-in-place.md",
+    "experiments/005/results-m2.csv",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/lend_sort.mend"
+   ],
+   "limitations": [
+    "Two different parts of one variable cannot be used in the same call",
+    "Measured with one program on one laptop"
+   ],
+   "remaining": [
+    "A benchmark with structures"
+   ],
+   "next_action": "Add a program with structures to Mend Bench"
   },
   {
    "id": "language.floats",

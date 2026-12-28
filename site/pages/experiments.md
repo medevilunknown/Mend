@@ -13,5 +13,6 @@ description: Reproducible experiments that shape the design of Mend.
 | [002 · The hidden allocation](/hidden-allocation.html) | Can a tool find an allocation inside a dependency and name the path to it? | Yes when it can read the code. The answer can change with the optimizer |
 | [003 · Index checks and copies](https://github.com/medevilunknown/Mend/tree/main/experiments/003) | What does it cost to check every array index, or to copy an array for a call? | Checks: too little to see. A copy of 8,000 bytes: about 0.1 µs |
 | [004 · One hidden copy](/one-line.html) | What does one unnoticed copy cost, and does the C compiler remove it? | Clang removes it. With gcc the program takes 20 times as long |
+| [005 · Lend it or return it](https://github.com/medevilunknown/Mend/tree/main/experiments/005) | What does it save to change an array in place? | 1.4 ms instead of 327 ms, in a program made to show it. Neither C compiler removes the copies |
 
 Source and data are in the [experiments folder](https://github.com/medevilunknown/Mend/tree/main/experiments). If you get a different result, [tell us](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).

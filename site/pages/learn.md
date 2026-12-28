@@ -160,6 +160,32 @@ Ada
 
 Every new `Player` needs all of its fields. Remove `, score: 5` and see what the compiler says. [Who else changed the player?](/same-player.html) is about what `best = players[1]` does.
 
+## Lend something to a function
+
+A function cannot change what you give it, unless you both say `mut`:
+
+```mend
+fn double_all(mut numbers: [3 of i64]) {
+    let mut i = 0
+    while i < numbers.len {
+        numbers[i] = numbers[i] * 2
+        i = i + 1
+    }
+}
+
+fn main() {
+    let mut steps = [10, 20, 30]
+    double_all(mut steps)
+    print(steps[2])
+}
+```
+
+```output
+60
+```
+
+Remove `mut` from the call and see what the compiler says. You can lend arrays and structures. For a number, return the new one.
+
 ## Break the arithmetic
 
 An `i64` holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?

@@ -110,6 +110,23 @@ odd</code></pre>
 <pre tabindex="0" data-language="output"><code>Ada
 7</code></pre>
 <p>Every new <code>Player</code> needs all of its fields. Remove <code>, score: 5</code> and see what the compiler says. <a href="/same-player.html">Who else changed the player?</a> is about what <code>best = players[1]</code> does.</p>
+<h2 id="lend-something-to-a-function">Lend something to a function</h2>
+<p>A function cannot change what you give it, unless you both say <code>mut</code>:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> double_all(<i class="key">mut</i> numbers: [<i class="num">3</i> <i class="key">of</i> <i class="type">i64</i>]) {
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; numbers.len {
+        numbers[i] = numbers[i] * <i class="num">2</i>
+        i = i + <i class="num">1</i>
+    }
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> steps = [<i class="num">10</i>, <i class="num">20</i>, <i class="num">30</i>]
+    double_all(<i class="key">mut</i> steps)
+    <i class="key">print</i>(steps[<i class="num">2</i>])
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>60</code></pre>
+<p>Remove <code>mut</code> from the call and see what the compiler says. You can lend arrays and structures. For a number, return the new one.</p>
 <h2 id="break-the-arithmetic">Break the arithmetic</h2>
 <p>An <code>i64</code> holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?</p>
 <pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
