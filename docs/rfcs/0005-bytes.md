@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-28
 
-Nothing here is implemented. It follows from the first two [applications](../../apps) in Mend.
+Anvil implements this since [fc461bf](https://github.com/medevilunknown/ANVIL/commit/fc461bf52c16972c8e8e58e87d6b3021cf4214a881d3585aa63f7139396aa8b3), and the [specification](../SPEC.md#bytes) has the rules. It follows from the first two [applications](../../apps) in Mend. The next section describes them as they were before.
 
 ## Problem
 
@@ -46,9 +46,9 @@ Nothing is converted without saying so. That is how `i64` and `bool` work today.
 
 | Program | Result |
 | --- | --- |
-| `let b: u8 = 10` | E0300: expected u8, found i64, write `u8(10)` |
-| `b + 1` | E0300: arithmetic needs i64, write `i64(b)` |
-| `u8(300)` | A new code: 300 does not fit in u8 |
+| `let b: u8 = 10` | E0300: expected u8, found i64, convert it with u8(...) |
+| `b + 1` | E0300: expected i64, found u8, convert it with i64(...) |
+| `u8(300)` | E0310: 300 does not fit in u8, which goes from 0 to 255 |
 | `u8(true)` | E0300: expected i64, found bool |
 | `u8(n)` where `n` is 300 | Stops with status 101 |
 
@@ -61,9 +61,11 @@ We changed the C code of `wc` by hand to use bytes, and counted 64 MB of text. A
 | clang 21 | 183 ms | 171 ms |
 | gcc 15.2 | 166 ms | 136 ms |
 
+*Measured after building it:* with gcc `wc` went from 143 to 129 ms, about the same as C. With clang the time did not change, 157 and 156 ms. The [results](../../apps/wc/README.md#before-mend-had-bytes) are next to the program.
+
 - **Memory:** 1.4 MB instead of 1.9 MB for the whole program. The block itself is eight times smaller.
-- **Time:** a small gain. **Bytes do not close the gap to C,** which takes 33 ms with clang.
-- **Safety:** `u8(n)` is one more check that can stop a program. Anvil could leave it out where it can never fail, as in `u8(n % 256)` when `n` is not negative.
+- **Time:** a small gain at best. **Bytes do not close the gap to C,** which takes 33 ms with clang.
+- **Safety:** `u8(n)` is one more check that can stop a program. Anvil leaves it out where it can never fail, as in `u8(n % 256)` when `n` is not negative.
 - **Readers** see `i64(...)` around most uses of a byte. That is the price of having no hidden conversion.
 - **Existing programs:** `u8` and `i64` become names that a function cannot have.
 
@@ -77,12 +79,14 @@ We changed the C code of `wc` by hand to use bytes, and counted 64 MB of text. A
 
 ## Open questions
 
-1. **Should a literal become a byte by itself?** `if block[i] == 10` reads better than `if i64(block[i]) == 10`. It also means that `10` has no type of its own. A [usability session](../../usability) could show what people expect.
-2. **Is a failed conversion an effect?** A wrong index is not, and stops the program too. The same rule would mean that `@deny(arithmetic)` allows `u8(n)`.
+1. **Should a literal become a byte by itself?** `if block[i] == 10` reads better than `if i64(block[i]) == 10`. It also means that `10` has no type of its own. *Decided for now:* no, everything is written out. Allowing it later breaks no program, and taking it back would. A [usability session](../../usability) could show what people expect.
+2. **Is a failed conversion an effect?** A wrong index is not, and stops the program too. *Decided:* no. The same rule applies, so `@deny(arithmetic)` allows `u8(n)`.
 3. **Text.** A `str` is made of bytes already. `s.len` and `s[i]` as `u8` would be small steps after this one.
 4. **Bits.** File formats and checksums need shifts and masks. Should they work on `i64` only?
 
 ## Order of work
+
+All three steps are done.
 
 1. `u8`, both conversions, comparisons and arrays, in both Anvil versions.
 2. Arrays of `u8` and single bytes as arguments and results of C functions.

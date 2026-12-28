@@ -9,11 +9,12 @@ address  of the value in a slot. A parameter holds only the reference it was giv
 result   of the place where the caller wants the result
 index    of an element, after checking the index
 part     of the element or field with a constant number
-read     the i64, bool or str that a register refers to, and write one
+read     the i64, u8, bool or str that a register refers to, and write one
 fill     writes one value to every element. An array or structure is given by reference
 copy     writes the array or structure of the second reference to the first
 
 A call that gives an array or structure takes the place for it as an extra last argument.
+narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
 foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
@@ -31,7 +32,7 @@ ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',),
+EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -239,10 +240,13 @@ class _Validator:
             wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:
             wanted, result = ['i64', 'i64'], 'i64'
-        elif op in ORDERED:
-            wanted, result = ['i64', 'i64'], 'bool'
-        elif op in EQUALITY:
-            wanted, result = ['bool' if args[:1] == ['bool'] else 'i64'] * 2, 'bool'
+        elif op in ORDERED or op in EQUALITY:
+            other = args[:1] == ['u8'] or op in EQUALITY and args[:1] == ['bool']
+            wanted, result = [args[0] if other else 'i64'] * 2, 'bool'
+        elif op == 'narrow':
+            wanted, result = ['i64'], 'u8'
+        elif op == 'widen':
+            wanted, result = ['u8'], 'i64'
         elif op == 'neg':
             wanted, result = ['i64'], 'i64'
         elif op == 'not':

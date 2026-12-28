@@ -29,10 +29,10 @@
       "match": "\\b(struct)\\s+([A-Za-z_][A-Za-z_0-9]*)",
       "captures": {"1": {"name": "keyword.declaration.struct.mend"}, "2": {"name": "entity.name.type.mend"}}
     },
-    {"match": "(:|->)\\s*(i64|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
+    {"match": "(:|->)\\s*(i64|u8|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
     {"match": "(:|->)\\s*([A-Z][A-Za-z_0-9]*)\\b(?!\\()", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "entity.name.type.mend"}}},
     {
-      "match": "(\\[)\\s*([0-9]+)\\s+(of)\\b(?:\\s+(?:(i64|bool|str)|([A-Z][A-Za-z_0-9]*))\\b(?!\\())?",
+      "match": "(\\[)\\s*([0-9]+)\\s+(of)\\b(?:\\s+(?:(i64|u8|bool|str)|([A-Z][A-Za-z_0-9]*))\\b(?!\\())?",
       "captures": {
         "1": {"name": "punctuation.section.array.mend"}, "2": {"name": "constant.numeric.decimal.mend"},
         "3": {"name": "keyword.other.of.mend"}, "4": {"name": "support.type.mend"},
@@ -41,6 +41,7 @@
     },
     {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
     {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct)\\b"},
+    {"name": "support.type.mend", "match": "\\b(i64|u8)(?=\\()"},
     {"name": "support.function.builtin.mend", "match": "\\bprint\\b"},
     {"name": "constant.language.boolean.mend", "match": "\\b(true|false)\\b"},
     {"name": "constant.numeric.decimal.mend", "match": "\\b(0|[1-9][0-9]*)\\b"},

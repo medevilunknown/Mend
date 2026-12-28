@@ -13,4 +13,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0002 · Arrays and structures](0002-arrays-and-structures.md) | Draft, implemented |
 | [0003 · Changing in place](0003-changing-in-place.md) | Draft, implemented |
 | [0004 · Calling C](0004-calling-c.md) | Draft, implemented |
-| [0005 · Bytes](0005-bytes.md) | Draft |
+| [0005 · Bytes](0005-bytes.md) | Draft, implemented |

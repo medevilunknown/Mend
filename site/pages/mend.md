@@ -13,7 +13,7 @@ That goal is ahead of us. This page separates what you can use from what we are 
 
 - Functions, recursion, `if`, `while` and `return`
 - `let` for values that stay fixed, `let mut` for values that change
-- Three basic types with no implicit conversion: `i64`, `bool` and `str`
+- Four basic types with no implicit conversion: `i64`, `u8`, `bool` and `str`
 - [Arrays](/mend/docs/#arrays) of a fixed size and [structures](/mend/docs/#structures), inside each other as you like
 - Overflow, division by zero, an index outside an array and recursion that is too deep stop the program and give the source position
 - `@deny`, a promise about what a function never does, checked through every call

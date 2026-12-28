@@ -1,22 +1,22 @@
 // Compresses 4000 bytes with zlib, expands them again and checks the result with a checksum written in Mend.
 
 @assume(no io)
-extern "bytes.h" fn zlib_adler32(bytes: [4000 of i64], size: i64) -> i64
+extern "bytes.h" fn zlib_adler32(bytes: [4000 of u8], size: i64) -> i64
 
 @assume(no io)
-extern "bytes.h" fn zlib_compress(bytes: [4000 of i64], size: i64, mut packed: [4000 of i64], room: i64) -> i64
+extern "bytes.h" fn zlib_compress(bytes: [4000 of u8], size: i64, mut packed: [4000 of u8], room: i64) -> i64
 
 @assume(no io)
-extern "bytes.h" fn zlib_expand(packed: [4000 of i64], size: i64, mut bytes: [4000 of i64], room: i64) -> i64
+extern "bytes.h" fn zlib_expand(packed: [4000 of u8], size: i64, mut bytes: [4000 of u8], room: i64) -> i64
 
 // The Adler-32 checksum, as zlib computes it.
 @deny(io, recursion, copy)
-fn adler32(bytes: [4000 of i64]) -> i64 {
+fn adler32(bytes: [4000 of u8]) -> i64 {
     let mut a = 1
     let mut b = 0
     let mut i = 0
     while i < bytes.len {
-        a = (a + bytes[i]) % 65521
+        a = (a + i64(bytes[i])) % 65521
         b = (b + a) % 65521
         i = i + 1
     }
@@ -24,15 +24,15 @@ fn adler32(bytes: [4000 of i64]) -> i64 {
 }
 
 fn main() {
-    let mut bytes = [4000 of 0]
+    let mut bytes = [4000 of u8(0)]
     let mut i = 0
     while i < bytes.len {
-        bytes[i] = 97 + i * i % 26
+        bytes[i] = u8(97 + i * i % 26)
         i = i + 1
     }
-    let mut packed = [4000 of 0]
+    let mut packed = [4000 of u8(0)]
     let size = zlib_compress(bytes, bytes.len, mut packed, packed.len)
-    let mut again = [4000 of 0]
+    let mut again = [4000 of u8(0)]
     print(zlib_expand(packed, size, mut again, again.len))
     print(size > 0 && size < bytes.len)
     print(adler32(again) == adler32(bytes))

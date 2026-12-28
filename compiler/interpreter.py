@@ -9,6 +9,7 @@ import sys
 import threading
 
 from . import syntax as ast
+from .layout import CONVERSIONS
 
 MAX_CALLS = 1000
 
@@ -123,6 +124,11 @@ class Interpreter:
             return node.value
         if isinstance(node, ast.Name):
             return env[node.binding]
+        if isinstance(node, ast.Call) and node.name in CONVERSIONS:
+            value = self.value(node.args[0], env)
+            if node.name == 'u8' and not 0 <= value <= 255:
+                self.trap('number does not fit in u8', node)
+            return value
         if isinstance(node, ast.Call):
             return self.call(node.name, [self.value(arg, env) for arg in node.args])
         if isinstance(node, ast.Array):

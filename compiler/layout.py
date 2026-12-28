@@ -1,14 +1,16 @@
 """How types are written, and the space their values need.
 
-Types are strings: i64, bool, str, unit, [8 of i64] for an array and the name
+Types are strings: i64, u8, bool, str, unit, [8 of i64] for an array and the name
 of a structure. In the IR a register can also refer to a value of some type,
 which is written &i64 or &[8 of i64].
 """
 from __future__ import annotations
 
 # Size and alignment in bytes. A str is an address and a size.
-SCALARS = {'i64': (8, 8), 'bool': (1, 1), 'str': (16, 8)}
+SCALARS = {'i64': (8, 8), 'u8': (1, 1), 'bool': (1, 1), 'str': (16, 8)}
 UNIT = 'unit'
+# A number of one of these types becomes the other one with a call, as in u8(n) and i64(b).
+CONVERSIONS = {'i64': 'u8', 'u8': 'i64'}
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
 

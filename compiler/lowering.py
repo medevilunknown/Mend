@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import is_composite, split_array
+from .layout import CONVERSIONS, is_composite, split_array
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
        '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge'}
@@ -205,6 +205,8 @@ class _Lowerer:
             return self.emit('const', node.span, node.ty, imm=node.value)
         if isinstance(node, ast.Name):
             return self.emit('load', node.span, node.ty, imm=self.index[node.binding])
+        if isinstance(node, ast.Call) and node.name in CONVERSIONS:
+            return self.emit('narrow' if node.name == 'u8' else 'widen', node.span, node.ty, [self.value(node.args[0])])
         if isinstance(node, ast.Call):
             args = [self.operand(arg) for arg in node.args]
             return self.emit('foreign' if node.name in self.foreign else 'call', node.span, None if node.ty == 'unit' else node.ty, args, node.name)

@@ -10,9 +10,15 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Anvil** · [pull request 32](https://github.com/medevilunknown/ANVIL/pull/32)
+
+- A byte type, `u8`. `u8(n)` stops the program if the number does not fit, and `i64(b)` goes back. Nothing converts by itself, and there is [no arithmetic on bytes](/mend/docs/#bytes)
+- Bytes and arrays of them can be passed to [C functions](/mend/docs/#calling-c)
+- **Can break a program:** a function can no longer be called `u8` or `i64`
+
 **Mend**
 
-- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. With clang it takes almost five times as long as C, and with gcc 1.2 times. The page has Rust, Go and Python too
+- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. With gcc it takes about as long as C, and with clang almost five times as long. Before it used `u8`, it took 1.2 times as long as C with gcc, and the same as now with clang. The page has Rust, Go and Python too
 - A program that [uses zlib](https://github.com/medevilunknown/Mend/tree/main/apps/zlib)
 
 **Anvil** · [pull request 31](https://github.com/medevilunknown/ANVIL/pull/31)

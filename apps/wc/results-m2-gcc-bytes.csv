@@ -1,0 +1,78 @@
+language,run,cpu_ms,peak_mb,system,machine,version
+C,1,127.31,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",1,114.61,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",1,131.16,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,1,112.10,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,1,144.29,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,1,292.21,10.1,Darwin,arm64,3.12.2
+Mend,1,129.70,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",2,118.40,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",2,127.02,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,2,116.75,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,2,148.17,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,2,291.01,10.2,Darwin,arm64,3.12.2
+Mend,2,130.32,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,2,128.90,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",3,125.47,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,3,114.18,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,3,149.47,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,3,289.36,10.1,Darwin,arm64,3.12.2
+Mend,3,129.36,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,3,129.57,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",3,117.84,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,4,111.60,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,4,148.53,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,4,293.28,10.1,Darwin,arm64,3.12.2
+Mend,4,129.15,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,4,129.68,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",4,118.79,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",4,129.34,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Go,5,148.68,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,5,293.18,10.4,Darwin,arm64,3.12.2
+Mend,5,126.33,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,5,123.28,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",5,119.08,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",5,128.79,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,5,112.90,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,6,300.07,11.5,Darwin,arm64,3.12.2
+Mend,6,123.95,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,6,129.30,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",6,118.78,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",6,130.89,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,6,111.16,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,6,148.82,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Mend,7,125.27,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,7,124.86,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",7,116.25,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",7,132.49,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,7,115.78,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,7,147.14,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,7,291.53,10.1,Darwin,arm64,3.12.2
+C,8,124.53,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",8,110.66,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",8,126.07,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,8,106.86,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,8,138.58,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,8,290.16,10.1,Darwin,arm64,3.12.2
+Mend,8,120.91,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",9,108.98,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",9,122.82,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,9,107.42,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,9,146.19,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,9,290.64,10.1,Darwin,arm64,3.12.2
+Mend,9,129.76,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,9,128.38,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",10,132.35,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,10,107.46,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,10,141.17,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,10,294.63,10.1,Darwin,arm64,3.12.2
+Mend,10,122.33,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,10,120.22,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",10,115.69,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,11,109.40,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,11,139.54,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,11,290.17,10.1,Darwin,arm64,3.12.2
+Mend,11,130.76,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,11,123.57,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",11,113.41,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, one byte at a time",11,123.20,1.4,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
