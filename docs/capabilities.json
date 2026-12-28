@@ -224,23 +224,23 @@
    "description": "Calling C",
    "category": "language",
    "repository": "ANVIL",
-   "status": "PROPOSED",
+   "status": "RFC",
    "depends_on": [
     "contracts.deny"
    ],
-   "specification": "PROPOSED",
+   "specification": "RFC",
    "implementation": null,
    "tests": null,
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "RFC",
    "evidence": [
-    "docs/ROADMAP.md"
+    "docs/rfcs/0004-calling-c.md"
    ],
    "limitations": [],
    "remaining": [
     "Everything"
    ],
-   "next_action": "Write an RFC on declared and unknown effects"
+   "next_action": "Settle the open questions of RFC 0004"
   },
   {
    "id": "contracts.effects",

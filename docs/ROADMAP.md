@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Foreign functions over the C ABI.** Unknown effects unless declared. *Finished when* a false `@assume` is caught by a test build.
+1. **Foreign functions over the C ABI.** Unknown effects unless declared, as proposed in [RFC 0004](rfcs/0004-calling-c.md). *Finished when* a false `@assume` is caught by a test build.
 
 **Next**
 

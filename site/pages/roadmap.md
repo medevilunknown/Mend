@@ -9,7 +9,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. Calling C functions, with test builds that check what you assumed about them
+1. [Calling C functions](/research/calling-c/), with test builds that check what you assumed about them
 2. Leaving out overflow and index checks that are proven unnecessary
 3. A `mend` command and a language server
 4. Ownership and heap allocation, with allocation as something a contract can rule out
