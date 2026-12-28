@@ -20,6 +20,7 @@ class Binding:
     ty: str | None
     mutable: bool
     span: Span
+    param: bool = False
 
 
 def check(program):
@@ -74,6 +75,10 @@ class Checker:
             for ty in [p.type for p in function.params] + [function.result]:
                 if ty:
                     self.annotation(ty)
+            for param in function.params:
+                if param.mutable and param.type.ty and not is_composite(param.type.ty):
+                    self.fail('E0307', _name_span(param),
+                              f'mut lends an array or a structure, found {param.type.ty}. Return the new value instead')
             denied = set()
             for effect in function.deny:
                 if effect.name not in EFFECTS:
@@ -162,7 +167,7 @@ class Checker:
         self.scopes = [{}]
         self.no_binding, self.value_returned = set(), False
         for param in function.params:
-            param.binding = self.declare(param.name, param.type.ty, False, _name_span(param))
+            param.binding = self.declare(param.name, param.type.ty, param.mutable, _name_span(param), True)
         result = self.result(function)
         if not self.block(function.body) and result not in (UNIT, None):
             self.fail('E0303', function.name_span, f'{function.name} can finish without returning {result}')
@@ -170,14 +175,14 @@ class Checker:
     def lookup(self, name):
         return next((scope[name] for scope in reversed(self.scopes) if name in scope), None)
 
-    def declare(self, name, ty, mutable, span):
+    def declare(self, name, ty, mutable, span, param=False):
         earlier = self.lookup(name)
         if earlier:
             self.fail('E0201', span, f'duplicate binding {name}', (earlier.span, 'first bound here'))
             # Later uses may mean either one, so complain about neither.
             ty = ty if ty == earlier.ty else None
-            mutable, span = mutable or earlier.mutable, earlier.span
-        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span)
+            mutable, span, param = mutable or earlier.mutable, earlier.span, earlier.param
+        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span, param)
         return binding
 
     def resolve(self, name, span):
@@ -218,22 +223,25 @@ class Checker:
             self.fail('E0305', index.span, f'index {index.value} is outside an array of {length}')
         return element
 
-    def assign(self, binding, span):
-        """Check that a binding can be assigned."""
+    def assign(self, binding, span, what='assign to'):
+        """Check that a binding can be changed."""
         if binding and not binding.mutable:
             binding.mutable = True  # One missing mut is one error.
-            self.fail('E0302', span, f'cannot assign to immutable binding {binding.name}',
-                      (binding.span, 'declare it with let mut to allow assignment'))
+            if not binding.param:
+                hint = 'declare it with let mut to allow assignment'
+            elif is_composite(binding.ty):
+                hint = 'write mut before it to change the variable of the caller'
+            else:
+                hint = 'a parameter cannot change, copy it to a let mut binding'
+            self.fail('E0302', span, f'cannot {what} immutable binding {binding.name}', (binding.span, hint))
 
-    def place(self, node):
-        """The type of the part that is assigned, after checking that it can be."""
-        ty, root = self.expression(node), node
-        while not isinstance(root, ast.Name):
-            root = root.base
+    def place(self, node, what='assign to'):
+        """The type of the part that is assigned or lent, after checking that it can be."""
+        ty, root = self.expression(node), ast.root(node)
         if ty and isinstance(node, ast.Field) and split_array(node.base.ty):
             self.fail('E0302', node.name_span, 'the length of an array cannot change')
             return None
-        self.assign(root.binding, root.span)
+        self.assign(root.binding, root.span, what)
         return ty
 
     def block(self, block):
@@ -311,6 +319,8 @@ class Checker:
             return ty
         if isinstance(node, ast.Call):
             return self.call(node)
+        if isinstance(node, ast.Lend):
+            return self.place(node.place, 'lend')
         if isinstance(node, ast.Make):
             return self.make(node)
         if isinstance(node, ast.Array):
@@ -352,7 +362,7 @@ class Checker:
     def call(self, node):
         function = self.declared(node, 'function')
         found = len(node.args)
-        params = [None] * found
+        params, lent = [None] * found, []
         if isinstance(function, ast.Struct):
             self.fail('E0301', node.name_span, f'{node.name} is a structure, write {_example(function)}',
                       (function.name_span, 'defined here'))
@@ -362,10 +372,40 @@ class Checker:
             self.fail('E0301', node.name_span, f'{node.name} takes {len(function.params)} arguments, found {found}',
                       (function.name_span, 'defined here'))
         else:
-            params = [param.type.ty for param in function.params]
+            params, lent = [param.type.ty for param in function.params], [param.mutable for param in function.params]
         for arg, ty in zip(node.args, params):
             self.require(arg, ty)
+        for arg, wanted in zip(node.args, lent):
+            if isinstance(arg, ast.Lend) and not wanted:
+                self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
+            elif wanted and not isinstance(arg, ast.Lend):
+                self.fail('E0307', arg.span, f'{node.name} changes this argument, ' + (
+                    'write mut before it' if ast.root(arg) else 'so it needs a variable'))
+        if lent:
+            self.alone(node.args)
         return self.outcome(function)
+
+    def alone(self, args):
+        """Check that nothing else in a call refers to a variable that an argument lends.
+
+        Then a function never has two names for something it can change.
+        """
+        lent = [(at, node) for at, arg in enumerate(args) for node in _lent(arg)]
+        if not lent:
+            return
+        used = {}
+        for at, arg in enumerate(args):
+            name = ast.root(arg)
+            if name and name.binding and (isinstance(arg, ast.Lend) or is_composite(arg.ty)):
+                used.setdefault(name.binding, []).append((at, name))
+        for at, node in lent:
+            name = ast.root(node)
+            other = next((other for n, other in used.get(name.binding, ()) if n != at), None)
+            if other:
+                # One error for a call, because each use conflicts with the others.
+                self.fail('E0308', node.span, f'{name.name} is lent here and used by another argument',
+                          (other.span, 'also used here'))
+                return
 
     def declared(self, node, kind):
         """The structure or function behind a call, or None if it is not known."""
@@ -407,6 +447,14 @@ class Checker:
             self.fail('E0301', node.name_span, f'{struct.name} also needs {", ".join(missing)}',
                       (struct.name_span, 'defined here'))
         return struct.name
+
+
+def _lent(node):
+    """All that an expression lends, from left to right."""
+    found = [node] if isinstance(node, ast.Lend) else []
+    for part in ast.children(node):
+        found += _lent(part)
+    return found
 
 
 def _name_span(declaration):

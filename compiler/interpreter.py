@@ -80,13 +80,20 @@ class Interpreter:
     def block(self, block, env):
         for node in block.statements:
             if isinstance(node, (ast.Let, ast.Assign)):
-                value = self.value(node.value, env)
-                env[node.binding] = self.own(value)
+                value = self.own(self.value(node.value, env))
+                if isinstance(node, ast.Assign) and isinstance(value, (dict, list)):
+                    _replace(env[node.binding], value)
+                else:
+                    env[node.binding] = value
             elif isinstance(node, ast.AssignPlace):
                 place = node.place
                 whole = self.value(place.base, env)
                 part = self.element(place, whole, env) if isinstance(place, ast.Index) else place.name
-                whole[part] = self.own(self.value(node.value, env))
+                value = self.own(self.value(node.value, env))
+                if isinstance(value, (dict, list)):
+                    _replace(whole[part], value)
+                else:
+                    whole[part] = value
             elif isinstance(node, ast.Print):
                 value = self.value(node.value, env)
                 if isinstance(value, bool):
@@ -103,7 +110,7 @@ class Interpreter:
                 while self.value(node.condition, env):
                     self.block(node.body, env)
             else:
-                raise _Return(None if node.value is None else self.value(node.value, env))
+                raise _Return(None if node.value is None else self.give(self.value(node.value, env)))
 
     def value(self, node, env):
         if isinstance(node, (ast.Int, ast.Bool, ast.Str)):
@@ -113,14 +120,16 @@ class Interpreter:
         if isinstance(node, ast.Call):
             return self.call(node.name, [self.value(arg, env) for arg in node.args])
         if isinstance(node, ast.Array):
-            return [self.value(item, env) for item in node.items]
+            return [self.own(self.value(item, env)) for item in node.items]
         if isinstance(node, ast.Fill):
-            return [self.value(node.value, env)] * node.length
+            return [self.own(self.value(node.value, env))] * node.length
         if isinstance(node, ast.Index):
             array = self.value(node.base, env)
             return array[self.element(node, array, env)]
         if isinstance(node, ast.Make):
-            return {init.name: self.value(init.value, env) for init in node.fields}
+            return {init.name: self.own(self.value(init.value, env)) for init in node.fields}
+        if isinstance(node, ast.Lend):
+            return self.value(node.place, env)
         if isinstance(node, ast.Field):
             base = self.value(node.base, env)
             return base[node.name] if isinstance(base, dict) else len(base)
@@ -159,13 +168,26 @@ class Interpreter:
         return index
 
     def own(self, value):
-        """The value for a binding to keep. Only a binding can be changed, so other uses can share."""
+        """The value for a binding, an element or a field to keep. Passing a value and reading it can share it."""
+        return _own(value)
+
+    def give(self, value):
+        """The value for a function to return. It must not change with a variable that was lent to the function."""
         return _own(value)
 
     def fit(self, value, node):
         if not -2 ** 63 <= value < 2 ** 63:
             self.trap('integer overflow', node)
         return value
+
+
+def _replace(old, new):
+    """Write a value over another. Whoever holds the old one or a part of it sees the change, as in memory."""
+    for part, value in new.items() if isinstance(new, dict) else enumerate(new):
+        if isinstance(value, (dict, list)):
+            _replace(old[part], value)
+        else:
+            old[part] = value
 
 
 def _own(value):

@@ -93,10 +93,11 @@ class Parser:
         """Names with their types, up to a closing token."""
         found = []
         while self.token.kind != end:
+            mutable = end == ')' and self.accept('mut') is not None
             name = self.expect('name')
             self.expect(':')
             ty = self.type()
-            found.append(ast.Param(_span(name, ty), name.value, ty))
+            found.append(ast.Param(_span(name, ty), name.value, mutable, ty))
             if not self.accept(','):
                 break
         return found
@@ -330,6 +331,16 @@ class Parser:
             self.too_deep(start.span)
         return node, depth + 1
 
+    def lend(self):
+        start = self.expect('mut')
+        if self.token.kind != 'name':
+            self.fail('expected the variable to change after mut')
+        name = self.advance()
+        place, depth = self.postfix(ast.Name(name.span, name.value), 1)
+        if depth >= MAX_DEPTH:
+            self.too_deep(start.span)
+        return ast.Lend(_span(start, place), place), depth + 1
+
     def call(self, name):
         self.enter()
         self.expect('(')
@@ -339,7 +350,7 @@ class Parser:
             if named:
                 field = self.expect('name')
                 self.expect(':')
-            value, value_depth = self.binary(0)
+            value, value_depth = self.binary(0) if named or self.token.kind != 'mut' else self.lend()
             args.append(ast.Init(_span(field, value), field.value, field.span, value) if named else value)
             depth = max(depth, value_depth)
             if not self.accept(','):
