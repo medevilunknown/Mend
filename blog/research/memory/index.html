@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0006 · Memory that is asked for · Mend and Anvil</title>
+<meta name="description" content="RFC 0006 · Memory that is asked for, from the Mend repository.">
+<meta property="og:title" content="RFC 0006 · Memory that is asked for">
+<meta property="og:description" content="RFC 0006 · Memory that is asked for, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0006-memory-that-is-asked-for">RFC 0006 · Memory that is asked for</h1>
+<p>Status: Draft · Date: 2026-12-28</p>
+<p>Nothing here is implemented, and the examples have not been compiled. It covers the heap, who owns memory, and <code>@deny(alloc)</code>, the promise from <a href="/research/resource-contracts/">RFC 0001</a> that Mend is meant for.</p>
+<h2 id="problem">Problem</h2>
+<p>Every array in Mend has a length that is written in the program, and it lives on the stack.</p>
+<ul><li><strong>Large data does not fit.</strong> <code>let mut composite = [10000000 of false]</code> stops with <code>trap: arrays do not fit on the stack</code> on a Mac with its usual 8 MB.</li><li><strong>The size of the data is not known.</strong> A program that reads a file has to guess the largest one.</li><li><strong>A function works for one length.</strong> <code>fn sum(a: [3 of i64])</code> rejects four numbers. A sort has to be written again for each table.</li><li><strong>The main promise is empty.</strong> A Mend function cannot allocate, so <code>@deny(alloc)</code> would rule out nothing.</li></ul>
+<h2 id="proposal-in-short">Proposal in short</h2>
+<ol><li><code>[T]</code> is an array whose length is chosen while the program runs.</li><li><strong><code>new</code> is the only thing in Mend that allocates.</strong> Searching for that word finds every place.</li><li>Each array made with <code>new</code> has one owner. It is freed where the owner ends. There is no garbage collector, no reference counting and nothing to free by hand.</li><li>Functions can look at an array or change it for the time of a call, as today. Giving it away is written <code>move</code>.</li><li><code>alloc</code> and <code>free</code> are effects, so <code>@deny</code> can rule them out.</li></ol>
+<h2 id="making-an-array">Making an array</h2>
+<pre tabindex="0" data-language="rust"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> n = <i class="num">10000000</i>
+    <i class="key">let</i> <i class="key">mut</i> composite = new [n of <i class="key">false</i>]
+    composite[<i class="num">4</i>] = <i class="key">true</i>
+    <i class="key">print</i>(composite.len)
+}</code></pre>
+<ul><li><code>new [n of x]</code> makes an array of <code>n</code> elements, and <code>n</code> can be any <code>i64</code>. Zero is allowed. A negative number stops the program with <code>trap: negative array length</code>.</li><li><code>new a</code> makes a new array with the elements of <code>a</code>, which can have a fixed length or not. So does <code>new [3, 1, 2]</code>.</li><li>Every element has a value from the start. There is no uninitialized memory.</li><li>Indexes are checked as always, and <code>a.len</code> is an <code>i64</code>.</li><li>If there is no memory, the program stops with <code>trap: not enough memory</code>. See <a href="#open-questions">question 3</a>.</li></ul>
+<p>An element can be a number, a <code>bool</code>, a <code>str</code>, or a structure or fixed array of these. It cannot contain another <code>[T]</code> in the first version, so there are no lists of lists and no trees yet. That keeps freeing simple: it is one step and never recurses.</p>
+<h2 id="functions-for-every-length">Functions for every length</h2>
+<p>A parameter of type <code>[T]</code> accepts any array of <code>T</code>, on the stack or not:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(alloc, copy)
+<i class="key">fn</i> sum(a: [<i class="type">i64</i>]) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; a.len {
+        total = total + a[i]
+        i = i + <i class="num">1</i>
+    }
+    <i class="key">return</i> total
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(sum([<i class="num">1</i>, <i class="num">2</i>, <i class="num">3</i>]))
+    <i class="key">print</i>(sum(new [<i class="num">1000</i> <i class="key">of</i> <i class="num">1</i>]))
+}</code></pre>
+<p>The function gets the address and the length. It can only look at the array, and only until it returns.</p>
+<p>With <code>mut</code> it can change the elements, as in <a href="/research/changing-in-place/">RFC 0003</a>: <code>fn sort(mut a: [i64])</code>, called as <code>sort(mut table)</code>. It cannot replace the whole array, because the caller's array may have a fixed length.</p>
+<p><strong>A look cannot be kept.</strong> It cannot be returned, stored in a structure or given a name. That is why Mend needs no lifetimes, neither written nor inferred. The price is in <a href="#costs">Costs</a>.</p>
+<h2 id="one-owner">One owner</h2>
+<p>A variable or a field of type <code>[T]</code> owns its array.</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">fn</i> squares(n: <i class="type">i64</i>) -&gt; [<i class="type">i64</i>] {
+    <i class="key">let</i> <i class="key">mut</i> a = new [n of <i class="num">0</i>]
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; n { a[i] = i * i i = i + <i class="num">1</i> }
+    <i class="key">return</i> a
+}</code></pre>
+<p><code>return a</code> gives the array to the caller. Everywhere else, giving it away is written out:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">let</i> a = squares(<i class="num">10</i>)
+<i class="key">let</i> b = a            <i class="note">// error: write `move a` to give it away or `new a` to copy it</i>
+<i class="key">let</i> c = move a       <i class="note">// c owns it now</i>
+<i class="key">print</i>(a[<i class="num">0</i>])          <i class="note">// error: a was given away</i></code></pre>
+<p>A function that takes an array for good says so, like <code>mut</code> on both sides: <code>fn keep(move a: [i64])</code>, called as <code>keep(move table)</code>.</p>
+<p><strong>When it is freed:</strong></p>
+<ul><li>At the end of the block in which its owner was declared, or at a <code>return</code> that leaves it.</li><li>When its owner gets a new value, after the new value is finished.</li><li>An array without a name, as in <code>sum(new [1000 of 1])</code>, is freed after the statement or condition that made it.</li><li>If it is given away in one branch of an <code>if</code>, it is freed at the end of the other branch, and the name cannot be used afterwards. So the compiler always knows the place, and the program carries no flag for it. <a href="https://doc.rust-lang.org/nomicon/drop-flags.html">Rust keeps such a flag</a> when a variable is only sometimes initialized.</li></ul>
+<p>A <code>trap</code> ends the program without freeing anything. The system takes the memory back.</p>
+<p><strong>What cannot be given away:</strong> a parameter without <code>move</code>, a part of something such as <code>text.bytes</code>, and a variable from outside a loop, unless the loop gives it a new value first.</p>
+<p><strong>In one call,</strong> <code>move</code> counts as lending. <code>f(a, move a)</code> is E0308, like <code>f(a, mut a)</code>.</p>
+<p><strong>In an assignment to an element,</strong> the value cannot lend or give away the variable that owns the array:</p>
+<pre tabindex="0" data-language="rust"><code>text.bytes[<i class="num">0</i>] = f(<i class="key">mut</i> text)     <i class="note">// error</i></code></pre>
+<p>Mend finds the place first and then computes the value. <code>f</code> could give <code>text.bytes</code> a new array, and the old place would be freed memory. With a fixed array the same line is safe and stays allowed.</p>
+<h3 id="structures">Structures</h3>
+<p>A structure can have a field of type <code>[T]</code>. Then it has an owner too, and <code>let b = a</code> is an error for it. Assigning to the field frees the old array. That is enough for a text that grows:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">struct</i> Text { bytes: [<i class="type">u8</i>], used: <i class="type">i64</i> }
+
+<i class="key">fn</i> add(<i class="key">mut</i> text: Text, byte: <i class="type">u8</i>) {
+    <i class="key">if</i> text.used == text.bytes.len {
+        <i class="key">let</i> <i class="key">mut</i> more = new [<i class="num">2</i> * text.used + <i class="num">16</i> <i class="key">of</i> <i class="type">u8</i>(<i class="num">0</i>)]
+        <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+        <i class="key">while</i> i &lt; text.used { more[i] = text.bytes[i] i = i + <i class="num">1</i> }
+        text.bytes = move more
+    }
+    text.bytes[text.used] = byte
+    text.used = text.used + <i class="num">1</i>
+}</code></pre>
+<p>There is no built-in <code>push</code>. It would allocate on some calls and not on others, and the reader would not see it. A library can offer <code>add</code> as above, and <code>anvil effects</code> shows that it allocates.</p>
+<h2 id="the-promise">The promise</h2>
+<pre tabindex="0" data-language="rust"><code><i class="key">fn</i> smooth(<i class="key">mut</i> x: [<i class="type">i64</i>]) {
+    <i class="key">let</i> old = new x
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">1</i>
+    <i class="key">while</i> i &lt; x.len {
+        x[i] = (old[i - <i class="num">1</i>] + old[i]) / <i class="num">2</i>
+        i = i + <i class="num">1</i>
+    }
+}
+
+<i class="key">@deny</i>(alloc)
+<i class="key">fn</i> update(<i class="key">mut</i> x: [<i class="type">i64</i>]) {
+    smooth(<i class="key">mut</i> x)
+}</code></pre>
+<p>This is the hidden allocation from <a href="https://github.com/medevilunknown/Mend/blob/main/experiments/002">experiment 002</a>. The compiler would say:</p>
+<pre tabindex="0" data-language="text"><code>update.mend:10:7: error[E0400]: update denies alloc but can reach it
+note: update calls smooth
+note: smooth makes a new array</code></pre>
+<p>The fix is to bring the memory along: <code>fn smooth(mut x: [i64], mut old: [i64])</code>. The caller makes <code>old</code> once and uses it for every frame.</p>
+<ul><li><strong><code>alloc</code></strong> is the effect of <code>new</code>, also if the length is zero or the C compiler removes the array later.</li><li><strong><code>free</code></strong> is the effect of every place where an owner can end, including the closing brace of a function and an assignment. The note names the variable and the place. <code>@deny(alloc)</code> alone allows it, <code>@deny(alloc, free)</code> rules out both.</li><li><strong><code>copy</code></strong> is an effect of <code>new a</code> as well.</li><li><strong>C functions</strong> are unknown for both, and need <code>@assume(no alloc)</code> or <code>@assume(no free)</code>. Existing programs do not change, because no contract denies these effects yet.</li></ul>
+<h3 id="memory-that-mend-s-own-code-asks-for">Memory that Mend's own code asks for</h3>
+<p>The promise has to hold for the whole program, so we counted. On macOS, the first <code>print</code> of a program makes the C library allocate 64 KB for its output. After that, a thousand more calls allocate nothing.</p>
+<p>So <code>print</code> allocates today. Before <code>@deny(alloc)</code> can be called verified, a Mend program must give the C library a fixed buffer when it starts, and a test must count that <code>print</code> then allocates nothing, on macOS and Linux. If that fails, <code>print</code> gets the effect <code>alloc</code>.</p>
+<p>What the system allocates before <code>main</code> is outside the promise. The stack is too: <code>alloc</code> is about the heap.</p>
+<h2 id="c-functions">C functions</h2>
+<p>An array of type <code>[u8]</code> or <code>[i64]</code> goes to C like one with a fixed length: as an address, <code>const</code> unless it is lent with <code>mut</code>. The length is not passed along. So <code>fn read_input(mut bytes: [u8], room: i64) -&gt; i64</code> works for every size.</p>
+<p>C cannot take an array for good, and cannot return one. Memory that a C library allocates stays in C, behind functions of its own. <code>move</code> in an <code>extern</code> is an error.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>let b = a</code>, where <code>a</code> owns an array</td><td>New code: write <code>move a</code> or <code>new a</code></td></tr><tr><td>Using <code>a</code> after <code>move a</code></td><td>New code: <code>a</code> was given away here, with the place</td></tr><tr><td><code>move</code> of a parameter, a part, or a variable from outside the loop</td><td>New code, with the reason</td></tr><tr><td><code>f(a, move a)</code>, <code>text.bytes[0] = f(mut text)</code></td><td>E0308</td></tr><tr><td><code>keep(table)</code> where the parameter says <code>move</code></td><td>E0307: write <code>move</code> before it</td></tr><tr><td><code>let v = [n of 0]</code> where <code>n</code> is not a literal</td><td>E0100 today. Better: write <code>new</code> before it</td></tr><tr><td><code>[[i64]]</code>, or a structure with a <code>[T]</code> inside a <code>[T]</code></td><td>New code: not supported yet</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Readers</strong> learn two words, <code>new</code> and <code>move</code>, and that <code>[i64]</code> owns in a <code>let</code>, a field or a result, and only looks in a parameter.</li><li><strong>Existing programs</strong> cannot use <code>new</code> and <code>move</code> as names any more.</li><li><strong>Memory:</strong> an owner takes 16 bytes for address and length, plus what the allocator of the system adds.</li><li><strong>Time:</strong> filling every new array. <code>new [n of 0]</code> can ask the system for zeros. <code>sum</code> for every length cannot use a known length to drop index checks, but <code>ranges.py</code> already understands <code>i &lt; a.len</code>. Neither is measured.</li><li><strong>What cannot be written:</strong> a function that returns a view of a part, an iterator that holds its array, a structure that refers to another one, a list, a tree, a graph with pointers. Programs use indexes into one array instead. That is a real limit, and we do not know how much it hurts.</li></ul>
+<h2 id="how-we-would-check-it">How we would check it</h2>
+<p>A mistake here is a memory error, which Mend promises not to have. So the compiler's answer is checked by something else, in four ways:</p>
+<ol><li><strong>On the IR.</strong> The place of each <code>free</code> is written into the IR. A separate step then follows every path and requires that each array is freed exactly once and not used afterwards.</li><li><strong>While running.</strong> The interpreter marks freed arrays, stops at any use, and compares the number of <code>new</code> and <code>free</code> when <code>main</code> returns.</li><li><strong>In native code.</strong> Generated programs run with <a href="https://clang.llvm.org/docs/AddressSanitizer.html">AddressSanitizer</a>, which finds the same mistakes in C.</li><li><strong>The promise.</strong> The library from experiment 002 counts the allocations of real runs. A function that denies <code>alloc</code> and allocates is a bug in Anvil.</li></ol>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing,</strong> and allocate in C. Then the memory is outside everything Mend checks.</li><li><strong>Garbage collection or reference counting.</strong> Easier to write. When memory is freed, and what an assignment costs, is no longer visible in the program. That is the opposite of the goal.</li><li><strong>References as values, as in Rust.</strong> They allow everything that is missing above. They need lifetimes, and mistakes in such rules are easy to make: Blood's authors <a href="https://github.com/anomalyco/blood/blob/51440c950ecd5acdd104c749359f73211fd30185/.github/SECURITY.md">list unsafe programs</a> that theirs still accepts. The step from this proposal to references stays open. The other way would break programs.</li><li><strong>Parameters that look, change or take.</strong> <a href="https://docs.hylo-lang.org/language-tour/functions-and-methods">Hylo</a> has <code>let</code>, <code>inout</code> and <code>sink</code>, and <a href="https://github.com/swiftlang/swift-evolution/blob/main/proposals/0377-parameter-ownership-modifiers.md">Swift</a> has <code>borrowing</code>, <code>inout</code> and <code>consuming</code>. This proposal is closest to those. Hylo's examples do not mark a value that is given away at the call. Mend would.</li><li><strong>Freeing by hand, with a check that nobody forgets.</strong> In <a href="https://austral-lang.org/linear-types">Austral</a> a value of such a type must be used exactly once. Every <code>free</code> is then visible, and there is more to write. In Mend the effect <code>free</code> shows the places instead.</li><li><strong>Allocators as parameters.</strong> A function without one cannot allocate through it. The contract gives the same answer without the extra parameter. Other allocators, and arenas that free many arrays at once, could come later. Passing in a buffer covers the common case.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Should <code>move</code> be written?</strong> The compiler knows it anyway, and could give away <code>a</code> in <code>let b = a</code>. Written, a reader sees where a name ends. <em>Proposed: written, like <code>mut</code>.</em> A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could compare them.</li><li><strong>Is one type for owning and looking confusing?</strong> <code>[i64]</code> in a parameter only looks. A second spelling would be clearer and is one more thing to learn. <em>Proposed: one type.</em></li><li><strong>What happens when there is no memory?</strong> Stopping is simple, and wrong for a server or an editor. A result that can be missing needs a type that Mend does not have. <em>Proposed: stop for now, add a second way later.</em> On Linux the program may not find out: in its <a href="https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html">default mode</a> the kernel refuses only requests that are obviously too large. It can then stop the program later, when the memory is used.</li><li><strong>Parts of an array.</strong> <code>sum(a[2..5])</code> would fit the same rules, since a part is an address and a length too. It should follow soon, but not in the first step.</li><li><strong>Lists of lists and trees.</strong> They need a way to free many arrays without filling the stack. Which program needs them first?</li><li><strong>Text.</strong> A <code>str</code> is a constant. Is text that grows a structure like <code>Text</code>, or part of the language? That needs its own proposal.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li>Parameters of type <code>[T]</code> for arrays that exist today, with and without <code>mut</code>. No heap yet. <em>Finished when</em> one sort works for two lengths.</li><li>The fixed output buffer, and the test that counts what <code>print</code> allocates.</li><li><code>new</code>, one owner, <code>move</code> and freeing, with the first three checks above.</li><li><code>alloc</code> and <code>free</code> as effects, <code>@assume</code> for both, and <code>--test-claims</code> for <code>no alloc</code>. <em>Finished when</em> the compiler rejects <code>update</code> above and accepts the fixed version, and a count of real allocations agrees.</li><li>Fields of type <code>[T]</code>, and one application that reads input of any size.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0006-memory.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
