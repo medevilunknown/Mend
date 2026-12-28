@@ -1,6 +1,7 @@
 """Emit portable C11 from validated IR."""
 from __future__ import annotations
 
+from . import ranges
 from .layout import innermost, is_composite, measure, measure_struct, split_array, target
 
 TYPES = {'i64': 'int64_t', 'bool': 'bool', 'str': 'anvil_str'}
@@ -192,9 +193,10 @@ static inline int64_t anvil_{op}(int64_t a, int64_t b, int line, int column) {{
 }}'''
 
 
+SYMBOLS = {'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'rem': '%'}
 HELPERS = {
-    'add': _overflow('add', '+'), 'sub': _overflow('sub', '-'), 'mul': _overflow('mul', '*'),
-    'div': _divide('div', '/'), 'rem': _divide('rem', '%'),
+    **{op: _overflow(op, SYMBOLS[op]) for op in ('add', 'sub', 'mul')},
+    **{op: _divide(op, SYMBOLS[op]) for op in ('div', 'rem')},
     'neg': '''\
 static inline int64_t anvil_neg(int64_t a, int line, int column) {
   if (a == INT64_MIN) anvil_trap("integer overflow", line, column);
@@ -302,12 +304,15 @@ def _literal(value):
     return '(anvil_str){"%s", %d}' % (''.join(f'\\{b:03o}' for b in data), len(data))
 
 
-def emit(module, test_claims=False):
-    """With test_claims, the program stops when a C function that is assumed to have no output writes some."""
+def emit(module, test_claims=False, keep_checks=False):
+    """With test_claims, the program stops when a C function that is assumed to have no output writes some.
+    With keep_checks, it also has the checks that can never fail."""
     watched = {e.name for e in module.externs if test_claims and 'io' in e.assumes}
     types = {f.name: {i.dst: i.ty for b in f.blocks for i in b.instructions if i.dst is not None}
              for f in module.functions}
-    needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions}
+    unneeded = {f.name: set() if keep_checks else ranges.unneeded(f) for f in module.functions}
+    needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions
+              if i.dst is None or i.dst not in unneeded[f.name]}
     # Functions that call others. A leaf uses the space that stays free, so calls to it are not checked.
     # A leaf with large arrays is checked.
     structs = {s.name: s.fields for s in module.structs}
@@ -335,7 +340,8 @@ def emit(module, test_claims=False):
         parts.append(APART)
     parts += [text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f, arrays) + ';' for f in module.functions)]
-    parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched) for f in module.functions]
+    parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched, unneeded[f.name])
+              for f in module.functions]
     start = '  anvil_watch();\n' if watched else ''
     start += '  anvil_start();\n' if checked else ''
     if arrays['main'] >= LARGE:
@@ -392,7 +398,7 @@ def _signature(f, arrays):
     return f'static {apart}{result} mend_{f.name}({", ".join(params) or "void"})'
 
 
-def _function(f, types, source, deep, arrays, structs, watched):
+def _function(f, types, source, deep, arrays, structs, watched, unneeded):
     lines = [_signature(f, arrays) + ' {']
     zero = {'i64': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
@@ -407,7 +413,7 @@ def _function(f, types, source, deep, arrays, structs, watched):
                 lines.append('  anvil_call(%d, %d, %d);' % (size, *source.position(item.span.start)))
             if item.op == 'foreign' and item.imm in watched:
                 lines.append('  anvil_at(%d, %d);' % source.position(item.span.start))
-            lines.append(f'  {_instruction(item, f, types, source, structs)};')
+            lines.append(f'  {_instruction(item, f, types, source, structs, unneeded)};')
         end = block.terminator
         if end.kind == 'jump':
             lines.append(f'  goto b{end.targets[0]};')
@@ -418,7 +424,7 @@ def _function(f, types, source, deep, arrays, structs, watched):
     return '\n'.join(lines + ['}'])
 
 
-def _instruction(item, f, types, source, structs):
+def _instruction(item, f, types, source, structs, unneeded):
     args = [f'r{a}' for a in item.args]
     if item.op == 'store':
         return f's{item.imm} = {args[0]}'
@@ -436,7 +442,10 @@ def _instruction(item, f, types, source, structs):
         value = f's{item.imm}' if item.imm < f.params else f'&s{item.imm}'
     elif item.op == 'index':
         length, _ = split_array(target(types[item.args[0]]))
-        value = '&%s->item[anvil_index(%s, %d, %d, %d)]' % (*args, length, *source.position(item.span.start))
+        if item.dst in unneeded:
+            value = f'&{args[0]}->item[{args[1]}]'
+        else:
+            value = '&%s->item[anvil_index(%s, %d, %d, %d)]' % (*args, length, *source.position(item.span.start))
     elif item.op == 'part':
         ty = target(types[item.args[0]])
         value = f'&{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
@@ -456,6 +465,8 @@ def _instruction(item, f, types, source, structs):
         value = f'{args[0]} {INFIX[item.op]} {args[1]}'
     elif item.op == 'print':
         value = f'anvil_print_{types[item.args[0]]}({args[0]})'
+    elif item.dst in unneeded:
+        value = f'-{args[0]}' if item.op == 'neg' else f'{args[0]} {SYMBOLS[item.op]} {args[1]}'
     else:
         value = f'anvil_{item.op}(%s, %d, %d)' % (', '.join(args), *source.position(item.span.start))
     return value if item.dst is None else f'r{item.dst} = {value}'

@@ -15,6 +15,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. With clang it takes almost five times as long as C, and with gcc 1.2 times. The page has Rust, Go and Python too
 - A program that [uses zlib](https://github.com/medevilunknown/Mend/tree/main/apps/zlib)
 
+**Anvil** · [pull request 31](https://github.com/medevilunknown/ANVIL/pull/31)
+
+- Overflow, division and index checks that can never fail are left out. With gcc two of our five benchmarks ran 14% and 19% faster, and the others the same. Clang already did this, so nothing changed there
+- `--keep-checks` builds a program with every check, to compare
+
 **Anvil** · [pull request 30](https://github.com/medevilunknown/ANVIL/pull/30)
 
 - Arrays of `i64` can be passed to [C functions](/mend/docs/#calling-c), without a copy. With `mut`, C can change them
