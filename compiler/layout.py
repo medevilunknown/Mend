@@ -53,6 +53,22 @@ def measure(ty, structs):
     return length * size, align, depth + 1
 
 
+def measure_all(fields):
+    """Measure every structure, given the types of the fields of each. The checker has limited how deep they go."""
+    found = {}
+
+    def visit(name):
+        for ty in map(innermost, fields[name]):
+            if ty in fields and ty not in found:
+                visit(ty)
+        found[name] = measure_struct(fields[name], found)
+
+    for name in fields:
+        if name not in found:
+            visit(name)
+    return found
+
+
 def measure_struct(types, structs):
     """The same for a structure with fields of these types, laid out in order as in C."""
     end, align, depth = 0, 1, 0

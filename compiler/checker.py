@@ -78,7 +78,7 @@ class Checker:
             for effect in function.deny:
                 if effect.name not in EFFECTS:
                     self.fail('E0206', effect.span,
-                              f'unknown effect {effect.name}, expected io, arithmetic or recursion')
+                              f'unknown effect {effect.name}, expected io, arithmetic, recursion or copy')
                 elif effect.name in denied:
                     self.fail('E0206', effect.span, f'{effect.name} is denied twice')
                 denied.add(effect.name)

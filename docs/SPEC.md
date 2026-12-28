@@ -152,10 +152,19 @@ A function has an effect if its own code causes it, or if it calls a function th
 | `io` | `print` |
 | `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values |
 | `recursion` | A call that can lead back to the function that makes it |
+| `copy` | Copying an array or a structure that exists already, see below |
 
 Conditions are not evaluated. A `print` behind `if false` counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.
 
 A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.
+
+These have the effect `copy`, if the value is an array or a structure:
+
+- Using a name, an element or a field as the value of a binding, an assignment, an element, a field or a `return`: `let b = a`, `[a, a]`, `Pair(first: a, second: b)`
+- Filling an array with one: `[8 of a]`
+- Assigning a new value that reads the variable it is assigned to: `a = f(a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
+
+Making a value, passing one to a function and reading an `i64`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
 
 `arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
@@ -217,6 +226,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three [effects](#contracts) above.
+Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

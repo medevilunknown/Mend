@@ -50,13 +50,13 @@ fn main() {
 }
 ```
 
-`@deny(io)` says that `area` never prints, neither itself nor through anything it calls. If someone adds a `print` three calls away, the program no longer compiles, and the error lists the calls that lead to it. You can also deny `arithmetic`, the operators that can stop a program, and `recursion`. [An example that goes wrong](/promises.html)
+`@deny(io)` says that `area` never prints, neither itself nor through anything it calls. If someone adds a `print` three calls away, the program no longer compiles, and the error lists the calls that lead to it. You can also deny `arithmetic`, the operators that can stop a program, `recursion`, and `copy`, the [hidden copies](/one-line.html) of arrays and structures. [An example that goes wrong](/promises.html)
 
 [Install Mend](/mend/install/) · [Learn the basics](/mend/learn/) · [Read the specification](/mend/docs/) · [Open the playground](/playground/)
 
 ## Proposed
 
-The same promise for memory: a function that never allocates. Mend has no heap yet, so there is nothing to check. The [draft](/research/resource-contracts/) also covers calls to C code, which the compiler cannot look into. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
+The same promise for allocation: a function that never allocates. Mend has no heap yet, so there is nothing to check. The [draft](/research/resource-contracts/) also covers calls to C code, which the compiler cannot look into. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
 
 ## Does not exist yet
 

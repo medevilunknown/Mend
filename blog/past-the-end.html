@@ -68,7 +68,7 @@ int main(void) {
 <p>That was one busy computer and three small loops, so it rules out a large cost, not a small one. We have not compared arrays in Mend itself with C yet.</p>
 <h2 id="no-copies-behind-your-back">No copies behind your back</h2>
 <p><code>week</code> has seven numbers. It could have a hundred thousand, and then it matters what <code>sum(week)</code> does with them. In Mend, a function cannot change what it is given. So the compiler can hand over the address of the array instead of a copy, and no program can tell the difference.</p>
-<p><code>let other = week</code> does copy, because afterwards you may change one of them. Later, a function should be able to promise that it never does this. That is <a href="/research/arrays-and-structures/">still a proposal</a>.</p>
+<p><code>let other = week</code> does copy, because afterwards you may change one of them. Later, a function should be able to promise that it never does this. <em>Update, the same day:</em> <a href="/one-line.html">now it can</a>.</p>
 <h2 id="how-we-tested-it">How we tested it</h2>
 <ul><li>The program generator now writes arrays. For 220 new programs, the interpreter and the compiled program agreed on every byte. Some of those programs stop at a wrong index, and they stop at the same place.</li><li>We ran 47 programs with tools that watch for reads outside memory. They found nothing.</li><li>We put ten mistakes into the compiler on purpose. The tests found nine. The tenth showed that a test was missing, so we wrote it.</li></ul>
 <h2 id="what-is-missing">What is missing</h2>

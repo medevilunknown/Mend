@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What does one innocent line cost? · Mend and Anvil</title>
+<meta name="description" content="Naming a row of a table made a program 20 times slower, but only with one compiler. Now Mend can rule it out.">
+<meta property="og:title" content="What does one innocent line cost?">
+<meta property="og:description" content="Naming a row of a table made a program 20 times slower, but only with one compiler. Now Mend can rule it out.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">012 · Contracts</p>
+<h1>What does one innocent line cost?</h1>
+<p class="byline">Mend project · <time datetime="2026-12-28">28 December 2026</time> · 3 min read</p>
+<p>This function adds up every fiftieth number in one row of a table:</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">fn</i> row_sum(table: [<i class="num">200</i> <i class="key">of</i> [<i class="num">500</i> <i class="key">of</i> <i class="type">i64</i>]], y: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> row = table[y]
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> x = <i class="num">0</i>
+    <i class="key">while</i> x &lt; row.len {
+        total = total + row[x]
+        x = x + <i class="num">50</i>
+    }
+    <i class="key">return</i> total
+}</code></pre>
+<p>It reads ten numbers. The first line also copies five hundred, because <code>row</code> is a new array that nobody else can change. You asked for a shorter name and got 4,000 bytes moved.</p>
+<p>Does it matter? We called such a function a million times, with that line and without it:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>C compiler</th><th class="number">Without</th><th class="number">With</th></tr></thead><tbody><tr><td>Apple clang 21</td><td class="number">2.4 ms</td><td class="number">3.0 ms</td></tr><tr><td>gcc 15.2</td><td class="number">4.5 ms</td><td class="number">90.5 ms</td></tr></tbody></table></div>
+<p>Clang noticed that nobody needs the copy and left it out. Gcc kept it, and the program took 20 times as long. Same source, same answer, same laptop.</p>
+<p>If you had measured this with clang, you would have found nothing. The person who builds your program with gcc finds out for you.</p>
+<h2 id="say-it-and-the-compiler-checks-it">Say it, and the compiler checks it</h2>
+<p>A function in Mend can now promise that it does not copy:</p>
+<pre tabindex="0" data-language="mend-part"><code><i class="key">@deny</i>(copy)
+<i class="key">fn</i> row_sum(table: [<i class="num">200</i> <i class="key">of</i> [<i class="num">500</i> <i class="key">of</i> <i class="type">i64</i>]], y: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> row = table[y]</code></pre>
+<p>The program no longer compiles:</p>
+<pre tabindex="0" data-language="text"><code>table.mend:1:7: error[E0400]: row_sum denies copy but can reach it
+  1 | @deny(copy)
+    |       ^^^^
+table.mend:3:15: note: row_sum copies 4000 bytes
+  3 |     let row = table[y]
+    |               ^^^^^^^^</code></pre>
+<p>This version keeps the promise:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">@deny</i>(copy)
+<i class="key">fn</i> row_sum(table: [<i class="num">200</i> <i class="key">of</i> [<i class="num">500</i> <i class="key">of</i> <i class="type">i64</i>]], y: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> x = <i class="num">0</i>
+    <i class="key">while</i> x &lt; table[y].len {
+        total = total + table[y][x]
+        x = x + <i class="num">50</i>
+    }
+    <i class="key">return</i> total
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(row_sum([<i class="num">200</i> <i class="key">of</i> [<i class="num">500</i> <i class="key">of</i> <i class="num">1</i>]], <i class="num">3</i>))
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>10</code></pre>
+<p>The call passes 800,000 bytes and copies none of them. A function cannot change what it is given, so the compiler hands over the address.</p>
+<p>As with <a href="/promises.html">other promises</a>, it covers everything the function calls. A copy three calls away gives the same error, with the way there.</p>
+<h2 id="a-copy-we-had-forgotten">A copy we had forgotten</h2>
+<p>Our plan listed what counts as a copy: <code>let b = a</code>, <code>[a, a]</code>, handing back a value that has a name. While building it we found one more:</p>
+<pre tabindex="0" data-language="text"><code>flip.mend:7:7: error[E0400]: main denies copy but can reach it
+  7 | @deny(copy)
+    |       ^^^^
+flip.mend:10:5: note: main copies 16 bytes, because the new value uses the old one
+ 10 |     p = flipped(p)
+    |     ^^^^^^^^^^^^^^</code></pre>
+<p><code>flipped</code> still reads the old point while it makes the new one. So the new one is made somewhere else first and then copied over. Nothing in the source looks like a copy.</p>
+<p>We could have called this an internal detail. But then <code>@deny(copy)</code> would have been a promise with a secret exception, and this is the copy you are least likely to find yourself. So it counts, and the error says where it comes from.</p>
+<p><code>p = flipped(q)</code> needs no such detour. The compiler used to make one anyway. Now it writes the result directly into <code>p</code>.</p>
+<h2 id="what-it-does-not-promise">What it does not promise</h2>
+<p>It is about the source, not about the machine. If you deny copies, no array or structure that exists already is copied, whichever C compiler comes next. If you do not, there may be fewer than <code>anvil effects</code> shows, because the C compiler can remove some.</p>
+<p>It is also strict. Copying two numbers counts like copying a million, and the error only tells you the size. Whether small copies should be allowed is an <a href="/research/arrays-and-structures/#open-questions">open question</a>.</p>
+<p>And sometimes there is no way around the copy. A function that changes a large board has to return a new one. Changing it in place is next on the <a href="/roadmap/">roadmap</a>.</p>
+<h2 id="how-we-tested-it">How we tested it</h2>
+<ul><li>The interpreter does not know what the compiler claims. It writes down every copy it really makes. In all test programs and 400 generated ones, it never copied where the compiler had claimed nothing.</li><li>We put nine mistakes into the new code. The tests caught eight. The ninth forgot to look for the old value inside an index, as in <code>a = [0, b[a[0]]]</code>. A new test program now catches it.</li><li>The times are the middle of 15 runs on one M2 laptop that was not idle, with a program made to show the effect. In a function that does more work, the same copy may disappear in the noise. <a href="https://github.com/medevilunknown/Mend/tree/main/experiments/004">Programs and every run</a></li></ul>
+<p><a href="/mend/docs/#contracts">The rules</a> · <a href="https://github.com/medevilunknown/ANVIL/pull/22">The change</a> · <a href="/playground/">Try it in the playground</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
