@@ -1,0 +1,63 @@
+"""How types are written, and the space their values need.
+
+Types are strings: i64, bool, str, unit, [8 of i64] for an array and the name
+of a structure. In the IR a register can also refer to a value of some type,
+which is written &i64 or &[8 of i64].
+"""
+from __future__ import annotations
+
+# Size and alignment in bytes. A str is an address and a size.
+SCALARS = {'i64': (8, 8), 'bool': (1, 1), 'str': (16, 8)}
+UNIT = 'unit'
+# The largest value, in bytes. Two of them already exceed the usual stack.
+LIMIT = 2 ** 28
+
+
+def array_of(length, element):
+    return f'[{length} of {element}]' if element else None
+
+
+def split_array(ty):
+    """The length and element type of an array, or None for any other type."""
+    if not ty or ty[0] != '[':
+        return None
+    length, element = ty[1:-1].split(' of ', 1)
+    return int(length), element
+
+
+def innermost(ty):
+    """The type inside all arrays."""
+    while split_array(ty):
+        ty = split_array(ty)[1]
+    return ty
+
+
+def is_composite(ty):
+    """Whether values of the type have parts: an array or a structure."""
+    return bool(ty) and ty not in SCALARS and ty != UNIT and ty[0] != '&'
+
+
+def target(ty):
+    """The type of the value that a register refers to, or None."""
+    return ty[1:] if ty and ty[0] == '&' else None
+
+
+def measure(ty, structs):
+    """Size, alignment and depth of a type. structs has the same for each structure."""
+    if ty in SCALARS:
+        return (*SCALARS[ty], 0)
+    if ty in structs:
+        return structs[ty]
+    length, element = split_array(ty)
+    size, align, depth = measure(element, structs)
+    return length * size, align, depth + 1
+
+
+def measure_struct(types, structs):
+    """The same for a structure with fields of these types, laid out in order as in C."""
+    end, align, depth = 0, 1, 0
+    for ty in types:
+        size, needed, inner = measure(ty, structs)
+        end = (end + needed - 1) // needed * needed + size
+        align, depth = max(align, needed), max(depth, inner)
+    return (end + align - 1) // align * align, align, depth + 1

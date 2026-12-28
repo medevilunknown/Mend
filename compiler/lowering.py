@@ -2,20 +2,22 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .checker import Checker
-from .arrays import split_array
+from .layout import is_composite, split_array
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
        '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge'}
 
 
 def lower(program):
-    return ir.Module([_Lowerer(f).run() for f in program.functions], program.source)
+    structs = [ir.Struct(s.name, [ir.Slot(f.name, f.type.ty) for f in s.fields]) for s in program.structs]
+    # The number and type of each field, by the names of the structure and the field.
+    fields = {s.name: {f.name: (n, f.ty) for n, f in enumerate(s.fields)} for s in structs}
+    return ir.Module(structs, [_Lowerer(f, fields).run() for f in program.functions], program.source)
 
 
 class _Lowerer:
-    def __init__(self, function):
-        self.function = function
+    def __init__(self, function, fields):
+        self.function, self.fields = function, fields
         self.slots, self.blocks, self.index = [], [], {}
         self.registers = 0
         self.block = None
@@ -28,7 +30,7 @@ class _Lowerer:
         self.statements(f.body)
         if self.block:
             self.end('return', f.body.span)
-        return ir.Function(f.name, len(f.params), Checker.known(f.result) if f.result else None,
+        return ir.Function(f.name, len(f.params), f.result.ty if f.result else None,
                            self.slots, self.blocks, f.span)
 
     def new_slot(self, name, ty):
@@ -62,16 +64,23 @@ class _Lowerer:
             self.statement(node)
 
     def statement(self, node):
-        if isinstance(node, (ast.Let, ast.Assign)) and split_array(node.value.ty):
-            self.store_array(node)
+        if isinstance(node, (ast.Let, ast.Assign)) and is_composite(node.value.ty):
+            slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
+            place = self.address(slot, node.name_span)
+            if isinstance(node, ast.Let):
+                self.construct(node.value, place)
+            else:
+                self.replace(place, node)
         elif isinstance(node, (ast.Let, ast.Assign)):
             value = self.value(node.value)
             slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
             self.emit('store', node.span, args=[value], imm=slot)
-        elif isinstance(node, ast.AssignItem):
-            place = self.address(self.index[node.binding], node.name_span)
-            index = self.value(node.index)
-            self.emit('set', node.span, args=[place, index, self.value(node.value)])
+        elif isinstance(node, ast.AssignPlace):
+            place = self.reference(node.place)
+            if is_composite(node.value.ty):
+                self.replace(place, node)
+            else:
+                self.emit('write', node.span, args=[place, self.value(node.value)])
         elif isinstance(node, ast.Print):
             self.emit('print', node.span, args=[self.value(node.value)])
         elif isinstance(node, ast.CallStatement):
@@ -90,7 +99,7 @@ class _Lowerer:
             if self.block:
                 self.end('jump', node.span, targets=[head])
             self.start(after)
-        elif node.value is not None and split_array(node.value.ty):
+        elif node.value is not None and is_composite(node.value.ty):
             # The caller gives the place for the result.
             self.construct(node.value, self.emit('result', node.span, '&' + node.value.ty))
             self.end('return', node.span)
@@ -126,46 +135,61 @@ class _Lowerer:
                     block.terminator = ir.Terminator('jump', (), [after], node.span)
             self.start(after)
 
-    def store_array(self, node):
-        if isinstance(node, ast.Let):
-            self.construct(node.value, self.address(self.bind(node.binding), node.name_span))
-            return
-        # A new array may be made from the elements of the old one, so it is finished first.
-        ready = isinstance(node.value, (ast.Name, ast.Fill))
-        source = None if ready else self.reference(node.value)
-        place = self.address(self.index[node.binding], node.name_span)
-        if ready:
+    def replace(self, place, node):
+        """Assign an array or structure to a place that has a value."""
+        if isinstance(node.value, ast.Fill):
             self.construct(node.value, place)
         else:
-            self.emit('copy', node.span, args=[place, source])
+            # A new value may be made from parts of the old one, so it is finished first.
+            self.emit('copy', node.span, args=[place, self.reference(node.value)])
 
     def address(self, slot, span):
         return self.emit('address', span, '&' + self.slots[slot].ty, imm=slot)
 
     def operand(self, node):
-        """The value of an expression, or a reference to it if it is an array."""
-        return self.reference(node) if split_array(node.ty) else self.value(node)
+        """The value of an expression, or a reference to it if it has parts."""
+        return self.reference(node) if is_composite(node.ty) else self.value(node)
 
     def reference(self, node):
-        """Where an array is. One without a name gets a slot."""
+        """Where an array, a structure or a part of one is. A new value gets a slot."""
         if isinstance(node, ast.Name):
             return self.address(self.index[node.binding], node.span)
+        if isinstance(node, ast.Index):
+            base = self.reference(node.base)
+            return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
+        if isinstance(node, ast.Field):
+            return self.part(self.reference(node.base), self.fields[node.base.ty][node.name], node.span)
         place = self.address(self.new_slot('[]', node.ty), node.span)
         self.construct(node, place)
         return place
 
     def construct(self, node, place):
-        """Make the array that an expression describes in a place that it does not read."""
+        """Make the value that an expression describes in a place that it does not read."""
         if isinstance(node, ast.Array):
+            element = split_array(node.ty)[1]
             for n, item in enumerate(node.items):
-                self.emit('put', item.span, args=[place, self.value(item)], imm=n)
+                self.initialize(self.part(place, (n, element), item.span), item)
+        elif isinstance(node, ast.Make):
+            for init in node.fields:
+                self.initialize(self.part(place, self.fields[node.name][init.name], init.span), init.value)
         elif isinstance(node, ast.Fill):
-            self.emit('fill', node.span, args=[place, self.value(node.value)])
+            self.emit('fill', node.span, args=[place, self.operand(node.value)])
         elif isinstance(node, ast.Call):
             args = [self.operand(arg) for arg in node.args]
             self.emit('call', node.span, args=args + [place], imm=node.name)
         else:
             self.emit('copy', node.span, args=[place, self.reference(node)])
+
+    def part(self, place, part, span):
+        """Refer to an element or field, given its number and type."""
+        number, ty = part
+        return self.emit('part', span, '&' + ty, [place], number)
+
+    def initialize(self, place, node):
+        if is_composite(node.ty):
+            self.construct(node, place)
+        else:
+            self.emit('write', node.span, args=[place, self.value(node)])
 
     def value(self, node):
         if isinstance(node, (ast.Int, ast.Bool, ast.Str)):
@@ -175,13 +199,12 @@ class _Lowerer:
         if isinstance(node, ast.Call):
             args = [self.operand(arg) for arg in node.args]
             return self.emit('call', node.span, None if node.ty == 'unit' else node.ty, args, node.name)
-        if isinstance(node, ast.Index):
-            base = self.reference(node.base)
-            return self.emit('item', node.span, node.ty, [base, self.value(node.index)])
-        if isinstance(node, ast.Field):
+        if isinstance(node, ast.Field) and split_array(node.base.ty):
             if not isinstance(node.base, ast.Name):
                 self.reference(node.base)
             return self.emit('const', node.span, node.ty, imm=split_array(node.base.ty)[0])
+        if isinstance(node, (ast.Index, ast.Field)):
+            return self.emit('read', node.span, node.ty, [self.reference(node)])
         if isinstance(node, ast.Unary):
             return self.emit('neg' if node.op == '-' else 'not', node.span, node.ty,
                              [self.value(node.operand)])

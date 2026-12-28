@@ -81,12 +81,12 @@ class Interpreter:
         for node in block.statements:
             if isinstance(node, (ast.Let, ast.Assign)):
                 value = self.value(node.value, env)
-                # Only here can an array get a second name. Elsewhere sharing it cannot be observed.
-                env[node.binding] = list(value) if isinstance(value, list) else value
-            elif isinstance(node, ast.AssignItem):
-                array, index = env[node.binding], self.value(node.index, env)
-                value = self.value(node.value, env)
-                array[self.within(index, array, node)] = value
+                env[node.binding] = _own(value)
+            elif isinstance(node, ast.AssignPlace):
+                place = node.place
+                whole = self.value(place.base, env)
+                part = self.element(place, whole, env) if isinstance(place, ast.Index) else place.name
+                whole[part] = _own(self.value(node.value, env))
             elif isinstance(node, ast.Print):
                 value = self.value(node.value, env)
                 if isinstance(value, bool):
@@ -117,10 +117,13 @@ class Interpreter:
         if isinstance(node, ast.Fill):
             return [self.value(node.value, env)] * node.length
         if isinstance(node, ast.Index):
-            array, index = self.value(node.base, env), self.value(node.index, env)
-            return array[self.within(index, array, node)]
+            array = self.value(node.base, env)
+            return array[self.element(node, array, env)]
+        if isinstance(node, ast.Make):
+            return {init.name: self.value(init.value, env) for init in node.fields}
         if isinstance(node, ast.Field):
-            return len(self.value(node.base, env))
+            base = self.value(node.base, env)
+            return base[node.name] if isinstance(base, dict) else len(base)
         if isinstance(node, ast.Unary):
             value = self.value(node.operand, env)
             return not value if node.op == '!' else self.fit(-value, node)
@@ -148,7 +151,9 @@ class Interpreter:
         return {'==': left == right, '!=': left != right, '<': left < right,
                 '<=': left <= right, '>': left > right, '>=': left >= right}[op]
 
-    def within(self, index, array, node):
+    def element(self, node, array, env):
+        """The checked index of an Index into an array."""
+        index = self.value(node.index, env)
         if not 0 <= index < len(array):
             self.trap('index out of range', node)
         return index
@@ -157,3 +162,12 @@ class Interpreter:
         if not -2 ** 63 <= value < 2 ** 63:
             self.trap('integer overflow', node)
         return value
+
+
+def _own(value):
+    """A copy that shares no parts. Only a binding can be changed, so other uses can share."""
+    if isinstance(value, dict):
+        return {name: _own(part) for name, part in value.items()}
+    if isinstance(value, list):
+        return [_own(part) if isinstance(part, (dict, list)) else part for part in value]
+    return value

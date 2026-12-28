@@ -4,7 +4,7 @@ Updated 2026-12-28. Mend is experimental and has no release.
 
 | Area | State |
 | --- | --- |
-| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `bool`, `str` and arrays of them |
+| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `bool`, `str`, arrays and structures |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic` and `recursion`. Allocation is a [draft RFC](rfcs/0001-resource-contracts.md) and a [research prototype for C](../experiments/002) |
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |

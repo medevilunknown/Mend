@@ -1,10 +1,9 @@
 """Emit portable C11 from validated IR."""
 from __future__ import annotations
 
-from .arrays import split_array, split_reference
+from .layout import innermost, is_composite, measure, measure_struct, split_array, target
 
 TYPES = {'i64': 'int64_t', 'bool': 'bool', 'str': 'anvil_str'}
-SIZES = {'i64': 8, 'bool': 1, 'str': 16}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
 
 HEADER = '''\
@@ -136,17 +135,20 @@ def _helper(function, item):
     """Name of the runtime helper an instruction needs, if any."""
     if item.op == 'print':
         return 'print_' + function[item.args[0]]
-    if item.op in ('item', 'set'):
-        return 'index'
     return item.op if item.op in HELPERS else None
 
 
 def _c_type(ty):
-    """The C type of a value, or of a reference to an array."""
-    array = split_reference(ty) or split_array(ty)
-    if not array:
-        return TYPES[ty]
-    return 'anvil_%s_%d' % array[::-1] + (' *' if ty[0] == '&' else '')
+    """The C type of a value, or of a reference to one."""
+    if target(ty):
+        return _c_type(target(ty)) + ' *'
+    # Every length comes before the name of the innermost type, so two types never share a name. A structure and a
+    # function cannot either.
+    lengths = ''
+    while split_array(ty):
+        length, ty = split_array(ty)
+        lengths += f'{length}_'
+    return ('anvil_' + lengths + (ty if ty in TYPES else 'mend_' + ty)) if lengths else TYPES.get(ty, 'mend_' + ty)
 
 
 def _declare(ty, name):
@@ -155,10 +157,48 @@ def _declare(ty, name):
     return kind + name if kind[-1] == '*' else f'{kind} {name}'
 
 
-def _array_bytes(f):
-    """The stack that the arrays of a function need. Those it is given are in its caller."""
-    arrays = [split_array(slot.ty) for slot in f.slots[f.params:]]
-    return sum((length * SIZES[element] + 15) // 16 * 16 for length, element in filter(None, arrays))
+def _definitions(module, structs):
+    """The C types for all arrays and structures that the functions hold, each after those inside it."""
+    found = {}
+
+    def define(ty):
+        if not is_composite(ty) or ty in found:
+            return
+        array = split_array(ty)
+        if array:
+            define(array[1])
+            found[ty] = f'{_declare(array[1], "item")}[{array[0]}];'
+        else:
+            for field in structs[ty]:
+                define(field.ty)
+            found[ty] = ' '.join(_declare(field.ty, 'mend_' + field.name) + ';' for field in structs[ty])
+
+    for f in module.functions:
+        for ty in [s.ty for s in f.slots] + [f.result]:
+            define(ty)
+    return [f'typedef struct {{ {body} }} {_c_type(ty)};' for ty, body in found.items()]
+
+
+def _sizes(structs):
+    """The measure of each structure, after those inside it."""
+    sizes, stack = {}, []
+    for root in structs:
+        stack.append(root)
+        while stack:
+            name = stack[-1]
+            inside = [ty for ty in (innermost(field.ty) for field in structs[name]) if is_composite(ty) and ty not in sizes]
+            if inside:
+                stack += inside
+                continue
+            sizes[name] = measure_struct([field.ty for field in structs[name]], sizes)
+            stack.pop()
+    return sizes
+
+
+def _array_bytes(f, sizes):
+    """The stack that the arrays and structures of a function need. Those it is given are in its caller."""
+    values = [slot.ty for slot in f.slots[f.params:] if is_composite(slot.ty)]
+    return sum((measure(ty, sizes)[0] + 15) // 16 * 16 for ty in values)
 
 
 def _literal(value):
@@ -177,16 +217,17 @@ def emit(module):
     needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions}
     # Functions that call others. A leaf uses the space that stays free, so calls to it are not checked.
     # A leaf with large arrays is checked.
-    arrays = {f.name: _array_bytes(f) for f in module.functions}
+    structs = {s.name: s.fields for s in module.structs}
+    sizes = _sizes(structs)
+    arrays = {f.name: _array_bytes(f, sizes) for f in module.functions}
     deep = {f.name for f in module.functions for b in f.blocks for i in b.instructions if i.op == 'call'}
     deep |= {name for name, size in arrays.items() if size >= LARGE}
     checked = arrays['main'] >= LARGE or any(
         i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER, LIMITS, STRING] if checked else [HEADER, STRING]
-    held = [ty for f in module.functions for ty in [s.ty for s in f.slots] + [f.result] if split_array(ty)]
-    if held:
-        parts.append('\n'.join(f'typedef struct {{ {TYPES[split_array(ty)[1]]} item[{split_array(ty)[0]}]; }} {_c_type(ty)};'
-                               for ty in dict.fromkeys(held)))
+    definitions = _definitions(module, structs)
+    if definitions:
+        parts.append('\n'.join(definitions))
     if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index'}:
         parts.append(TRAP)
     if checked:
@@ -195,7 +236,7 @@ def emit(module):
         parts.append(APART)
     parts += [text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f, arrays) + ';' for f in module.functions)]
-    parts += [_function(f, types[f.name], module.source, deep, arrays) for f in module.functions]
+    parts += [_function(f, types[f.name], module.source, deep, arrays, structs) for f in module.functions]
     start = '  anvil_start();\n' if checked else ''
     if arrays['main'] >= LARGE:
         main = next(f for f in module.functions if f.name == 'main')
@@ -205,19 +246,19 @@ def emit(module):
 
 
 def _signature(f, arrays):
-    params = [_declare('&' + s.ty if split_array(s.ty) else s.ty, f's{n}') for n, s in enumerate(f.slots[:f.params])]
+    params = [_declare('&' + s.ty if is_composite(s.ty) else s.ty, f's{n}') for n, s in enumerate(f.slots[:f.params])]
     result = TYPES.get(f.result, 'void')
-    if split_array(f.result):
+    if is_composite(f.result):
         params.append(_declare('&' + f.result, 'result'))
     apart = 'ANVIL_APART ' if arrays[f.name] >= LARGE else ''
     return f'static {apart}{result} mend_{f.name}({", ".join(params) or "void"})'
 
 
-def _function(f, types, source, deep, arrays):
+def _function(f, types, source, deep, arrays, structs):
     lines = [_signature(f, arrays) + ' {']
     zero = {'i64': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
-        lines.append(f'  {_declare(slot.ty, f"s{n}")}' + ('' if split_array(slot.ty) else f' = {zero[slot.ty]}') + ';')
+        lines.append(f'  {_declare(slot.ty, f"s{n}")}' + ('' if is_composite(slot.ty) else f' = {zero[slot.ty]}') + ';')
     lines += [f'  {_declare(ty, f"r{n}")};' for n, ty in types.items()]
     for n, block in enumerate(f.blocks):
         if n:
@@ -226,7 +267,7 @@ def _function(f, types, source, deep, arrays):
             if item.op == 'call' and item.imm in deep:
                 size = arrays[f.name] + arrays[item.imm]
                 lines.append('  anvil_call(%d, %d, %d);' % (size, *source.position(item.span.start)))
-            lines.append(f'  {_instruction(item, f, types, source)};')
+            lines.append(f'  {_instruction(item, f, types, source, structs)};')
         end = block.terminator
         if end.kind == 'jump':
             lines.append(f'  goto b{end.targets[0]};')
@@ -237,25 +278,30 @@ def _function(f, types, source, deep, arrays):
     return '\n'.join(lines + ['}'])
 
 
-def _instruction(item, f, types, source):
+def _instruction(item, f, types, source, structs):
     args = [f'r{a}' for a in item.args]
     if item.op == 'store':
         return f's{item.imm} = {args[0]}'
-    if item.op in ('item', 'set'):
-        length, _ = split_reference(types[item.args[0]])
-        place = '%s->item[anvil_index(%s, %d, %d, %d)]' % (*args[:2], length, *source.position(item.span.start))
-        return f'{place} = {args[2]}' if item.op == 'set' else f'r{item.dst} = {place}'
-    if item.op == 'put':
-        return f'{args[0]}->item[{item.imm}] = {args[1]}'
+    if item.op == 'write':
+        return f'*{args[0]} = {args[1]}'
     if item.op == 'fill':
-        length, _ = split_reference(types[item.args[0]])
-        return f'for (size_t i = 0; i < {length}; i++) {args[0]}->item[i] = {args[1]}'
+        length, element = split_array(target(types[item.args[0]]))
+        value = '*' * is_composite(element) + args[1]
+        return f'for (size_t i = 0; i < {length}; i++) {args[0]}->item[i] = {value}'
     if item.op == 'copy':
         return f'*{args[0]} = *{args[1]}'
     if item.op == 'const':
         value = _literal(item.imm)
     elif item.op == 'address':
         value = f's{item.imm}' if item.imm < f.params else f'&s{item.imm}'
+    elif item.op == 'index':
+        length, _ = split_array(target(types[item.args[0]]))
+        value = '&%s->item[anvil_index(%s, %d, %d, %d)]' % (*args, length, *source.position(item.span.start))
+    elif item.op == 'part':
+        ty = target(types[item.args[0]])
+        value = f'&{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
+    elif item.op == 'read':
+        value = '*' + args[0]
     elif item.op == 'result':
         value = 'result'
     elif item.op == 'load':

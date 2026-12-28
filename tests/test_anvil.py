@@ -15,6 +15,7 @@ EXAMPLES = {
     'functions': '21\nshares a factor\ncoprime\n',
     'primes': 'primes below 1000\n168\n',
     'sieve': '2\n3\n5\n7\n11\n13\n17\n19\n23\n29\n31\n37\n41\n43\n47\n',
+    'robot': '1\n0\n5\n',
 }
 NO_COMPILER = ('anvil: cannot find the C compiler missing-compiler. Install one (macOS: xcode-select --install, '
                'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc\n')

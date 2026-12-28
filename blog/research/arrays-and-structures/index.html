@@ -19,13 +19,13 @@
 <main id="content" class="document">
 <h1 id="rfc-0002-arrays-and-structures">RFC 0002 · Arrays and structures</h1>
 <p>Status: Draft, implemented in part · Date: 2026-12-28</p>
-<p>The first step works since <a href="https://github.com/medevilunknown/ANVIL/pull/20">Anvil #20</a>: arrays, index checks, passing by address and the larger stack check. The <a href="/mend/docs/#arrays">specification</a> has the rules. Structures, nesting and the <code>copy</code> effect are not implemented. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/6">issue 6</a>.</p>
+<p>Arrays work since <a href="https://github.com/medevilunknown/ANVIL/pull/20">Anvil #20</a>, structures and nesting since <a href="https://github.com/medevilunknown/ANVIL/pull/21">Anvil #21</a>. The specification has the rules for <a href="/mend/docs/#arrays">arrays</a> and <a href="/mend/docs/#structures">structures</a>. The <code>copy</code> effect is not implemented. Comments are welcome in <a href="https://github.com/medevilunknown/Mend/issues/6">issue 6</a>.</p>
 <h2 id="problem">Problem</h2>
 <p>A Mend program can hold a fixed number of whole numbers, each with its own name. It cannot hold a table, a list of points or the state of a game. Finding all primes below a million with a sieve is impossible, and so is almost every real program.</p>
 <p>Other languages solve this and add two problems that Mend exists to avoid: reading outside an array, and copies that nobody sees.</p>
 <h2 id="proposal">Proposal</h2>
 <p>Arrays and structures of fixed size, without a heap and without references.</p>
-<pre tabindex="0" data-language="rust"><code>struct Point { x: <i class="type">i64</i>, y: <i class="type">i64</i> }
+<pre tabindex="0" data-language="rust"><code><i class="key">struct</i> Point { x: <i class="type">i64</i>, y: <i class="type">i64</i> }
 
 <i class="key">fn</i> mirrored(p: Point) -&gt; Point {
     <i class="key">return</i> Point(x: -p.x, y: p.y)
@@ -51,10 +51,11 @@
     <i class="key">let</i> corners = [Point(x: <i class="num">0</i>, y: <i class="num">0</i>), Point(x: <i class="num">3</i>, y: <i class="num">4</i>)]
     <i class="key">print</i>(mirrored(corners[<i class="num">1</i>]).x)
 }</code></pre>
-<p>This would print <code>168</code> and <code>-3</code>.</p>
+<p>This prints <code>168</code> and <code>-3</code>.</p>
 <h3 id="syntax">Syntax</h3>
 <div class="scroll" tabindex="0"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><code>[8 of i64]</code></td><td>The type: eight <code>i64</code> values. The length is a positive integer literal</td></tr><tr><td><code>[1, 2, 3]</code></td><td>An array with these elements. All have the same type</td></tr><tr><td><code>[8 of 0]</code></td><td>An array with eight copies of one value</td></tr><tr><td><code>a[i]</code>, <code>a[i] = 5</code></td><td>Read, and write if <code>a</code> is <code>let mut</code>. <code>i</code> is an <code>i64</code></td></tr><tr><td><code>a.len</code></td><td>The length, known when compiling</td></tr><tr><td><code>struct Point { x: i64, y: i64 }</code></td><td>A structure, declared next to functions. <code>struct</code> becomes a reserved word</td></tr><tr><td><code>Point(x: 1, y: 2)</code></td><td>A value. Every field once, by name, in any order. Evaluated in the order written</td></tr><tr><td><code>p.x</code>, <code>p.x = 5</code></td><td>Read, and write if <code>p</code> is <code>let mut</code></td></tr></tbody></table></div>
 <p>They can be nested: <code>game.players[2].score = 10</code>. A structure cannot contain itself. A structure and a function cannot share a name.</p>
+<p><em>Added while building it:</em> in <code>a[f()].x = g()</code>, the place comes first with its index checks, then the value. A type takes at most 256 MiB and 128 levels, so that a few short lines cannot describe something larger than the computer.</p>
 <p><code>[8 of i64]</code> is not <code>[i64; 8]</code> as in Rust, because Mend has no semicolons and explains so when you type one. <code>Point(x: 1)</code> is not <code>Point { x: 1 }</code>, because <code>if p == Point { ...</code> would be ambiguous.</p>
 <h3 id="values">Values</h3>
 <p>An array or structure is a value like <code>i64</code>. <code>let b = a</code> makes <code>b</code> independent of <code>a</code>. Two names never refer to the same data, so there is nothing to track and nothing can dangle.</p>
@@ -89,7 +90,7 @@
 <ol><li><strong>Changing in place.</strong> A later step could be <code>fn sort(mut a: [100 of i64])</code>, called as <code>sort(mut table)</code>. The caller lends the variable and cannot use it twice in the same call. Is that enough until there is ownership? An in-place sort and a matrix product would show it.</li><li><strong>Should an index check be an effect,</strong> like <code>arithmetic</code>? Almost every function with an array would have it, so denying it is only useful once checks can be proven unnecessary.</li><li><strong>Is <code>copy</code> too strict for small structures?</strong> Copying a <code>Point</code> costs as much as two numbers. A size limit would help, but it adds a number that people must know.</li><li><strong><code>[8 of i64]</code> or something more familiar?</strong> A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could compare both.</li></ol>
 <h2 id="order-of-work">Order of work</h2>
 <p>Each step lands in both Anvil versions with corpus programs and generated tests.</p>
-<ol><li>Arrays of <code>i64</code> and <code>bool</code>, index checks, passing by address, and the larger stack check. <em>Done, also for <code>str</code></em></li><li>Structures and nesting</li><li>The <code>copy</code> effect</li><li>The sieve in Mend Bench, against C with and without checks</li></ol>
+<ol><li>Arrays of <code>i64</code> and <code>bool</code>, index checks, passing by address, and the larger stack check. <em>Done, also for <code>str</code></em></li><li>Structures and nesting. <em>Done</em></li><li>The <code>copy</code> effect</li><li>The sieve in Mend Bench, against C with and without checks. <em>Done early, see the <a href="/scorecard/#speed">scorecard</a></em></li></ol>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0002-arrays-and-structures.md">Edit this page on GitHub</a></p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>

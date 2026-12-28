@@ -3,16 +3,17 @@
 A slot holds a named binding and may be stored many times. A register is
 assigned once. Every instruction keeps the span of the source it came from.
 
-Arrays live only in slots. A register holds a reference to one, for these:
+Arrays and structures live only in slots. A register refers to one, or to a part of one:
 
-address  of the array in a slot. A parameter holds only the reference it was given
+address  of the value in a slot. A parameter holds only the reference it was given
 result   of the place where the caller wants the result
-item     reads an element, set writes one. Both check the index
-put      writes the element at a constant index
-fill     writes one value to every element
-copy     writes all elements of the second array to the first
+index    of an element, after checking the index
+part     of the element or field with a constant number
+read     the i64, bool or str that a register refers to, and write one
+fill     writes one value to every element. An array or structure is given by reference
+copy     writes the array or structure of the second reference to the first
 
-A call that gives an array takes the place for it as an extra last argument.
+A call that gives an array or structure takes the place for it as an extra last argument.
 """
 from __future__ import annotations
 
@@ -21,13 +22,13 @@ from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
 from .source import Source, Span
-from .arrays import split_array, split_reference
+from .layout import SCALARS, is_composite, split_array, target
 
 ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'item': ('trap',), 'set': ('trap',),
+EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'index': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -37,7 +38,7 @@ class Instruction:
     ty: Optional[str]       # result type, None when there is no result
     dst: Optional[int]
     args: tuple
-    imm: Any                # constant value, slot index, callee name or element index
+    imm: Any                # constant value, slot index, callee name or number of a part
     span: Span
 
 
@@ -72,7 +73,14 @@ class Function:
 
 
 @dataclass
+class Struct:
+    name: str
+    fields: List[Slot]
+
+
+@dataclass
 class Module:
+    structs: List[Struct]
     functions: List[Function]
     source: Source
 
@@ -85,13 +93,14 @@ def validate(module):
     functions = {f.name: f for f in module.functions}
     if len(functions) != len(module.functions):
         raise InvalidIR('function defined twice')
+    structs = {s.name: s.fields for s in module.structs}
     for function in module.functions:
-        _Validator(function, functions).run()
+        _Validator(function, functions, structs).run()
 
 
 class _Validator:
-    def __init__(self, function, functions):
-        self.function, self.functions = function, functions
+    def __init__(self, function, functions, structs):
+        self.function, self.functions, self.structs = function, functions, structs
         self.types = {}
 
     def fail(self, index, message):
@@ -160,9 +169,22 @@ class _Validator:
 
     def scalar_slot(self, n, item):
         ty = self.slot(n, item.imm)
-        if split_array(ty):
+        if is_composite(ty):
             self.fail(n, f'{item.op} of a slot that holds {ty}')
         return ty
+
+    def referred(self, n, op, args):
+        """The type that the first argument refers to."""
+        if not args or not target(args[0]):
+            self.fail(n, f'{op} needs a reference, found {args[0] if args else "nothing"}')
+        return target(args[0])
+
+    def part(self, n, ty, number):
+        """The type of the element or field with a constant number."""
+        length, element = split_array(ty) or (len(self.structs.get(ty, ())), None)
+        if not 0 <= number < length:
+            self.fail(n, f'part {number} is outside {ty}')
+        return element or self.structs[ty][number].ty
 
     def instruction(self, n, item):
         args, op = [self.types[a] for a in item.args], item.op
@@ -175,22 +197,29 @@ class _Validator:
             wanted, result = [self.scalar_slot(n, item)], None
         elif op == 'address':
             ty = self.slot(n, item.imm)
-            if not split_array(ty):
+            if not is_composite(ty):
                 self.fail(n, f'address of a slot that holds {ty}')
             wanted, result = [], '&' + ty
         elif op == 'result':
-            if not split_array(self.function.result):
+            if not is_composite(self.function.result):
                 self.fail(n, f'result place in a function that returns {self.function.result}')
             wanted, result = [], '&' + self.function.result
-        elif op in ('item', 'set', 'put', 'fill', 'copy'):
-            array = split_reference(args[0]) if args else None
+        elif op in ('index', 'fill'):
+            array = split_array(self.referred(n, op, args))
             if not array:
-                self.fail(n, f'{op} needs a reference to an array, found {args[0] if args else "nothing"}')
-            length, element = array
-            if op == 'put' and not 0 <= item.imm < length:
-                self.fail(n, f'put at {item.imm} is outside an array of {length}')
-            others = {'item': ['i64'], 'set': ['i64', element], 'copy': [args[0]]}
-            wanted, result = [args[0]] + others.get(op, [element]), element if op == 'item' else None
+                self.fail(n, f'{op} needs a reference to an array, found {args[0]}')
+            wanted, result = ([args[0], 'i64'], '&' + array[1]) if op == 'index' else ([args[0], _passed(array[1])], None)
+        elif op == 'part':
+            wanted, result = args[:1], '&' + self.part(n, self.referred(n, op, args), item.imm)
+        elif op in ('read', 'write'):
+            ty = self.referred(n, op, args)
+            if ty not in SCALARS:
+                self.fail(n, f'{op} of {ty}')
+            wanted, result = ([args[0]], ty) if op == 'read' else ([args[0], ty], None)
+        elif op == 'copy':
+            if not is_composite(self.referred(n, op, args)):
+                self.fail(n, f'copy of {target(args[0])}')
+            wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:
             wanted, result = ['i64', 'i64'], 'i64'
         elif op in ORDERED:
@@ -202,13 +231,13 @@ class _Validator:
         elif op == 'not':
             wanted, result = ['bool'], 'bool'
         elif op == 'print':
-            wanted, result = args[:1] if args and not split_reference(args[0]) else ['value'], None
+            wanted, result = args[:1] if args and not target(args[0]) else ['value'], None
         elif op == 'call':
             callee = self.functions.get(item.imm)
             if callee is None:
                 self.fail(n, f'unknown function {item.imm}')
             wanted, result = [_passed(s.ty) for s in callee.slots[:callee.params]], callee.result
-            if split_array(result):
+            if is_composite(result):
                 wanted, result = wanted + [_passed(result)], None
         else:
             self.fail(n, f'unknown operation {op}')
@@ -219,7 +248,7 @@ class _Validator:
         args = [self.types[a] for a in item.args]
         result = self.function.result
         shape = {'jump': ([], 1), 'branch': (['bool'], 2),
-                 'return': ([result] if result and not split_array(result) else [], 0)}
+                 'return': ([result] if result and not is_composite(result) else [], 0)}
         if item.kind not in shape:
             self.fail(n, f'unknown terminator {item.kind}')
         wanted, targets = shape[item.kind]
@@ -230,7 +259,7 @@ class _Validator:
 
 def _passed(ty):
     """The type of the register that passes a value to a function."""
-    return '&' + ty if split_array(ty) else ty
+    return '&' + ty if is_composite(ty) else ty
 
 
 def to_text(module):
@@ -248,6 +277,8 @@ def to_text(module):
             return json.dumps(item.imm)
         return '' if item.imm is None else str(item.imm)
 
+    for s in module.structs:
+        lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
         params = ', '.join(f'${n} {s.name}: {s.ty}' for n, s in enumerate(f.slots[:f.params]))
         lines.append(f'fn {f.name}({params}) -> {f.result or "unit"} {{')
@@ -268,9 +299,13 @@ def to_text(module):
 
 def to_json(module):
     span = module.source.byte_span
-    return {'schema': 'anvil-ir/0', 'functions': [{
+    def named(slots):
+        return [{'name': s.name, 'type': s.ty} for s in slots]
+
+    return {'schema': 'anvil-ir/0', 'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
+            'functions': [{
         'name': f.name, 'params': f.params, 'result': f.result, 'span': span(f.span),
-        'slots': [{'name': s.name, 'type': s.ty} for s in f.slots],
+        'slots': named(f.slots),
         'blocks': [{
             'instructions': [{
                 'op': i.op, 'type': i.ty, 'dst': i.dst, 'args': list(i.args), 'imm': i.imm,

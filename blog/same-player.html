@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Who else changed the player? · Mend and Anvil</title>
+<meta name="description" content="Mend has structures now. Changing one never changes another, and a forgotten field is an error.">
+<meta property="og:title" content="Who else changed the player?">
+<meta property="og:description" content="Mend has structures now. Changing one never changes another, and a forgotten field is an error.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">011 · Language</p>
+<h1>Who else changed the player?</h1>
+<p class="byline">Mend project · <time datetime="2026-12-28">28 December 2026</time> · 3 min read</p>
+<p>Ada has 100 health. She takes a hit of 30. What does this Python program print?</p>
+<pre tabindex="0" data-language="python"><code>class Player:
+    def __init__(self, name, health, coins):
+        self.name = name
+        self.health = health
+        self.coins = coins
+
+def hit(player, damage):
+    player.health = player.health - damage
+    return player
+
+ada = Player("Ada", 100, 5)
+after = hit(ada, 30)
+print(after.health)
+print(ada.health)</code></pre>
+<p>It prints 70 twice. <code>after</code> and <code>ada</code> are two names for one player, so the health before the hit is gone. That may be what you wanted. If you kept <code>ada</code> to show "100 → 70" on the screen, it is a bug, and the line that causes it is in another function.</p>
+<h2 id="two-names-two-players">Two names, two players</h2>
+<p>Mend has structures since today. The same program:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">struct</i> Player { name: <i class="type">str</i>, health: <i class="type">i64</i>, coins: <i class="type">i64</i> }
+
+<i class="key">fn</i> hit(player: Player, damage: <i class="type">i64</i>) -&gt; Player {
+    <i class="key">let</i> <i class="key">mut</i> next = player
+    next.health = next.health - damage
+    <i class="key">return</i> next
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> ada = Player(name: <i class="text">"Ada"</i>, health: <i class="num">100</i>, coins: <i class="num">5</i>)
+    <i class="key">let</i> after = hit(ada, <i class="num">30</i>)
+    <i class="key">print</i>(after.health)
+    <i class="key">print</i>(ada.health)
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>70
+100</code></pre>
+<p>A structure is a value, like a number. <code>let mut next = player</code> makes a second player, and nothing you do to it reaches the first. A function cannot change what it was given at all. Without the <code>let mut next</code> line, <code>player.health = 70</code> does not compile.</p>
+<p>The same is true at any depth. Arrays can hold structures, structures can hold arrays, and an array can hold arrays:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> board = [<i class="num">3</i> <i class="key">of</i> [<i class="num">3</i> <i class="key">of</i> <i class="num">0</i>]]
+    board[<i class="num">0</i>][<i class="num">1</i>] = <i class="num">5</i>
+    <i class="key">print</i>(board[<i class="num">0</i>][<i class="num">1</i>])
+    <i class="key">print</i>(board[<i class="num">1</i>][<i class="num">1</i>])
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>5
+0</code></pre>
+<p>In Python, <code>[[0] * 3] * 3</code> looks like the same board. Set one cell and all three rows change, because they are one row with three names.</p>
+<h2 id="every-field-by-name">Every field, by name</h2>
+<p>In C, you can fill a structure by position and leave out the end:</p>
+<pre tabindex="0" data-language="c"><code>struct Player { const char *name; long health, coins; };
+struct Player ada = {"Ada", 5, 100};
+struct Player bo = {"Bo", 100};</code></pre>
+<p>Ada now has 5 health and 100 coins, which was meant to be the other way round. Bo has 0 coins. Apple clang 21 with <code>-Wall -Wextra</code> warns about Bo and says nothing about Ada. It cannot know.</p>
+<p>Mend asks for each field by name, so the order does not matter. Nothing gets a default:</p>
+<pre tabindex="0" data-language="text"><code>player.mend:4:15: error[E0301]: Player also needs coins
+  4 |     let ada = Player(name: "Ada", health: 100)
+    |               ^^^^^^
+player.mend:1:8: note: defined here
+  1 | struct Player { name: str, health: i64, coins: i64 }
+    |        ^^^^^^</code></pre>
+<p>If you add a field next month, the compiler lists every place that has to change.</p>
+<h2 id="what-it-costs">What it costs</h2>
+<p>Making a second player means copying the first. For three fields that is nothing to worry about. For a structure that holds a thousand players, it can be most of the work.</p>
+<p>Calling <code>hit(ada, 30)</code> copies nothing by itself. The function gets the address, which is safe because it cannot change the player. The copies are in <code>let mut next = player</code> and in handing back the result, and right now nothing in Mend points at them. That is the next step: <a href="/research/arrays-and-structures/#copies-are-an-effect"><code>@deny(copy)</code></a>, a promise that a function makes no copies, checked by the compiler. It is a proposal and does not work yet.</p>
+<h2 id="how-we-tested-it">How we tested it</h2>
+<ul><li>Two versions of the compiler, in Python and in Rust, must write the same C and the same errors for every test program.</li><li>The program generator now invents structures, puts them into each other and changes them. In 120 new programs, the interpreter and the compiled program agreed on every byte.</li><li>We ran 48 programs with tools that watch for wrong memory access. They found nothing.</li><li>We put nine mistakes into the compiler on purpose. The tests caught eight. The ninth got the space between fields wrong, so we added a test that asks the C compiler for the size of random structures. Now all nine are caught.</li></ul>
+<h2 id="what-is-missing">What is missing</h2>
+<p>Structures have no methods and cannot be compared with <code>==</code> or printed. A structure cannot contain itself, so there are no lists or trees until Mend has a heap. A function cannot change a structure in place, so it returns a new one, as <code>hit</code> does.</p>
+<p><a href="/mend/docs/#structures">The rules</a> · <a href="https://github.com/medevilunknown/ANVIL/pull/21">The change</a> · <a href="/playground/">Try it in the playground</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

@@ -10,10 +10,8 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .arrays import array_of, split_array
-
-TYPES = ('i64', 'bool', 'str')
-UNIT = 'unit'
+from .layout import LIMIT, SCALARS, UNIT, array_of, innermost, is_composite, measure, measure_struct, split_array
+from .parsing import MAX_DEPTH
 
 
 @dataclass(eq=False)
@@ -39,12 +37,14 @@ class Checker:
     def __init__(self, program):
         self.program = program
         self.errors = []
-        # Holds None for a duplicate name, because a call may mean either function.
-        self.functions = {}
+        # Structures and functions. Holds None for a duplicate name, because a use may mean either one.
+        self.names = {}
+        # The size, alignment and depth of each structure.
+        self.sizes = {}
         self.scopes = []
         self.function = None
-        # Reported once: unknown functions in the program, unknown bindings in a function.
-        self.no_function, self.no_binding = set(), set()
+        # Reported once: unknown functions and structures in the program, unknown bindings in a function.
+        self.not_declared, self.no_binding = set(), set()
         self.value_returned = False
 
     def fail(self, code, span, message, *notes):
@@ -52,18 +52,23 @@ class Checker:
 
     def run(self):
         first = {}
-        for function in self.program.functions:
-            earlier = first.setdefault(function.name, function)
-            self.functions[function.name] = function if earlier is function else None
-            if earlier is not function:
-                self.fail('E0203', function.name_span, f'duplicate function {function.name}',
+        for item in sorted(self.program.structs + self.program.functions, key=lambda item: item.span.start):
+            kind = 'structure' if isinstance(item, ast.Struct) else 'function'
+            if kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
+                self.fail('E0203', item.name_span, f'{item.name} is a built-in type')
+                continue
+            earlier = first.setdefault(item.name, item)
+            self.names[item.name] = item if earlier is item else None
+            if earlier is not item:
+                self.fail('E0203', item.name_span, f'duplicate {kind} {item.name}',
                           (earlier.name_span, 'first defined here'))
-        main = first.get('main')
+        main = next((f for f in self.program.functions if f.name == 'main'), None)
         if main is None:
             end = self.program.span.end
             self.fail('E0204', Span(end, end), 'expected a function named main')
         elif main.params or main.result:
             self.fail('E0204', main.name_span, 'main takes no parameters and returns nothing')
+        self.structures()
         # Signatures first, so calls may refer to functions defined later.
         for function in self.program.functions:
             for ty in [p.type for p in function.params] + [function.result]:
@@ -80,34 +85,84 @@ class Checker:
         for function in self.program.functions:
             self.check_function(function)
 
-    @staticmethod
-    def known(ty):
-        if isinstance(ty, ast.ArrayType):
-            nested = isinstance(ty.element, ast.ArrayType)
-            return array_of(ty.length, None if nested else Checker.known(ty.element))
-        return ty.name if ty.name in TYPES else None
+    def structures(self):
+        """Resolve the types of all fields and measure each structure after those inside it."""
+        for struct in self.program.structs:
+            struct.types, spans = {}, {}
+            for field in struct.fields:
+                ty = field.type.ty = self.named(field.type)
+                if field.name in spans:
+                    self.fail('E0201', _name_span(field), f'duplicate field {field.name}',
+                              (spans[field.name], 'first declared here'))
+                    ty = ty if ty == struct.types[field.name] else None
+                spans.setdefault(field.name, _name_span(field))
+                struct.types[field.name] = ty
+        # Without recursion, because a chain of structures can be long.
+        open_structs = set()
+        for root in self.program.structs:
+            if self.names.get(root.name) is not root or root.name in self.sizes:
+                continue
+            open_structs.add(root.name)
+            stack = [(root, iter(root.fields))]
+            while stack:
+                struct, rest = stack[-1]
+                field = next(rest, None)
+                if field is None:
+                    self.sizes[struct.name] = self.measured(struct)
+                    open_structs.remove(struct.name)
+                    stack.pop()
+                    continue
+                inner = innermost(field.type.ty)
+                if inner in open_structs:
+                    self.fail('E0208', field.type.span, f'{inner} contains itself')
+                    field.type.ty = struct.types[field.name] = None
+                elif is_composite(inner) and inner not in self.sizes:
+                    open_structs.add(inner)
+                    stack.append((self.names[inner], iter(self.names[inner].fields)))
 
-    def annotation(self, ty):
-        """The type an annotation names, reporting it if there is none."""
-        if isinstance(ty, ast.ArrayType):
-            if isinstance(ty.element, ast.ArrayType):
-                self.fail('E0205', ty.element.span, 'an array cannot hold arrays yet')
-            else:
-                self.annotation(ty.element)
-        elif not self.known(ty):
-            self.fail('E0205', ty.span, f'unknown type {ty.name}, expected i64, bool or str')
-        return self.known(ty)
+    def measured(self, struct):
+        """The size, alignment and depth of a structure. Fields that were reported do not count."""
+        for field in struct.fields:
+            if field.type.ty and not self.fits(field.type.ty, field.type.span):
+                field.type.ty = struct.types[field.name] = None
+        found = measure_struct([field.type.ty for field in struct.fields if field.type.ty], self.sizes)
+        return found if self.within_limits(struct.name, found, struct.name_span) else (0, 1, 0)
+
+    def within_limits(self, ty, found, span):
+        size, _, depth = found
+        if size > LIMIT:
+            self.fail('E0306', span, f'{ty} needs more than {LIMIT} bytes')
+        elif depth > MAX_DEPTH:
+            self.fail('E0101', span, f'nesting exceeds {MAX_DEPTH} levels')
+        return size <= LIMIT and depth <= MAX_DEPTH
+
+    def fits(self, ty, span):
+        """A type, or None after reporting that its values are too large."""
+        return ty if ty and self.within_limits(ty, measure(ty, self.sizes), span) else None
+
+    def named(self, node):
+        """The type that an annotation names, reporting it if there is none."""
+        if isinstance(node, ast.ArrayType):
+            return array_of(node.length, self.named(node.element))
+        if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
+            return node.name
+        if self.names.get(node.name, node) is not None:
+            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, bool, str or a structure')
+        return None
+
+    def annotation(self, node):
+        node.ty = self.fits(self.named(node), node.span)
+        return node.ty
 
     def result(self, function):
-        return self.known(function.result) if function.result else UNIT
+        return function.result.ty if function.result else UNIT
 
     def check_function(self, function):
         self.function = function
         self.scopes = [{}]
         self.no_binding, self.value_returned = set(), False
         for param in function.params:
-            param.binding = self.declare(param.name, self.known(param.type), False,
-                                         Span(param.span.start, param.span.start + len(param.name)))
+            param.binding = self.declare(param.name, param.type.ty, False, _name_span(param))
         result = self.result(function)
         if not self.block(function.body) and result not in (UNIT, None):
             self.fail('E0303', function.name_span, f'{function.name} can finish without returning {result}')
@@ -150,14 +205,6 @@ class Checker:
             return None
         return ty
 
-    def element(self, node):
-        """Check an expression that has to produce something an array can hold."""
-        ty = self.value(node)
-        if split_array(ty):
-            self.fail('E0300', node.span, 'an array cannot hold arrays yet')
-            return None
-        return ty
-
     def indexed(self, ty, span, index):
         """Check an index into a value of some type and return the type of the element."""
         array = split_array(ty)
@@ -171,14 +218,23 @@ class Checker:
             self.fail('E0305', index.span, f'index {index.value} is outside an array of {length}')
         return element
 
-    def assigned(self, node):
-        """The type of the binding that is assigned, after checking that it can be."""
-        binding = node.binding = self.resolve(node.name, node.name_span)
+    def assign(self, binding, span):
+        """Check that a binding can be assigned."""
         if binding and not binding.mutable:
             binding.mutable = True  # One missing mut is one error.
-            self.fail('E0302', node.name_span, f'cannot assign to immutable binding {node.name}',
+            self.fail('E0302', span, f'cannot assign to immutable binding {binding.name}',
                       (binding.span, 'declare it with let mut to allow assignment'))
-        return binding and binding.ty
+
+    def place(self, node):
+        """The type of the part that is assigned, after checking that it can be."""
+        ty, root = self.expression(node), node
+        while not isinstance(root, ast.Name):
+            root = root.base
+        if ty and isinstance(node, ast.Field) and split_array(node.base.ty):
+            self.fail('E0302', node.name_span, 'the length of an array cannot change')
+            return None
+        self.assign(root.binding, root.span)
+        return ty
 
     def block(self, block):
         """Return whether every path through the block returns."""
@@ -201,15 +257,15 @@ class Checker:
                 ty = self.value(node.value)
             node.binding = self.declare(node.name, ty, node.mutable, node.name_span)
         elif isinstance(node, ast.Assign):
-            ty = self.assigned(node)
+            binding = node.binding = self.resolve(node.name, node.name_span)
+            self.assign(binding, node.name_span)
+            self.require(node.value, binding and binding.ty)
+        elif isinstance(node, ast.AssignPlace):
+            ty = self.place(node.place)
             self.require(node.value, ty)
-        elif isinstance(node, ast.AssignItem):
-            ty = self.assigned(node)
-            element = self.indexed(ty, node.name_span, node.index)
-            self.require(node.value, element)
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
-            if split_array(ty):
+            if is_composite(ty):
                 self.fail('E0300', node.value.span, f'print takes i64, bool or str, found {ty}')
         elif isinstance(node, ast.CallStatement):
             self.expression(node.call)
@@ -255,26 +311,32 @@ class Checker:
             return ty
         if isinstance(node, ast.Call):
             return self.call(node)
+        if isinstance(node, ast.Make):
+            return self.make(node)
         if isinstance(node, ast.Array):
             ty = None
             for item in node.items:
                 # The first element whose type is known decides for the others.
                 if ty is None:
-                    ty = self.element(item)
+                    ty = self.value(item)
                 else:
                     self.require(item, ty)
-            return array_of(len(node.items), ty)
+            return self.fits(array_of(len(node.items), ty), node.span)
         if isinstance(node, ast.Fill):
-            return array_of(node.length, self.element(node.value))
+            return self.fits(array_of(node.length, self.value(node.value)), node.span)
         if isinstance(node, ast.Index):
             return self.indexed(self.expression(node.base), node.base.span, node.index)
         if isinstance(node, ast.Field):
             ty = self.expression(node.base)
-            if ty and not split_array(ty):
-                self.fail('E0300', node.base.span, f'expected an array, found {ty}')
-            elif ty and node.name != 'len':
+            if ty and not is_composite(ty):
+                self.fail('E0300', node.base.span, f'expected an array or a structure, found {ty}')
+            elif split_array(ty):
+                if node.name == 'len':
+                    return 'i64'
                 self.fail('E0207', node.name_span, f'an array has no field {node.name}, only len')
-            return 'i64' if split_array(ty) and node.name == 'len' else None
+            elif ty:
+                return self.field(self.names[ty], node)
+            return None
         if node.op in ('==', '!='):
             ty = self.expression(node.left)
             if ty not in ('i64', 'bool', None):
@@ -288,18 +350,71 @@ class Checker:
         return 'i64' if node.op in ('+', '-', '*', '/', '%') else 'bool'
 
     def call(self, node):
-        function = self.functions.get(node.name)
+        function = self.declared(node, 'function')
         found = len(node.args)
         params = [None] * found
-        if function is None:
-            if node.name not in self.functions and node.name not in self.no_function:
-                self.no_function.add(node.name)
-                self.fail('E0202', node.name_span, f'unknown function {node.name}')
+        if isinstance(function, ast.Struct):
+            self.fail('E0301', node.name_span, f'{node.name} is a structure, write {_example(function)}',
+                      (function.name_span, 'defined here'))
+        elif function is None:
+            pass
         elif len(function.params) != found:
             self.fail('E0301', node.name_span, f'{node.name} takes {len(function.params)} arguments, found {found}',
                       (function.name_span, 'defined here'))
         else:
-            params = [self.known(param.type) for param in function.params]
+            params = [param.type.ty for param in function.params]
         for arg, ty in zip(node.args, params):
             self.require(arg, ty)
-        return self.result(function) if function else None
+        return self.outcome(function)
+
+    def declared(self, node, kind):
+        """The structure or function behind a call, or None if it is not known."""
+        if node.name not in self.names and node.name not in self.not_declared:
+            self.not_declared.add(node.name)
+            self.fail('E0202', node.name_span, f'unknown {kind} {node.name}')
+        return self.names.get(node.name)
+
+    def outcome(self, item):
+        """The type of what a function gives, or of a new structure."""
+        return item.name if isinstance(item, ast.Struct) else item and self.result(item)
+
+    def field(self, struct, node):
+        """The type of a field that an expression names."""
+        if node.name not in struct.types:
+            self.fail('E0207', node.name_span, f'{struct.name} has no field {node.name}',
+                      (struct.name_span, 'defined here'))
+        return struct.types.get(node.name)
+
+    def make(self, node):
+        struct = self.declared(node, 'structure')
+        if isinstance(struct, ast.Function):
+            self.fail('E0301', node.name_span, f'{node.name} is a function, its arguments have no names',
+                      (struct.name_span, 'defined here'))
+        if not isinstance(struct, ast.Struct):
+            for init in node.fields:
+                self.expression(init.value)
+            return self.outcome(struct)
+        given, wrong = {}, False
+        for init in node.fields:
+            wrong = wrong or init.name in given or init.name not in struct.types
+            if init.name in given:
+                self.fail('E0301', init.name_span, f'{init.name} is given twice', (given[init.name], 'first given here'))
+            given.setdefault(init.name, init.name_span)
+            self.require(init.value, self.field(struct, init))
+        missing = [name for name in struct.types if name not in given]
+        # A wrong name is probably the missing one.
+        if missing and not wrong:
+            self.fail('E0301', node.name_span, f'{struct.name} also needs {", ".join(missing)}',
+                      (struct.name_span, 'defined here'))
+        return struct.name
+
+
+def _name_span(declaration):
+    """Where the name of a parameter or field is."""
+    return Span(declaration.span.start, declaration.span.start + len(declaration.name))
+
+
+def _example(struct):
+    more = ', ...' if len(struct.fields) > 1 else ''
+    return f'{struct.name}({struct.fields[0].name}: ...{more})'
+

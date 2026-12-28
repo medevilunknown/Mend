@@ -10,6 +10,12 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Anvil** · [pull request 21](https://github.com/medevilunknown/ANVIL/pull/21)
+
+- [Structures](/same-player.html): `struct Point { x: i64, y: i64 }`, made with `Point(x: 1, y: 2)`
+- Arrays and structures inside each other, as in `game.players[2].score = 10`
+- Breaking: `struct` is a reserved word, and in `a[i] = f()` the index is checked before `f` is called
+
 **Anvil** · [pull request 20](https://github.com/medevilunknown/ANVIL/pull/20)
 
 - Arrays of a fixed size: `[1, 2, 3]`, `[100 of false]`, `a[i]` and `a.len`
@@ -18,7 +24,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
-- The specification and the VS Code colours cover arrays
+- The specification and the VS Code colours cover arrays and structures
 - A [scorecard](/scorecard/) against C, Rust, Python and Blood, with a sieve as the fourth benchmark
 
 ## 27 December 2026

@@ -136,6 +136,30 @@ fn main() {
 
 `[100 of 0]` makes a hundred zeros. Change `<` to `<=` and run it again. The program stops, because there is no `steps[3]`. [What is past the end of an array?](/past-the-end.html) shows what the same slip does in C.
 
+## Keep things together
+
+A structure is a type of your own, made of named fields:
+
+```mend
+struct Player { name: str, score: i64 }
+
+fn main() {
+    let mut players = [Player(name: "Ada", score: 3), Player(name: "Bo", score: 5)]
+    players[0].score = players[0].score + 4
+    let mut best = players[0]
+    if players[1].score > best.score { best = players[1] }
+    print(best.name)
+    print(best.score)
+}
+```
+
+```output
+Ada
+7
+```
+
+Every new `Player` needs all of its fields. Remove `, score: 5` and see what the compiler says. [Who else changed the player?](/same-player.html) is about what `best = players[1]` does.
+
 ## Break the arithmetic
 
 An `i64` holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?

@@ -2,7 +2,7 @@
 
 Status: Draft, implemented in part · Date: 2026-12-28
 
-The first step works since [Anvil #20](https://github.com/medevilunknown/ANVIL/pull/20): arrays, index checks, passing by address and the larger stack check. The [specification](../SPEC.md#arrays) has the rules. Structures, nesting and the `copy` effect are not implemented. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
+Arrays work since [Anvil #20](https://github.com/medevilunknown/ANVIL/pull/20), structures and nesting since [Anvil #21](https://github.com/medevilunknown/ANVIL/pull/21). The specification has the rules for [arrays](../SPEC.md#arrays) and [structures](../SPEC.md#structures). The `copy` effect is not implemented. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
 
 ## Problem
 
@@ -43,7 +43,7 @@ fn main() {
 }
 ```
 
-This would print `168` and `-3`.
+This prints `168` and `-3`.
 
 ### Syntax
 
@@ -59,6 +59,8 @@ This would print `168` and `-3`.
 | `p.x`, `p.x = 5` | Read, and write if `p` is `let mut` |
 
 They can be nested: `game.players[2].score = 10`. A structure cannot contain itself. A structure and a function cannot share a name.
+
+*Added while building it:* in `a[f()].x = g()`, the place comes first with its index checks, then the value. A type takes at most 256 MiB and 128 levels, so that a few short lines cannot describe something larger than the computer.
 
 `[8 of i64]` is not `[i64; 8]` as in Rust, because Mend has no semicolons and explains so when you type one. `Point(x: 1)` is not `Point { x: 1 }`, because `if p == Point { ...` would be ambiguous.
 
@@ -153,6 +155,6 @@ A function also cannot change an array in place. It returns a new one, which cos
 Each step lands in both Anvil versions with corpus programs and generated tests.
 
 1. Arrays of `i64` and `bool`, index checks, passing by address, and the larger stack check. *Done, also for `str`*
-2. Structures and nesting
+2. Structures and nesting. *Done*
 3. The `copy` effect
-4. The sieve in Mend Bench, against C with and without checks
+4. The sieve in Mend Bench, against C with and without checks. *Done early, see the [scorecard](../SCORECARD.md#speed)*

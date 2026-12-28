@@ -9,13 +9,12 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. [Structures](/research/arrays-and-structures/), as a draft. Arrays already work
-2. Ruling out hidden copies with a contract
-3. Calling C functions, with test builds that check what you assumed about them
-4. Leaving out overflow and index checks that are proven unnecessary
-5. A `mend` command and a language server
-6. Ownership and heap allocation, with allocation as something a contract can rule out
-7. Modules and packages
+1. Ruling out [hidden copies](/research/arrays-and-structures/#copies-are-an-effect) of arrays and structures with a contract
+2. Calling C functions, with test builds that check what you assumed about them
+3. Leaving out overflow and index checks that are proven unnecessary
+4. A `mend` command and a language server
+5. Ownership and heap allocation, with allocation as something a contract can rule out
+6. Modules and packages
 
 ## Anvil
 
