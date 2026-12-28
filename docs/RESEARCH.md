@@ -11,11 +11,21 @@ Only sources that were read are listed, with the date. Where only a search summa
 | [Swift performance annotations](https://forums.swift.org/t/performance-annotations/54441), search summary only | 2026-12-27 | A function can be checked at compile time not to allocate or lock, including its calls | Static checks of this kind exist. They are not new in Mend |
 | [Effect systems against supply chain attacks](https://2026.splashcon.org/details/oopsla-2026/120/Fighting-Supply-Chain-Attacks-with-Effect-Systems), search summary only | 2026-12-27 | Flix extended with lock files for effects | Recording effects at a boundary is not new either |
 
+## Proposals
+
+Each one says what problem it solves, what it costs and what is still open.
+
+- [0001 · Resource contracts](rfcs/0001-resource-contracts.md), implemented in part
+- [0002 · Arrays and structures](rfcs/0002-arrays-and-structures.md), implemented
+- [0003 · Changing in place](rfcs/0003-changing-in-place.md), implemented
+- [0004 · Calling C](rfcs/0004-calling-c.md), implemented
+- [0005 · Bytes](rfcs/0005-bytes.md), not implemented
+
 ## Open questions
 
 - What does whole-program effect inference cost to compile, compared with annotations at module boundaries?
 - Koka tracks effects in types. Does it treat allocation as one? Its documentation has not been read far enough to say.
 - How do Zig's explicit allocators work out in large programs?
-- Can overflow checks be removed with range analysis for loop counters like those in Mend Bench?
+- Overflow checks on loop counters can be removed with range analysis, and Anvil does. Can that also work for numbers that count something inside a loop, such as the lines in [`wc`](../apps/wc)?
 
 The wider survey in the project plan, covering about forty languages, has not been done.
