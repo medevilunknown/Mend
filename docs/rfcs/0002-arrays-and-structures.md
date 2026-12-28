@@ -147,7 +147,7 @@ A function also cannot change an array in place. It returns a new one, which cos
 
 ## Open questions
 
-1. **Changing in place.** A later step could be `fn sort(mut a: [100 of i64])`, called as `sort(mut table)`. The caller lends the variable and cannot use it twice in the same call. Is that enough until there is ownership? An in-place sort and a matrix product would show it.
+1. **Changing in place.** A later step could be `fn sort(mut a: [100 of i64])`, called as `sort(mut table)`. The caller lends the variable and cannot use it twice in the same call. Is that enough until there is ownership? An in-place sort and a matrix product would show it. *Continued in [RFC 0003](0003-changing-in-place.md).*
 2. **Should an index check be an effect,** like `arithmetic`? Almost every function with an array would have it, so denying it is only useful once checks can be proven unnecessary.
 3. **Is `copy` too strict for small structures?** Copying a `Point` costs as much as two numbers. A size limit would help, but it adds a number that people must know.
 4. **`[8 of i64]` or something more familiar?** A [usability session](../../usability) could compare both.
