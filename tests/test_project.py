@@ -113,6 +113,32 @@ class Editor(unittest.TestCase):
         self.assertLessEqual({n.rsplit('.', 1)[1] for n in names if n != '[Content_Types].xml'}, {k.lstrip('.') for k in known})
 
 
+class Capabilities(unittest.TestCase):
+    """docs/capabilities.json claims nothing without evidence."""
+
+    def test_every_claim_has_evidence(self):
+        data = json.loads((ROOT / 'docs/capabilities.json').read_text(encoding='utf8'))
+        entries = data['capabilities']
+        ids = [entry['id'] for entry in entries]
+        self.assertEqual(len(ids), len(set(ids)))
+        for entry in entries:
+            with self.subTest(entry['id']):
+                self.assertEqual(entry.keys(), entries[0].keys())
+                for field in ('status', 'specification', 'implementation', 'tests', 'benchmarks', 'documentation'):
+                    self.assertIn(entry[field], [*data['statuses'], None], field)
+                self.assertLessEqual(set(entry['depends_on']), set(ids))
+                self.assertTrue(entry['next_action'])
+                local = [link.split('#')[0] for link in entry['evidence'] if not link.startswith('https://')]
+                for link in local:
+                    self.assertTrue((ROOT / link).exists(), link)
+                if entry['implementation']:
+                    self.assertTrue(entry['evidence'])
+                if entry['status'] in ('TESTED', 'BENCHMARKED', 'STABLE'):
+                    self.assertEqual((entry['implementation'], entry['tests']), ('TESTED', 'TESTED'))
+                if entry['status'] == 'BENCHMARKED':
+                    self.assertEqual(entry['benchmarks'], 'BENCHMARKED')
+
+
 class Workloads(unittest.TestCase):
     def test_benchmark_programs_are_valid(self):
         for path in sorted((ROOT / 'bench/workloads').glob('*.mend')):
