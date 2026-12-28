@@ -103,7 +103,7 @@ If you add a field next month, the compiler lists every place that has to change
 
 Making a second player means copying the first. For three fields that is nothing to worry about. For a structure that holds a thousand players, it can be most of the work.
 
-Calling `hit(ada, 30)` copies nothing by itself. The function gets the address, which is safe because it cannot change the player. The copies are in `let mut next = player` and in handing back the result, and right now nothing in Mend points at them. That is the next step: [`@deny(copy)`](/research/arrays-and-structures/#copies-are-an-effect), a promise that a function makes no copies, checked by the compiler. It is a proposal and does not work yet.
+Calling `hit(ada, 30)` copies nothing by itself. The function gets the address, which is safe because it cannot change the player. The copies are in `let mut next = player` and in handing back the result, and right now nothing in Mend points at them. That is the next step: [`@deny(copy)`](/research/arrays-and-structures/#copies-are-an-effect), a promise that a function makes no copies, checked by the compiler. It was a proposal when we wrote this. *Update, the same day:* [it works](/one-line.html).
 
 ## How we tested it
 

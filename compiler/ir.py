@@ -24,6 +24,8 @@ from typing import Any, List, Optional
 from .source import Source, Span
 from .layout import SCALARS, is_composite, split_array, target
 
+# The name of a slot for a value that has none in the source.
+UNNAMED = '[]'
 ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')

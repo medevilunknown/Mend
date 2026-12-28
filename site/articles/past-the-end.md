@@ -86,7 +86,7 @@ That was one busy computer and three small loops, so it rules out a large cost, 
 
 `week` has seven numbers. It could have a hundred thousand, and then it matters what `sum(week)` does with them. In Mend, a function cannot change what it is given. So the compiler can hand over the address of the array instead of a copy, and no program can tell the difference.
 
-`let other = week` does copy, because afterwards you may change one of them. Later, a function should be able to promise that it never does this. That is [still a proposal](/research/arrays-and-structures/).
+`let other = week` does copy, because afterwards you may change one of them. Later, a function should be able to promise that it never does this. *Update, the same day:* [now it can](/one-line.html).
 
 ## How we tested it
 

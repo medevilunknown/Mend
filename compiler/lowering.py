@@ -137,10 +137,14 @@ class _Lowerer:
 
     def replace(self, place, node):
         """Assign an array or structure to a place that has a value."""
-        if isinstance(node.value, ast.Fill):
+        name = node.place if isinstance(node, ast.AssignPlace) else node
+        while isinstance(name, (ast.Index, ast.Field)):
+            name = name.base
+        made = isinstance(node.value, (ast.Array, ast.Make, ast.Call))
+        if not made or not _uses(node.value, name.binding):
             self.construct(node.value, place)
         else:
-            # A new value may be made from parts of the old one, so it is finished first.
+            # The new value is made from the old one, so it is finished in another place first.
             self.emit('copy', node.span, args=[place, self.reference(node.value)])
 
     def address(self, slot, span):
@@ -159,7 +163,7 @@ class _Lowerer:
             return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
         if isinstance(node, ast.Field):
             return self.part(self.reference(node.base), self.fields[node.base.ty][node.name], node.span)
-        place = self.address(self.new_slot('[]', node.ty), node.span)
+        place = self.address(self.new_slot(ir.UNNAMED, node.ty), node.span)
         self.construct(node, place)
         return place
 
@@ -226,3 +230,26 @@ class _Lowerer:
         origin.terminator.targets += [right, after] if node.op == '&&' else [after, right]
         self.start(after)
         return self.emit('load', node.span, 'bool', imm=result)
+
+
+def _uses(node, binding):
+    """Whether an expression reads a binding."""
+    if isinstance(node, ast.Name):
+        return node.binding is binding
+    if isinstance(node, ast.Call):
+        parts = node.args
+    elif isinstance(node, ast.Array):
+        parts = node.items
+    elif isinstance(node, ast.Make):
+        parts = [init.value for init in node.fields]
+    elif isinstance(node, ast.Binary):
+        parts = [node.left, node.right]
+    elif isinstance(node, ast.Index):
+        parts = [node.base, node.index]
+    elif isinstance(node, ast.Field):
+        parts = [node.base]
+    elif isinstance(node, ast.Fill):
+        parts = [node.value]
+    else:
+        parts = [node.operand] if isinstance(node, ast.Unary) else []
+    return any(_uses(part, binding) for part in parts)

@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="28-december-2026">28 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/22">pull request 22</a></p>
+<ul><li><code>@deny(copy)</code> <a href="/one-line.html">rules out hidden copies</a> of arrays and structures. The error says how many bytes</li><li><code>a = f(b)</code> makes the new value directly in <code>a</code>, without a copy</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/21">pull request 21</a></p>
 <ul><li><a href="/same-player.html">Structures</a>: <code>struct Point { x: i64, y: i64 }</code>, made with <code>Point(x: 1, y: 2)</code></li><li>Arrays and structures inside each other, as in <code>game.players[2].score = 10</code></li><li>Breaking: <code>struct</code> is a reserved word, and in <code>a[i] = f()</code> the index is checked before <code>f</code> is called</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/20">pull request 20</a></p>

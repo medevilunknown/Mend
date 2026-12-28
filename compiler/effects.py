@@ -7,6 +7,8 @@ io          prints
 arithmetic  uses an operator that is checked and may trap
 recursion   can reach a function that leads back to itself, so the depth of
             its calls has no limit known here
+copy        copies an array or a structure that exists already. Making a value,
+            passing it to a function and reading a part of it are not copies
 """
 from __future__ import annotations
 
@@ -14,9 +16,10 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import ir
+from .layout import measure, measure_all, target
 from .source import Diagnostic
 
-EFFECTS = ('io', 'arithmetic', 'recursion')
+EFFECTS = ('io', 'arithmetic', 'recursion', 'copy')
 SIGNS = {'neg': '-', 'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'rem': '%'}
 
 
@@ -26,6 +29,8 @@ class Step:
     function: str
     item: ir.Instruction
     next: Optional['Step'] = None
+    bytes: Optional[int] = None     # the size of a copy
+    rebuilt: bool = False           # a copy only because the new value uses the one it replaces
 
 
 def path(step):
@@ -42,10 +47,13 @@ def summarize(module):
         for item in items:
             callers[item.imm].append(name)
     circle = _circles(calls, callers)
+    sizes = measure_all({s.name: [field.ty for field in s.fields] for s in module.structs})
+    copies = {f.name: _copies(f, sizes) for f in module.functions}
     causes = {
         'io': lambda name, item: item.op == 'print',
         'arithmetic': lambda name, item: item.op in SIGNS,
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
+        'copy': lambda name, item: id(item) in copies[name],
     }
     found = {name: {} for name in calls}
     for effect in EFFECTS:
@@ -53,7 +61,7 @@ def summarize(module):
         for f in module.functions:
             item = next((i for b in f.blocks for i in b.instructions if causes[effect](f.name, i)), None)
             if item:
-                nearest[f.name] = Step(f.name, item)
+                nearest[f.name] = Step(f.name, item, None, *(copies[f.name][id(item)] if effect == 'copy' else ()))
         # Extend to the callers, one call further each time, so the first path found is a shortest one.
         while nearest:
             for name, step in nearest.items():
@@ -64,6 +72,20 @@ def summarize(module):
                     item = next(i for i in calls[name] if i.imm in nearest)
                     further[name] = Step(name, item, nearest[item.imm])
             nearest = further
+    return found
+
+
+def _copies(function, sizes):
+    """The instructions that copy a value, by id, each with the size and whether that value was made only for this."""
+    types, unnamed, found = {}, set(), {}
+    for item in (i for b in function.blocks for i in b.instructions):
+        if item.dst is not None:
+            types[item.dst] = item.ty
+            if item.op == 'address' and function.slots[item.imm].name == ir.UNNAMED:
+                unnamed.add(item.dst)
+        # Filling an array with a new value makes the elements. With an old one it copies.
+        if item.op == 'copy' or item.op == 'fill' and target(types[item.args[1]]) and item.args[1] not in unnamed:
+            found[id(item)] = measure(target(types[item.args[0]]), sizes)[0], item.args[1] in unnamed
     return found
 
 
@@ -90,6 +112,9 @@ def _reason(step):
     item = step.item
     if item.op == 'print':
         return f'{step.function} prints'
+    if step.bytes is not None:
+        why = ', because the new value uses the old one' if step.rebuilt else ''
+        return f'{step.function} copies {step.bytes} bytes{why}'
     if item.op != 'call':
         return f'{step.function} uses {SIGNS[item.op]}, which may trap'
     return f'{step.function} calls {item.imm}' + ('' if step.next else f', which leads back to {step.function}')
@@ -126,8 +151,10 @@ def _circles(calls, callers):
 def to_text(module):
     def describe(step):
         item = step.item
-        text = '%s at %d:%d' % (item.imm if item.op == 'call' else SIGNS.get(item.op, item.op),
-                                *module.source.position(item.span.start))
+        what = item.imm if item.op == 'call' else SIGNS.get(item.op, item.op)
+        if step.bytes is not None:
+            what = f'copy of {step.bytes} bytes'
+        text = '%s at %d:%d' % (what, *module.source.position(item.span.start))
         return text if item.op != 'call' or step.next else f'{text}, which leads back to {step.function}'
 
     lines = []
@@ -144,5 +171,5 @@ def to_json(module):
         'effect': effect,
         'path': [{'function': step.function, 'op': step.item.op,
                   'callee': step.item.imm if step.item.op == 'call' else None,
-                  'span': module.source.byte_span(step.item.span)} for step in path(first)],
+                  'bytes': step.bytes, 'span': module.source.byte_span(step.item.span)} for step in path(first)],
     } for effect, first in effects.items()]} for name, effects in summarize(module).items()]}
