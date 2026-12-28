@@ -19,6 +19,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
+- **Bytes.** `u8` with written conversions, as in [RFC 0005](rfcs/0005-bytes.md). Arrays of bytes go to C without a copy, and [`wc`](../apps/wc) uses them.
 - **A first application.** [`wc`](../apps/wc) counts lines, words and bytes, and is compared with the same program in four languages. Another program uses [zlib](../apps/zlib).
 - **Calls to C.** Numbers and arrays of `i64` can be passed, and declarations are compared with the header. A promise that depends on a C function needs a claim, and a test build catches a false `@assume(no io)`.
 - **Changing in place.** A function can change an array or structure that its caller lends, as in [RFC 0003](rfcs/0003-changing-in-place.md). An in-place sort passes `@deny(copy)`, and Mend Bench has a program with structures.

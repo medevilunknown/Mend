@@ -13,10 +13,10 @@ It prints three numbers, one on each line. Run this from the main folder of the 
 
 ```rust
 @deny(io, recursion, copy)
-fn count(block: [65536 of i64], size: i64, mut total: Counts) {
+fn count(block: [65536 of u8], size: i64, mut total: Counts) {
 ```
 
-`count` cannot print, call itself or copy the 512 KB block. If someone adds a `print` to it, the program is rejected. In C, Rust, Go and Python nothing in the function's declaration says this.
+`count` cannot print, call itself or copy the 64 KB block. If someone adds a `print` to it, the program is rejected. In C, Rust, Go and Python nothing in the function's declaration says this.
 
 Mend cannot read files or input itself. [`input.c`](input.c) does that, and the program relies on a claim that it prints nothing. `--test-claims` checks that claim while the program runs.
 
@@ -26,26 +26,38 @@ The [same program](others) in C, Rust and Go uses the same steps and a block of 
 
 | Program | Compiler | Time | Peak memory |
 | --- | --- | ---: | ---: |
-| C | clang 21 | 33 ms | 1.4 MB |
-| Rust | rustc 1.100 | 108 ms | 1.5 MB |
-| C | gcc 15.2 | 120 ms | 1.4 MB |
-| Go | go 1.26.1 | 139 ms | 3.9 MB |
-| **Mend** | gcc 15.2 | 143 ms | 1.9 MB |
-| **Mend** | clang 21 | 157 ms | 1.9 MB |
-| Python | 3.12.2 | 293 ms | 10.2 MB |
+| C | clang 21 | 32 ms | 1.4 MB |
+| Rust | rustc 1.100 | 112 ms | 1.5 MB |
+| C | gcc 15.2 | 127 ms | 1.4 MB |
+| **Mend** | gcc 15.2 | 129 ms | 1.4 MB |
+| Go | go 1.26.1 | 147 ms | 3.9 MB |
+| **Mend** | clang 21 | 156 ms | 1.4 MB |
+| Python | 3.12.2 | 292 ms | 10.1 MB |
 
-**With clang, Mend takes almost five times as long as C. With gcc it takes 1.2 times as long.** Two more programs show why:
+**With gcc, Mend takes about as long as C. With clang it takes almost five times as long.** Two more programs show where the time goes:
 
 | Program | clang | gcc |
 | --- | ---: | ---: |
-| Mend, with the overflow and index checks taken out by hand | 102 ms | 130 ms |
-| C, when the compiler may not handle several bytes at once | 59 ms | 123 ms |
+| Mend, with the overflow and index checks taken out by hand | 139 ms | 116 ms |
+| C, when the compiler may not handle several bytes at once | 59 ms | 129 ms |
 
-- The checks cost about a third of the time with clang and a tenth with gcc.
-- Clang makes the C version fast by handling many bytes in one step. It did not do that for Mend, even without the checks.
-- Mend has no byte type yet, so every byte takes the space of a 64-bit number.
+- The checks cost about a tenth of the time with either compiler.
+- Clang makes the C version fast by handling many bytes in one step. It did not do that for Mend, even without the checks. Mend is also much slower than C one byte at a time, and we have not found out why.
 
-Every run: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv). To repeat it, about 20 seconds for each compiler:
+## Before Mend had bytes
+
+The first version kept every byte in a 64-bit number, because Mend had no `u8`. It was measured the same way, earlier on the same day.
+
+| Mend | clang | gcc | Peak memory |
+| --- | ---: | ---: | ---: |
+| Numbers | 157 ms | 143 ms | 1.9 MB |
+| Bytes | 156 ms | 129 ms | 1.4 MB |
+| Numbers, checks taken out | 102 ms | 130 ms | |
+| Bytes, checks taken out | 139 ms | 116 ms | |
+
+Bytes save memory, and time only with gcc. In the same two gcc sessions C went from 120 to 127 ms, so small differences mean little. With clang and no checks, bytes were slower than numbers.
+
+Every run: [clang](results-m2-clang-bytes.csv), [gcc](results-m2-gcc-bytes.csv). With numbers: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv). To repeat it, about 20 seconds for each compiler:
 
 ```sh
 cd apps/wc

@@ -19,7 +19,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0002 · Arrays and structures](rfcs/0002-arrays-and-structures.md), implemented
 - [0003 · Changing in place](rfcs/0003-changing-in-place.md), implemented
 - [0004 · Calling C](rfcs/0004-calling-c.md), implemented
-- [0005 · Bytes](rfcs/0005-bytes.md), not implemented
+- [0005 · Bytes](rfcs/0005-bytes.md), implemented
 
 ## Open questions
 

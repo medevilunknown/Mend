@@ -17,7 +17,7 @@
  "capabilities": [
   {
    "id": "language.core",
-   "description": "Functions, recursion, if, while, let, i64, bool and str",
+   "description": "Functions, recursion, if, while, let, i64, u8, bool and str",
    "category": "language",
    "repository": "ANVIL",
    "status": "BENCHMARKED",
@@ -240,7 +240,7 @@
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_foreign.py"
    ],
    "limitations": [
-    "Only i64, bool and arrays of i64",
+    "Only i64, u8, bool and arrays of i64 or u8",
     "Nothing checks that C stays inside an array",
     "The header is trusted",
     "The stack a C function needs is not known",
@@ -249,7 +249,7 @@
    "remaining": [
     "Text, structures and arrays of other types"
    ],
-   "next_action": "Decide how text and bytes reach C"
+   "next_action": "Decide how text reaches C"
   },
   {
    "id": "contracts.effects",

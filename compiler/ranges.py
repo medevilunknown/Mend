@@ -81,7 +81,7 @@ class _Block:
 
     def __init__(self, function, types, state):
         self.function, self.types, self.state = function, types, dict(state)
-        self.ranges = {}        # of i64 registers
+        self.ranges = {}        # of i64 registers, and of u8 registers made from one
         self.stores = {}        # how often each slot was changed
         self.holds = {}         # the slot that had the value of a register, after that many changes
         self.conditions = {}    # the comparison that a bool register is the result of
@@ -159,6 +159,15 @@ class _Block:
             if 0 <= low and high < length:
                 self.unneeded.add(dst)
             return self.narrow(item.args[1], 0, length - 1)
+        elif op == 'narrow':
+            low, high = self.range(item.args[0])
+            if 0 <= low and high <= 255:
+                self.unneeded.add(dst)
+            self.ranges[dst] = max(low, 0), min(high, 255)
+            return self.narrow(item.args[0], 0, 255)
+        elif op == 'widen':
+            low, high = self.range(item.args[0])
+            self.ranges[dst] = max(low, 0), min(high, 255)
         elif op in ARITHMETIC or op == 'neg':
             low, high, safe = _result(op, *(self.range(a) for a in item.args))
             if safe and LOW <= low and high <= HIGH:

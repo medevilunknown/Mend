@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import LIMIT, SCALARS, UNIT, array_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, LIMIT, SCALARS, UNIT, array_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 
@@ -55,7 +55,7 @@ class Checker:
         first = {}
         for item in sorted(self.program.externs + self.program.structs + self.program.functions, key=lambda item: item.span.start):
             kind = 'structure' if isinstance(item, ast.Struct) else 'function'
-            if kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
+            if item.name in CONVERSIONS or kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
                 self.fail('E0203', item.name_span, f'{item.name} is a built-in type')
                 continue
             earlier = first.setdefault(item.name, item)
@@ -103,15 +103,16 @@ class Checker:
         names = {}
         for param in function.params:
             ty = self.annotation(param.type)
-            if ty not in ('i64', 'bool', None) and (split_array(ty) or (0, ''))[1] != 'i64':
-                self.fail('E0309', param.type.span, f'only i64, bool and arrays of i64 can be passed to C so far, found {ty}')
+            if ty not in ('i64', 'u8', 'bool', None) and (split_array(ty) or (0, ''))[1] not in CONVERSIONS:
+                self.fail('E0309', param.type.span,
+                          f'only i64, u8, bool and arrays of i64 or u8 can be passed to C so far, found {ty}')
             self.lendable(param)
             if param.name in names:
                 self.fail('E0201', _name_span(param), f'duplicate binding {param.name}',
                           (names[param.name], 'first bound here'))
             names.setdefault(param.name, _name_span(param))
-        if function.result and self.annotation(function.result) not in ('i64', 'bool', None):
-            self.fail('E0309', function.result.span, f'only i64 and bool can come from C so far, found {function.result.ty}')
+        if function.result and self.annotation(function.result) not in ('i64', 'u8', 'bool', None):
+            self.fail('E0309', function.result.span, f'only i64, u8 and bool can come from C so far, found {function.result.ty}')
 
     def structures(self):
         """Resolve the types of all fields and measure each structure after those inside it."""
@@ -175,7 +176,7 @@ class Checker:
         if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
             return node.name
         if self.names.get(node.name, node) is not None:
-            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, bool, str or a structure')
+            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, u8, bool, str or a structure')
         return None
 
     def annotation(self, node):
@@ -222,8 +223,12 @@ class Checker:
         """
         found = self.expression(node)
         if None not in (found, expected) and found not in (expected, also):
-            self.fail('E0300', node.span, f'expected {expected}, found {found}')
+            self.mismatch(node, expected, found)
         return found
+
+    def mismatch(self, node, expected, found):
+        hint = f', convert it with {expected}(...)' if CONVERSIONS.get(expected) == found else ''
+        self.fail('E0300', node.span, f'expected {expected}, found {found}{hint}')
 
     def value(self, node):
         """Check an expression that has to produce something."""
@@ -297,7 +302,7 @@ class Checker:
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
             if is_composite(ty):
-                self.fail('E0300', node.value.span, f'print takes i64, bool or str, found {ty}')
+                self.fail('E0300', node.value.span, f'print takes i64, u8, bool or str, found {ty}')
         elif isinstance(node, ast.CallStatement):
             self.expression(node.call)
         elif isinstance(node, ast.If):
@@ -372,17 +377,37 @@ class Checker:
             return None
         if node.op in ('==', '!='):
             ty = self.expression(node.left)
-            if ty not in ('i64', 'bool', None):
-                self.fail('E0300', node.left.span, f'{node.op} compares i64 or bool, found {ty}')
+            if ty not in ('i64', 'u8', 'bool', None):
+                self.fail('E0300', node.left.span, f'{node.op} compares i64, u8 or bool, found {ty}')
                 ty = None
             self.require(node.right, ty)
             return 'bool'
+        left = self.expression(node.left)
         operand = 'bool' if node.op in ('&&', '||') else 'i64'
-        left = self.require(node.left, operand)
+        if left == 'u8' and node.op in ('<', '<=', '>', '>='):
+            operand = left
+        if left not in (operand, None):
+            self.mismatch(node.left, operand, left)
         self.require(node.right, operand, left)
         return 'i64' if node.op in ('+', '-', '*', '/', '%') else 'bool'
 
+    def convert(self, node):
+        """Check u8(n) or i64(b)."""
+        for arg in node.args[:1]:
+            self.require(arg, CONVERSIONS[node.name])
+            if isinstance(arg, ast.Lend):
+                self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
+            elif node.name == 'u8' and isinstance(arg, ast.Int) and not 0 <= arg.value <= 255:
+                self.fail('E0310', arg.span, f'{arg.value} does not fit in u8, which goes from 0 to 255')
+        if len(node.args) != 1:
+            self.fail('E0301', node.name_span, f'{node.name} takes one value, found {len(node.args)}')
+            for arg in node.args[1:]:
+                self.expression(arg)
+        return node.name
+
     def call(self, node):
+        if node.name in CONVERSIONS:
+            return self.convert(node)
         function = self.declared(node, 'function')
         found = len(node.args)
         params, lent = [None] * found, []

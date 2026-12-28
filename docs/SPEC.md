@@ -14,7 +14,7 @@ An identifier starts with an ASCII letter or underscore and continues with ASCII
 fn let mut print if else while return true false struct
 ```
 
-`i64`, `bool` and `str` are type names only where a type is expected. They can also name bindings. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
+`i64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)` and `i64(...)` are [conversions](#bytes), so no function can have these names. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
 
 ## Grammar
 
@@ -26,7 +26,7 @@ function   = [ contract ] signature block
 signature  = "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ]
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
-type       = "i64" | "bool" | "str" | name | "[" integer "of" type "]"
+type       = "i64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]"
 block      = "{" statement* "}"
 
 statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
@@ -64,6 +64,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | Type | Values |
 | --- | --- |
 | `i64` | Signed 64-bit integers |
+| `u8` | [Bytes](#bytes): whole numbers from 0 to 255 |
 | `bool` | `true` and `false` |
 | `str` | Immutable UTF-8 text |
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
@@ -74,6 +75,26 @@ There are no implicit conversions. A function without `->` returns nothing, and 
 **Integer literals** are decimal, without leading zeros or separators. `9223372036854775808` is valid only directly after a minus sign.
 
 **String literals** use double quotes on one line. Escapes are `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX`. Characters above U+FFFF use a surrogate pair. An unpaired surrogate is rejected. A string can contain a zero byte.
+
+### Bytes
+
+A `u8` takes one byte of memory, so it suits files, text and C libraries. Conversions are always written out:
+
+```rust
+fn main() {
+    let mut block = [4 of u8(0)]
+    block[1] = u8(250)
+    print(i64(block[1]) + 10)
+    print(block[0] < block[1])
+}
+```
+
+This prints `260` and `true`.
+
+- `u8(n)` makes a byte from an `i64`. It stops the program if the number does not fit, and a literal that does not fit is an error.
+- `i64(b)` makes a number from a byte. It always works.
+- There is no arithmetic on bytes. Convert to `i64` first.
+- Two bytes can be compared. A byte and a number cannot, so write `i64(b) == 10` or `b == u8(10)`.
 
 ## Arrays
 
@@ -109,13 +130,13 @@ fn main() {
 }
 ```
 
-This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
+This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `u8`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
 
 `Point(x: 1, y: 2)` makes a value. It gives every field once, by name, in any order. `p.x` is a field, and `p.x = value` changes it if `p` is `let mut`. Fields and elements can be combined, as in `robot.seen[1].x = 5`.
 
 Structures are values like arrays: `let b = a` makes `b` independent, a function can change only what is [lent](#lending) to it, and `==`, `!=` and `print` do not take them.
 
-A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` takes 8 bytes, a `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
+A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` takes 8 bytes, a `u8` or `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
 
 ## Bindings
 
@@ -157,7 +178,7 @@ fn main() {
 
 This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
 
-If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. An `i64`, `bool` or `str` read from the variable is allowed.
+If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. An `i64`, `u8`, `bool` or `str` read from the variable is allowed.
 
 Arguments are still evaluated from left to right. A number that was read before a change keeps its value: `a[0] + bump(mut a)` uses the old `a[0]`.
 
@@ -193,9 +214,9 @@ These have the effect `copy`, if the value is an array or a structure:
 - Filling an array with one: `[8 of a]`
 - Assigning a new value that reads or lends the variable it is assigned to: `a = f(a)`, `a = f(mut a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
 
-Making a value, passing or lending one to a function and reading an `i64`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
+Making a value, passing or lending one to a function and reading an `i64`, `u8`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
 
-`arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
+`arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8`, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
 ## Calling C
 
@@ -209,19 +230,19 @@ fn main() {
 }
 ```
 
-This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `bool` or arrays of `i64`, and results are `i64` or `bool`. `main` cannot be a C function.
+This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `u8`, `bool` or arrays of `i64` or `u8`, and results are `i64`, `u8` or `bool`. `main` cannot be a C function.
 
 A program is rejected when it is built if the header does not have the function, or if the types do not fit:
 
 - The numbers of arguments must be the same. A header that leaves them open, as in `int f();`, is rejected.
-- An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, and a `bool` fits a C `bool` and every integer type.
-- A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `bool` must be a C `bool`.
-- An array fits `const int64_t *`, and with `mut` it fits `int64_t *`.
+- An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, a `u8` fits `uint8_t` and every larger integer type, and a `bool` fits a C `bool` and every integer type.
+- A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `u8` can be `uint8_t` or a C `bool`. A result for `bool` must be a C `bool`.
+- An array of `i64` fits `const int64_t *`, and with `mut` it fits `int64_t *`. An array of `u8` fits `const uint8_t *` or `uint8_t *` in the same way. It does not fit `char *`.
 
-C gets the address of the first number, without a copy. As with functions in Mend, `mut` stands before the name in the declaration and before the argument in the call:
+C gets the address of the first element, without a copy. As with functions in Mend, `mut` stands before the name in the declaration and before the argument in the call:
 
 ```rust
-extern "input.h" fn read_input(mut bytes: [4096 of i64], room: i64) -> i64
+extern "input.h" fn read_input(mut bytes: [4096 of u8], room: i64) -> i64
 ```
 
 The length is not passed along, so give it to the function if it needs it. Nothing checks that C stays inside the array, or that it forgets the address after the call.
@@ -245,7 +266,7 @@ An implementation can offer a build that tests claims. Anvil does with `--test-c
 
 Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In `a[i].x = value`, the place comes first, from left to right and with its index checks, then the value.
 
-Arithmetic takes and returns `i64`. Ordering compares `i64`. `==` and `!=` compare two `i64` or two `bool` values. Division truncates toward zero, and the remainder has the sign of the dividend.
+Arithmetic takes and returns `i64`. Ordering compares two `i64` or two `u8` values. `==` and `!=` also compare two `bool` values. Division truncates toward zero, and the remainder has the sign of the dividend.
 
 These stop the program with a **trap**:
 
@@ -254,10 +275,11 @@ These stop the program with a **trap**:
 | A result outside `i64`, including `-9223372036854775808 / -1` and its remainder | `integer overflow` |
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
+| `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
 | A call when too little stack is left | `too many nested calls` |
 | A call, or the start of `main`, when too little stack is left for the arrays and structures | `arrays do not fit on the stack` |
 
-A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic and index traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
+A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic, index and conversion traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
 
 `print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
 
@@ -282,7 +304,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0200 | Unknown binding |
 | E0201 | Duplicate binding or field |
 | E0202 | Unknown function or structure |
-| E0203 | Duplicate function or structure, or the name of a built-in type |
+| E0203 | Duplicate function or structure, or a name that belongs to a built-in type |
 | E0204 | Missing or invalid `main` |
 | E0205 | Unknown type |
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |
@@ -298,11 +320,12 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0307 | `mut` is missing, not allowed or used with something that cannot be lent |
 | E0308 | A lent variable is used by another argument of the same call |
 | E0309 | A type that cannot be passed to C or returned from it |
+| E0310 | A literal does not fit in `u8` |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
 
 ## Not in the language yet
 
-Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of `i64` as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of `i64` and `u8` as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

@@ -8,4 +8,4 @@ python3 compiler/anvil.py run apps/zlib/roundtrip.mend --with apps/zlib/bytes.c 
 
 It prints `4000` and then `true` three times: the compressed data is smaller, the data came back the same, and both checksums agree. Run it from the main folder of the repository. zlib comes with the developer tools on macOS. On Debian or Ubuntu, install `zlib1g-dev`.
 
-Mend has no byte type yet, so [`bytes.c`](bytes.c) copies between numbers and bytes. A library that takes 64-bit numbers does not need such a file.
+The arrays of bytes go to zlib without a copy. [`bytes.c`](bytes.c) only translates lengths: zlib counts in `unsigned long` and changes a length of its caller, and Mend can do neither yet.

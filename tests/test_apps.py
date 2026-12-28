@@ -56,7 +56,7 @@ class WordCount(unittest.TestCase):
 
     def test_output_inside_the_counting_is_refused(self):
         source = (self.folder / 'wc.mend').read_text()
-        changed = source.replace('        let byte = block[i]\n', '        let byte = block[i]\n        print(byte)\n')
+        changed = source.replace('        let byte = i64(block[i])\n', '        let byte = i64(block[i])\n        print(byte)\n')
         self.assertNotEqual(changed, source)
         checked = self.check(changed)
         self.assertEqual(checked.returncode, 1)

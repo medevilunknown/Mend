@@ -4,7 +4,7 @@ from __future__ import annotations
 from . import ranges
 from .layout import innermost, is_composite, measure, measure_struct, split_array, target
 
-TYPES = {'i64': 'int64_t', 'bool': 'bool', 'str': 'anvil_str'}
+TYPES = {'i64': 'int64_t', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
 
 HEADER = '''\
@@ -55,6 +55,9 @@ BOOLS = '''\
 #pragma GCC diagnostic ignored "-Wint-conversion"
 #pragma GCC diagnostic error "-Waddress"
 #endif'''
+# Their arguments, by type, and whether it is a number or the element of an array. The name appears in the error.
+GIVEN = {('i64', True): 'i64_given_to_a_C_bool', ('u8', True): 'u8_given_to_a_C_bool',
+         ('i64', False): 'array_given_to_a_C_bool', ('u8', False): 'bytes_given_to_a_C_bool'}
 # For --test-claims. glibc shows the functions of POSIX only if asked.
 POSIX = '''\
 #ifndef _DEFAULT_SOURCE
@@ -207,6 +210,11 @@ static inline size_t anvil_index(int64_t index, int64_t size, int line, int colu
   if (index < 0 || index >= size) anvil_trap("index out of range", line, column);
   return (size_t)index;
 }''',
+    'narrow': '''\
+static inline uint8_t anvil_narrow(int64_t value, int line, int column) {
+  if (value < 0 || value > 255) anvil_trap("number does not fit in u8", line, column);
+  return (uint8_t)value;
+}''',
     'print_i64': '''\
 static void anvil_print_i64(int64_t value) {
   if (printf("%" PRId64 "\\n", value) < 0) exit(1);
@@ -225,8 +233,13 @@ static void anvil_print_str(anvil_str value) {
 def _helper(function, item):
     """Name of the runtime helper an instruction needs, if any."""
     if item.op == 'print':
-        return 'print_' + function[item.args[0]]
+        return _print(function[item.args[0]])
     return item.op if item.op in HELPERS else None
+
+
+def _print(ty):
+    # C turns a byte into the same number.
+    return 'print_' + ('i64' if ty == 'u8' else ty)
 
 
 def _c_type(ty):
@@ -332,7 +345,7 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow'}:
         parts.append(TRAP)
     if checked:
         parts.append(CALL)
@@ -373,8 +386,8 @@ def _foreign(externs, source, watched):
             lines.append(f'static int64_t anvil_calls_{e.name};')
         lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
         if any(ty != 'bool' for ty in e.params):
-            args = ', '.join({'i64': '&i64_given_to_a_C_bool', 'bool': 'true'}.get(ty, '&array_given_to_a_C_bool') for ty in e.params)
-            given = ''.join(f'int64_t {name} = 0; ' for name in ('i64_given_to_a_C_bool', 'array_given_to_a_C_bool') if name in args)
+            args = ', '.join('true' if ty == 'bool' else f'&{GIVEN[(ty, True) if ty in TYPES else (split_array(target(ty))[1], False)]}' for ty in e.params)
+            given = ''.join(f'{TYPES[ty]} {name} = 0; ' for (ty, _), name in GIVEN.items() if name in args)
             probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({args}); }}']
     lines += [BOOLS, *probes] if probes else []
     return '\n'.join(lines + ['#line 1 "generated C"', '#pragma GCC diagnostic pop'])
@@ -400,7 +413,7 @@ def _signature(f, arrays):
 
 def _function(f, types, source, deep, arrays, structs, watched, unneeded):
     lines = [_signature(f, arrays) + ' {']
-    zero = {'i64': '0', 'bool': 'false', 'str': '{0, 0}'}
+    zero = {'i64': '0', 'u8': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
         lines.append(f'  {_declare(slot.ty, f"s{n}")}' + ('' if is_composite(slot.ty) else f' = {zero[slot.ty]}') + ';')
     lines += [f'  {_declare(ty, f"r{n}")};' for n, ty in types.items()]
@@ -459,12 +472,16 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = f'mend_{item.imm}({", ".join(args)})'
     elif item.op == 'foreign':
         value = f'anvil_c_{item.imm}({", ".join(args)})'
+    elif item.op == 'widen':
+        value = args[0]
+    elif item.op == 'narrow' and item.dst in unneeded:
+        value = f'(uint8_t){args[0]}'
     elif item.op == 'not':
         value = f'!{args[0]}'
     elif item.op in INFIX:
         value = f'{args[0]} {INFIX[item.op]} {args[1]}'
     elif item.op == 'print':
-        value = f'anvil_print_{types[item.args[0]]}({args[0]})'
+        value = f'anvil_{_print(types[item.args[0]])}({args[0]})'
     elif item.dst in unneeded:
         value = f'-{args[0]}' if item.op == 'neg' else f'{args[0]} {SYMBOLS[item.op]} {args[1]}'
     else:
