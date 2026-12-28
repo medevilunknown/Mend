@@ -1,0 +1,27 @@
+// Count primes with a sieve, 30 times. Every array access has an index check.
+fn sieve(limit: i64) -> i64 {
+    let mut composite = [1000000 of false]
+    let mut count = 0
+    let mut n = 2
+    while n < limit {
+        if !composite[n] {
+            count = count + 1
+            let mut multiple = n * n
+            while multiple < limit {
+                composite[multiple] = true
+                multiple = multiple + n
+            }
+        }
+        n = n + 1
+    }
+    return count
+}
+fn main() {
+    let mut total = 0
+    let mut round = 0
+    while round < 30 {
+        total = total + sieve(1000000 - round * 1000)
+        round = round + 1
+    }
+    print(total)
+}

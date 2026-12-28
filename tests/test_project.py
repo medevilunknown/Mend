@@ -115,6 +115,37 @@ class Workloads(unittest.TestCase):
             with self.subTest(path.name):
                 subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'check', str(path)], check=True)
 
+    def test_every_workload_exists_in_every_language(self):
+        files = {p.name for p in (ROOT / 'bench/workloads').iterdir()} - {'arith.h'}
+        names = {name.split('.')[0] for name in files}
+        self.assertEqual(files, {f'{n}.{kind}' for n in names for kind in ('mend', 'c', 'rs', 'py')})
+
+    def test_scorecard_matches_the_recorded_results(self):
+        text = (ROOT / 'docs/SCORECARD.md').read_text(encoding='utf8')
+        medians = json.loads((ROOT / 'bench/results/2026-12-28-m2-languages.json').read_text())['medians']
+        for metric, digits in (('cpu_ms', 1), ('peak_rss_kib', 0), ('binary_bytes', 0)):
+            for workload, variants in medians.items():
+                values = [variants[v][metric] for v in ('mend', 'c-checked', 'c', 'rust-checked', 'rust', 'python')]
+                if metric == 'binary_bytes':
+                    values = values[:-1]
+                cells = ' | '.join(f'{value:,.{digits}f}' for value in values)
+                if metric == 'cpu_ms' or workload == 'sieve':
+                    with self.subTest(metric=metric, workload=workload):
+                        self.assertIn(cells, text)
+
+    def test_mistakes_end_as_recorded(self):
+        """Mend and Python define what happens, so every system must agree with the recorded run."""
+        sys.path.insert(0, str(ROOT / 'bench'))
+        import mistakes
+        recorded = json.loads((ROOT / 'bench/results/2026-12-28-m2-mistakes.json').read_text())['rows']
+        with tempfile.TemporaryDirectory() as tmp:
+            for row in recorded:
+                if row['language'] in ('mend', 'python'):
+                    with self.subTest(language=row['language'], mistake=row['mistake']):
+                        found = mistakes.observe(row['language'], row['mistake'], Path(tmp), 'cc')
+                        for key in ('outcome', 'status', 'kept_output', 'result'):
+                            self.assertEqual(found[key], row[key])
+
 
 class Usability(unittest.TestCase):
     """The tasks must start out broken and be solvable as the instructions say."""

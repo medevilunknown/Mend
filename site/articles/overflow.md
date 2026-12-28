@@ -37,7 +37,7 @@ The processor notices overflow as a side effect of adding. The extra work is a b
 
 We wrote the same programs in Mend, in C with these checks, and in ordinary C. All three go through the same C compiler at `-O2`.
 
-{{benchmark}}
+{{overflow_benchmark}}
 
 Mend and checked C are the same within 1%. So Mend adds nothing measurable here beyond the checks themselves.
 

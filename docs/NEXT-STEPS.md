@@ -4,7 +4,7 @@ Read [STATUS.md](STATUS.md) and [Anvil's next steps](https://github.com/medevilu
 
 1. Confirm the Vercel project uses root directory `blog`, then set the public address in `site/build.py` and rebuild. Until then the sitemap, feed and social previews are not generated.
 2. Build step 2 of [RFC 0002](rfcs/0002-arrays-and-structures.md), structures, in Anvil ([issue 6](https://github.com/medevilunknown/Mend/issues/6)). Arrays work.
-3. Record Mend Bench again on the M2 while it is otherwise idle. The published run was made before calls were checked. Add a sieve, now that there are arrays.
+3. Record Mend Bench again on the M2 while it is otherwise idle. The run of 28 December had other programs open.
 4. Hold the first [usability sessions](../usability) with people who have not used Mend.
 5. Repeat Mend Bench ([issue 5](https://github.com/medevilunknown/Mend/issues/5)) and experiment 002 on Linux x86-64 and keep the results as new files.
 6. Publish the VS Code extension. The maintainer creates the publisher `medevilunknown` at https://marketplace.visualstudio.com/manage and uploads the file from `editors/vscode/package.py` there. Open VSX needs an Eclipse account, its publisher agreement and the `ovsx` tool. Then update the installation guide, the ecosystem page and the extension's README.
