@@ -1,5 +1,6 @@
 """The generated site is current, its links work and its Mend programs do what it says."""
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -96,6 +97,37 @@ class Website(unittest.TestCase):
                         self.assertEqual(done.stdout.decode(), expected)
                     checked += 1
         self.assertGreater(checked, 8)
+
+    def playground(self):
+        spec = importlib.util.spec_from_file_location('playground', ROOT / 'site/playground.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.execute
+
+    def test_playground_shows_every_example_in_every_view(self):
+        execute = self.playground()
+        data = json.loads((BLOG / 'assets/anvil.json').read_text(encoding='utf8'))
+        self.assertIn('broken-promise', data['examples'])
+        for name, text in data['examples'].items():
+            for view in ('output', 'map', 'effects', 'tree', 'ir', 'c'):
+                with self.subTest(example=name, view=view):
+                    shown, failed, note, graph = execute(text, view)
+                    broken = name == 'broken-promise' and view != 'tree'
+                    self.assertEqual(failed, broken, note)
+                    self.assertEqual(bool(graph), view == 'map')
+                    self.assertTrue(shown or graph)
+
+    def test_playground_rejects_a_broken_promise_until_it_is_fixed(self):
+        execute = self.playground()
+        text = (ROOT / 'site/examples/broken-promise.mend').read_text(encoding='utf8')
+        shown, failed, note, _ = execute(text, 'output')
+        self.assertTrue(failed)
+        self.assertIn('total denies io but can reach it', shown)
+        graph = json.loads(execute(text, 'map')[3])
+        self.assertEqual([f['name'] for f in graph['functions'] if any(not d['kept'] for d in f['denies'])], ['total'])
+        fixed = text.replace('    print("a large order")\n', '')
+        self.assertEqual(execute(fixed, 'output'), ('355\n', False, 'Finished with status 0', None))
+        self.assertEqual(execute(fixed, 'map')[1:3], (False, 'Every promise holds'))
 
     def test_installation_guide_works_as_written(self):
         text = (ROOT / 'site/pages/install.md').read_text(encoding='utf8')

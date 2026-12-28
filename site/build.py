@@ -280,11 +280,14 @@ def build():
                 f'Mend project · <time datetime="{note["date"]}">{day(note["date"])}</time> · {note["minutes"]} min read</p>\n')
         add(note['url'], page(note['url'], note['title'], note['description'],
                               head + fill(markdown(note['body'], note['path'])), 'article'))
-    for path in (SITE / 'assets').iterdir():
-        files['assets/' + path.name] = path.read_bytes()
+    for path in (SITE / 'assets').rglob('*'):
+        if path.is_file():
+            files['assets/' + path.relative_to(SITE / 'assets').as_posix()] = path.read_bytes()
     compiler = {p.name: p.read_text(encoding='utf8') for p in sorted((ROOT / 'compiler').glob('*.py'))}
-    examples = {p.stem: p.read_text(encoding='utf8') for p in sorted((ROOT / 'examples').glob('*.mend'))}
-    files['assets/anvil.json'] = json.dumps({'compiler': compiler, 'examples': examples}, ensure_ascii=False).encode()
+    examples = {p.stem: p.read_text(encoding='utf8')
+                for folder in (ROOT / 'examples', SITE / 'examples') for p in sorted(folder.glob('*.mend'))}
+    driver = (SITE / 'playground.py').read_text(encoding='utf8')
+    files['assets/anvil.json'] = json.dumps({'compiler': compiler, 'driver': driver, 'examples': examples}, ensure_ascii=False).encode()
     if SITE_URL:
         pages = [n for n in files if n.endswith('.html') and n != '404.html'] + ['anvil.html', 'memory.html']
         files['sitemap.xml'] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
