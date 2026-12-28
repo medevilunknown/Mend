@@ -1,6 +1,7 @@
 """Recursive descent parser. The grammar is in the Mend language specification."""
 from __future__ import annotations
 
+import re
 import sys
 
 from . import syntax as ast
@@ -18,6 +19,8 @@ LEVELS = (('||',), ('&&',), ('==', '!=', '<', '<=', '>', '>='), ('+', '-'), ('*'
 COMPARISON = 2
 # Two arrays of this size already exceed the usual stack.
 MAX_LENGTH = 2 ** 24
+# A path that cannot leave the folders of headers, and cannot end the line of C that it is put in.
+_HEADER = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_+.-]*(/[A-Za-z0-9_][A-Za-z0-9_+.-]*)*')
 
 
 def parse(source):
@@ -70,15 +73,55 @@ class Parser:
         self.fail(f'nesting exceeds {MAX_DEPTH} levels', span, 'E0101')
 
     def program(self):
-        structs, functions = [], []
+        externs, structs, functions = [], [], []
         while self.token.kind != 'end':
             if self.token.kind == 'struct':
                 structs.append(self.struct())
-            elif self.token.kind in ('fn', '@'):
-                functions.append(self.function())
+            elif self.token.kind == 'fn':
+                functions.append(self.function(self.token, []))
+            elif self.at_word('extern'):
+                externs.append(self.extern(self.token, []))
+            elif self.token.kind == '@':
+                start = self.advance()
+                if self.at_word('deny'):
+                    deny = self.effects()
+                    if self.at_word('extern'):
+                        self.fail('a C function cannot be checked, so it takes @assume instead of @deny')
+                    functions.append(self.function(start, deny))
+                elif self.at_word('assume'):
+                    assume = self.effects(claims=True)
+                    if self.token.kind == 'fn':
+                        self.fail('a Mend function is checked, so it takes @deny instead of @assume')
+                    if not self.at_word('extern'):
+                        self.fail('expected extern')
+                    externs.append(self.extern(start, assume))
+                else:
+                    self.fail('expected deny or assume after @')
             else:
-                self.fail('expected fn or struct')
-        return ast.Program(Span(0, self.token.span.end), structs, functions, self.source)
+                self.fail('expected fn, struct or extern')
+        return ast.Program(Span(0, self.token.span.end), externs, structs, functions, self.source)
+
+    def at_word(self, word):
+        """Whether a word follows that is special only here, and a name everywhere else."""
+        return self.token.kind == 'name' and self.token.value == word
+
+    def extern(self, start, assume):
+        self.advance()
+        if self.token.kind != 'string':
+            self.fail('expected the name of a C header in quotes')
+        header = self.advance()
+        if not _HEADER.fullmatch(header.value):
+            self.fail('a header is a relative path such as stdlib.h', header.span)
+        self.expect('fn')
+        name, params, end, result = self.signature()
+        return ast.Extern(_span(start, result or end), assume, header.value, name.value, name.span, params, result)
+
+    def signature(self):
+        name = self.expect('name')
+        self.expect('(')
+        params = self.declarations(')')
+        end = self.expect(')')
+        return name, params, end, self.type() if self.accept('->') else None
 
     def struct(self):
         start = self.expect('struct')
@@ -102,25 +145,22 @@ class Parser:
                 break
         return found
 
-    def function(self):
-        start = self.token
-        deny = self.contract() if self.accept('@') else []
+    def function(self, start, deny):
         self.expect('fn')
-        name = self.expect('name')
-        self.expect('(')
-        params = self.declarations(')')
-        self.expect(')')
-        result = self.type() if self.accept('->') else None
+        name, params, _, result = self.signature()
         body = self.block()
         return ast.Function(_span(start, body), deny, name.value, name.span, params, result, body)
 
-    def contract(self):
-        if self.token.value != 'deny':
-            self.fail('expected deny after @')
+    def effects(self, claims=False):
+        """The effects after deny, or after assume, where each has a no in front."""
         self.advance()
         self.expect('(')
         effects = []
         while not effects or self.token.kind != ')':
+            if claims:
+                if not self.at_word('no'):
+                    self.fail('expected no and an effect, as in @assume(no io)')
+                self.advance()
             name = self.expect('name')
             effects.append(ast.Effect(name.span, name.value))
             if not self.accept(','):

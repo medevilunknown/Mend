@@ -24,6 +24,29 @@ STRING = 'typedef struct { const char *data; size_t size; } anvil_str;'
 # Functions with at least this many bytes of arrays are checked at every call. The rest fits the space kept free.
 LARGE = 1024
 
+# The compiler has to compare every declaration with the header, and refuse a conversion that can lose something.
+FOREIGN = '''\
+#if !defined(__GNUC__)
+#error "calling C needs gcc or clang, which check the declarations"
+#endif
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wconversion"
+#pragma GCC diagnostic error "-Wsign-conversion"
+#pragma GCC diagnostic error "-Wint-conversion"
+#pragma GCC diagnostic error "-Wimplicit-function-declaration"
+// A declaration without parameters, as in int f(), fits every list of them. No real one fits this list.
+struct anvil_none;
+#define ANVIL_OPEN(f, ...) __builtin_types_compatible_p(__typeof__(f), __typeof__((f)(__VA_ARGS__))(struct anvil_none *))'''
+# C turns any number into a bool without a message, but not an address that cannot be null. These functions are
+# never called.
+BOOLS = '''\
+#ifdef __clang__
+#pragma GCC diagnostic ignored "-Weverything"
+#pragma GCC diagnostic error "-Wpointer-bool-conversion"
+#else
+#pragma GCC diagnostic ignored "-Wint-conversion"
+#pragma GCC diagnostic error "-Waddress"
+#endif'''
 TRAP = '''\
 static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   fflush(stdout);
@@ -225,6 +248,8 @@ def emit(module):
     checked = arrays['main'] >= LARGE or any(
         i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER, LIMITS, STRING] if checked else [HEADER, STRING]
+    if module.externs:
+        parts.append(_foreign(module.externs, module.source))
     definitions = _definitions(module, structs)
     if definitions:
         parts.append('\n'.join(definitions))
@@ -243,6 +268,30 @@ def emit(module):
         start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.position(main.span.start))
     parts.append('int main(void) {\n' + start + '  mend_main();\n  return fflush(stdout) != 0;\n}')
     return '\n\n'.join(parts) + '\n'
+
+
+def _foreign(externs, source):
+    """A function around each C function. Only these use the header."""
+    lines = [f'#include "{header}"' for header in dict.fromkeys(e.header for e in externs)] + [FOREIGN]
+    probes = []
+    for e in externs:
+        # Errors of the C compiler name the line of the declaration.
+        line = f'#line {source.position(e.span.start)[0]} "Mend source"'
+        params = ', '.join(f'{TYPES[ty]} a{n}' for n, ty in enumerate(e.params)) or 'void'
+        args = ', '.join(f'a{n}' for n in range(len(e.params)))
+        checks = (f'_Static_assert(!ANVIL_OPEN({e.name}, {args}), "{e.name} is declared without its parameters. '
+                  f'If it has none, the header has to say {e.name}(void)"); ')
+        if e.result == 'bool':
+            checks += (f'_Static_assert(__builtin_types_compatible_p(__typeof__(({e.name})({args})), _Bool), '
+                       f'"{e.name} does not give a C bool. Declare an i64 and compare it"); ')
+        lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) '
+                        f'{{ {checks}{"return " if e.result else "(void)"}({e.name})({args}); }}']
+        if 'i64' in e.params:
+            args = ', '.join('&i64_given_to_a_C_bool' if ty == 'i64' else 'true' for ty in e.params)
+            probes += [line, f'static inline void anvil_i64_{e.name}(void) '
+                             f'{{ int64_t i64_given_to_a_C_bool = 0; (void)({e.name})({args}); }}']
+    lines += [BOOLS, *probes] if probes else []
+    return '\n'.join(lines + ['#line 1 "generated C"', '#pragma GCC diagnostic pop'])
 
 
 def _signature(f, arrays):
@@ -308,6 +357,8 @@ def _instruction(item, f, types, source, structs):
         value = f's{item.imm}'
     elif item.op == 'call':
         value = f'mend_{item.imm}({", ".join(args)})'
+    elif item.op == 'foreign':
+        value = f'anvil_c_{item.imm}({", ".join(args)})'
     elif item.op == 'not':
         value = f'!{args[0]}'
     elif item.op in INFIX:

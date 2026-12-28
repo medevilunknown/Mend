@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -50,15 +51,34 @@ def compile_source(source):
     return emit_c.emit(to_module(checker.check(tree)))
 
 
+def check_options(args):
+    for path in args.sources:
+        if path.suffix != '.c':
+            raise ValueError(f'--with takes a .c file, found {path}')
+    for lib in args.libs:
+        if not re.fullmatch('[A-Za-z0-9_][A-Za-z0-9_.+-]*', lib):
+            raise ValueError(f'--lib takes a name such as m, found {lib}')
+    if (args.sources or args.libs) and args.action not in ('run', 'build'):
+        raise ValueError('--with and --lib are only for run and build')
+
+
 def native(module, args):
+    # Headers can be next to the program or to a C file that comes with it. No path can look like an option.
+    folders = [word for path in [args.file, *args.sources] for word in ('-iquote', os.path.join('.', path.parent))]
+    files, libs = [os.path.join('.', path) for path in args.sources], ['-l' + lib for lib in args.libs]
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / 'program'
         try:
-            subprocess.run([args.cc, '-std=c11', '-O2', '-x', 'c', '-', '-o', str(output)],
+            subprocess.run([args.cc, '-std=c11', '-O2', *folders, '-x', 'c', '-', *files, '-o', str(output), *libs],
                            input=emit_c.emit(module).encode(), check=True)
         except FileNotFoundError:
             raise ValueError(f'cannot find the C compiler {args.cc}. Install one (macOS: xcode-select --install, '
                              'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc') from None
+        except subprocess.CalledProcessError:
+            if not module.externs:
+                raise
+            raise ValueError(f'{args.cc} did not accept the program. Compare its extern declarations with the headers, '
+                             'and check --with and --lib') from None
         if args.action == 'run':
             status = subprocess.run([str(output)]).returncode
             return status if status >= 0 else 128 - status
@@ -75,6 +95,7 @@ def native(module, args):
 def execute(args):
     if args.file.suffix != '.mend':
         raise ValueError(f'{args.file}: expected a .mend file')
+    check_options(args)
     tree = parsing.parse(Source(str(args.file), args.file.read_bytes()))
     if args.action == 'emit-ast':
         print(json.dumps(syntax.to_json(tree)))
@@ -114,6 +135,10 @@ def main():
                         help='machine-readable diagnostics, and JSON for effects and emit-ir')
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'),
                         help='C11 compiler executable, defaults to CC or cc')
+    parser.add_argument('--with', type=Path, action='append', default=[], dest='sources', metavar='FILE.c',
+                        help='compile this C file into the program. Can be repeated')
+    parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
+                        help='link this library, such as m. Can be repeated')
     args = parser.parse_args()
     try:
         return execute(args)

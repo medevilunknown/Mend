@@ -53,7 +53,7 @@ class Checker:
 
     def run(self):
         first = {}
-        for item in sorted(self.program.structs + self.program.functions, key=lambda item: item.span.start):
+        for item in sorted(self.program.externs + self.program.structs + self.program.functions, key=lambda item: item.span.start):
             kind = 'structure' if isinstance(item, ast.Struct) else 'function'
             if kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
                 self.fail('E0203', item.name_span, f'{item.name} is a built-in type')
@@ -71,24 +71,46 @@ class Checker:
             self.fail('E0204', main.name_span, 'main takes no parameters and returns nothing')
         self.structures()
         # Signatures first, so calls may refer to functions defined later.
+        for function in self.program.externs:
+            self.extern(function)
         for function in self.program.functions:
             for ty in [p.type for p in function.params] + [function.result]:
                 if ty:
                     self.annotation(ty)
             for param in function.params:
-                if param.mutable and param.type.ty and not is_composite(param.type.ty):
-                    self.fail('E0307', _name_span(param),
-                              f'mut lends an array or a structure, found {param.type.ty}. Return the new value instead')
-            denied = set()
-            for effect in function.deny:
-                if effect.name not in EFFECTS:
-                    self.fail('E0206', effect.span,
-                              f'unknown effect {effect.name}, expected io, arithmetic, recursion or copy')
-                elif effect.name in denied:
-                    self.fail('E0206', effect.span, f'{effect.name} is denied twice')
-                denied.add(effect.name)
+                self.lendable(param)
+            self.effects(function.deny, 'denied')
         for function in self.program.functions:
             self.check_function(function)
+
+    def effects(self, effects, verb):
+        seen = set()
+        for effect in effects:
+            if effect.name not in EFFECTS:
+                self.fail('E0206', effect.span, f'unknown effect {effect.name}, expected io, arithmetic, recursion or copy')
+            elif effect.name in seen:
+                self.fail('E0206', effect.span, f'{effect.name} is {verb} twice')
+            seen.add(effect.name)
+
+    def lendable(self, param):
+        if param.mutable and param.type.ty and not is_composite(param.type.ty):
+            self.fail('E0307', _name_span(param),
+                      f'mut lends an array or a structure, found {param.type.ty}. Return the new value instead')
+
+    def extern(self, function):
+        """Check the declaration of a C function. The C compiler compares it with the header."""
+        self.effects(function.assume, 'assumed')
+        names = {}
+        for param in function.params:
+            if self.annotation(param.type) not in ('i64', 'bool', None):
+                self.fail('E0309', param.type.span, f'only i64 and bool can be passed to C so far, found {param.type.ty}')
+            self.lendable(param)
+            if param.name in names:
+                self.fail('E0201', _name_span(param), f'duplicate binding {param.name}',
+                          (names[param.name], 'first bound here'))
+            names.setdefault(param.name, _name_span(param))
+        if function.result and self.annotation(function.result) not in ('i64', 'bool', None):
+            self.fail('E0309', function.result.span, f'only i64 and bool can come from C so far, found {function.result.ty}')
 
     def structures(self):
         """Resolve the types of all fields and measure each structure after those inside it."""
@@ -427,7 +449,7 @@ class Checker:
 
     def make(self, node):
         struct = self.declared(node, 'structure')
-        if isinstance(struct, ast.Function):
+        if isinstance(struct, (ast.Function, ast.Extern)):
             self.fail('E0301', node.name_span, f'{node.name} is a function, its arguments have no names',
                       (struct.name_span, 'defined here'))
         if not isinstance(struct, ast.Struct):
