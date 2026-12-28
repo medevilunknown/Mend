@@ -104,7 +104,7 @@ class Editor(unittest.TestCase):
         offered = manifest['contributes']
         language = offered['languages'][0]
         needed = [manifest['icon'], language['configuration'], *language['icon'].values(), offered['grammars'][0]['path'],
-                  'README.md', 'LICENSE.txt', 'EXCEPTION.txt']
+                  'README.md', 'LICENSE.txt', 'LICENSE-MIT.txt', 'EXCEPTION.txt']
         for file in needed:
             self.assertIn((Path('extension') / file).as_posix(), names)
         for asset in about.iter(f'{space}Asset'):
