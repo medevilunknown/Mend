@@ -1,0 +1,27 @@
+// total promises that it never prints.
+// It is wrong. The Map shows why.
+// Delete the line that breaks it.
+@deny(io)
+fn total(prices: [3 of i64]) -> i64 {
+    let mut sum = 0
+    let mut i = 0
+    while i < prices.len {
+        sum = sum + discounted(prices[i])
+        i = i + 1
+    }
+    return sum
+}
+
+fn discounted(price: i64) -> i64 {
+    return price - reduction(price)
+}
+
+fn reduction(price: i64) -> i64 {
+    if price < 100 { return 0 }
+    print("a large order")
+    return price / 10
+}
+
+fn main() {
+    print(total([40, 250, 90]))
+}
