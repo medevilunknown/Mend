@@ -12,4 +12,4 @@ Updated 2026-12-28. Mend is experimental and has no release. The [audit](AUDIT.m
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
 | `mend` command, packages, standard library, formatter, linter, debugger | Not started |
 
-Mend and Anvil are under the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).
+Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).

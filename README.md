@@ -102,6 +102,8 @@ For a code change, include a check that it is correct and the steps to reproduce
 
 ## License
 
-[Apache License 2.0](LICENSE) with the [LLVM exception](EXCEPTION.txt). You can use, change and share the code, also commercially, if you keep the license and notices. Programs you compile are yours: the exception covers the small runtime that Anvil puts into them. Unless you say otherwise, contributions you send in are under the same terms.
+Copyright (c) 2026 Rohit Kumar Gond. Use the code under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE) with the [LLVM exception](EXCEPTION.txt), whichever you prefer. Both allow commercial use and changes.
+
+**Programs you compile are yours.** Anvil puts a little of its own code into them. Under the Apache option, the exception lets you ship them without any notice. The logos are not covered by either license. Unless you say otherwise, contributions you send in are under both.
 
 <sub>[Build notes](https://mend-build-notes.rohitkumargond129.chatgpt.site) · [Brand assets](blog/brand) · [For coding agents](AGENTS.md)</sub>
