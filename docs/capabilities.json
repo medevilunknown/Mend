@@ -1,0 +1,833 @@
+{
+ "schema": "mend-capabilities/0",
+ "updated": "2026-12-28",
+ "statuses": [
+  "PROPOSED",
+  "RESEARCH",
+  "RFC",
+  "EXPERIMENTAL",
+  "IMPLEMENTED",
+  "TESTED",
+  "BENCHMARKED",
+  "STABLE",
+  "DEPRECATED",
+  "BLOCKED"
+ ],
+ "note": "null means that there is nothing. BLOCKED means that a decision or action by a person is needed first. A path without an address is in this repository.",
+ "capabilities": [
+  {
+   "id": "language.core",
+   "description": "Functions, recursion, if, while, let, i64, bool and str",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "BENCHMARKED",
+   "depends_on": [],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_conformance.py",
+    "bench/results/2026-12-28-m2-languages.json"
+   ],
+   "limitations": [
+    "One integer type",
+    "Strings can only be passed and printed"
+   ],
+   "remaining": [
+    "More number types",
+    "Operations on strings"
+   ],
+   "next_action": "Write an RFC for floats and sized integers"
+  },
+  {
+   "id": "language.arrays",
+   "description": "Arrays with a fixed length and checked indexes",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "BENCHMARKED",
+   "depends_on": [
+    "language.core"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "docs/rfcs/0002-arrays-and-structures.md",
+    "bench/workloads/sieve.mend"
+   ],
+   "limitations": [
+    "The length is part of the type"
+   ],
+   "remaining": [
+    "Slices, which need rules for references"
+   ],
+   "next_action": "Design references together with ownership"
+  },
+  {
+   "id": "language.structures",
+   "description": "Structures as values",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "language.arrays"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "docs/rfcs/0002-arrays-and-structures.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
+   ],
+   "limitations": [
+    "No comparison, printing or methods"
+   ],
+   "remaining": [
+    "A benchmark with structures",
+    "Changing a structure in place"
+   ],
+   "next_action": "Write an RFC for changing in place"
+  },
+  {
+   "id": "language.floats",
+   "description": "Floating-point numbers",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "language.core"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Write an RFC, with printing and comparison rules"
+  },
+  {
+   "id": "language.memory",
+   "description": "Heap allocation, ownership and borrowing",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "language.structures"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md",
+    "docs/BLOOD-STUDY.md"
+   ],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Write an RFC before any code"
+  },
+  {
+   "id": "language.modules",
+   "description": "Modules and packages",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "language.core"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md"
+   ],
+   "limitations": [
+    "A program is one file"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Decide how files find each other"
+  },
+  {
+   "id": "language.concurrency",
+   "description": "Threads, tasks and data-race freedom",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "language.memory"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/GOALS.md"
+   ],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Wait for the memory rules"
+  },
+  {
+   "id": "language.ffi",
+   "description": "Calling C",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "contracts.deny"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md"
+   ],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Write an RFC on declared and unknown effects"
+  },
+  {
+   "id": "contracts.effects",
+   "description": "Which functions can print, use checked arithmetic, recurse or copy, and through which calls",
+   "category": "contracts",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "language.core"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/compiler/effects.py"
+   ],
+   "limitations": [
+    "Reachable means that a path exists, not that a run takes it"
+   ],
+   "remaining": [
+    "Effects for allocation, waiting and foreign calls"
+   ],
+   "next_action": "Add effects together with the features that cause them"
+  },
+  {
+   "id": "contracts.deny",
+   "description": "@deny rejects a function that can reach a named effect",
+   "category": "contracts",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "contracts.effects"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md#contracts",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py",
+    "docs/rfcs/0001-resource-contracts.md"
+   ],
+   "limitations": [
+    "Only io, arithmetic, recursion and copy"
+   ],
+   "remaining": [
+    "A benchmark that shows the cost at run time is zero"
+   ],
+   "next_action": "Add that benchmark to Mend Bench"
+  },
+  {
+   "id": "contracts.allocation",
+   "description": "Contracts about memory allocation and waiting",
+   "category": "contracts",
+   "repository": "Mend",
+   "status": "RFC",
+   "depends_on": [
+    "contracts.deny",
+    "language.memory"
+   ],
+   "specification": "RFC",
+   "implementation": "RESEARCH",
+   "tests": null,
+   "benchmarks": null,
+   "documentation": "RFC",
+   "evidence": [
+    "docs/rfcs/0001-resource-contracts.md",
+    "experiments/002"
+   ],
+   "limitations": [
+    "The prototype reads C, not Mend"
+   ],
+   "remaining": [
+    "Everything in the compiler"
+   ],
+   "next_action": "Wait for the heap"
+  },
+  {
+   "id": "compiler.bootstrap",
+   "description": "Python compiler from source to C11, with a reference interpreter",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "BENCHMARKED",
+   "depends_on": [],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_anvil.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md"
+   ],
+   "limitations": [
+    "Needs a C compiler",
+    "Windows is not tested"
+   ],
+   "remaining": [
+    "A release with a version"
+   ],
+   "next_action": "Agree on what a first release must contain"
+  },
+  {
+   "id": "compiler.rust",
+   "description": "Rust compiler that must produce the same C, IR and messages",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "BENCHMARKED",
+   "depends_on": [
+    "compiler.bootstrap"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "https://github.com/medevilunknown/ANVIL/blob/main/crates/anvil/src/lib.rs",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_differential.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_rust_driver.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/BENCHMARKS.md"
+   ],
+   "limitations": [
+    "No interpreter"
+   ],
+   "remaining": [
+    "Packaged downloads"
+   ],
+   "next_action": "Make it the default once downloads exist"
+  },
+  {
+   "id": "compiler.ir",
+   "description": "Typed intermediate representation with a validator",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "compiler.bootstrap"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/compiler/ir.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
+   ],
+   "limitations": [
+    "The format can change"
+   ],
+   "remaining": [
+    "A written specification of each operation"
+   ],
+   "next_action": "Specify it before a second backend reads it"
+  },
+  {
+   "id": "compiler.optimizer",
+   "description": "Passes that remove checks which are proven unnecessary",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "compiler.ir"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md",
+    "docs/SCORECARD.md"
+   ],
+   "limitations": [
+    "The C compiler does all optimizing today"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Start with loop counters that cannot overflow"
+  },
+  {
+   "id": "compiler.backends",
+   "description": "LLVM, direct machine code and WebAssembly",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "compiler.ir"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/ROADMAP.md"
+   ],
+   "limitations": [
+    "C is the only output"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Measure what C output cannot express first"
+  },
+  {
+   "id": "compiler.graph",
+   "description": "Functions, calls, effects and contracts as JSON for other tools",
+   "category": "compiler",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "contracts.deny"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py"
+   ],
+   "limitations": [
+    "No types or data flow"
+   ],
+   "remaining": [
+    "Structures and where they are used"
+   ],
+   "next_action": "Export structures"
+  },
+  {
+   "id": "tools.vscode",
+   "description": "Highlighting, brackets, comments and icons in VS Code",
+   "category": "tools",
+   "repository": "Mend",
+   "status": "TESTED",
+   "depends_on": [],
+   "specification": null,
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "editors/vscode/package.json",
+    "tests/test_project.py"
+   ],
+   "limitations": [
+    "Not on the Marketplace",
+    "No errors while typing"
+   ],
+   "remaining": [
+    "Publishing"
+   ],
+   "next_action": "The maintainer creates a publisher account"
+  },
+  {
+   "id": "tools.language-server",
+   "description": "Errors, hover and go to definition in any editor",
+   "category": "tools",
+   "repository": "ANVIL",
+   "status": "PROPOSED",
+   "depends_on": [
+    "compiler.rust"
+   ],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md"
+   ],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Serve the existing JSON diagnostics"
+  },
+  {
+   "id": "tools.command",
+   "description": "One mend command with check, run and test",
+   "category": "tools",
+   "repository": "Mend",
+   "status": "PROPOSED",
+   "depends_on": [],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/ROADMAP.md"
+   ],
+   "limitations": [
+    "Programs run through compiler/anvil.py"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Start with check, run and build"
+  },
+  {
+   "id": "tools.library",
+   "description": "Standard library, package manager, formatter, linter and debugger",
+   "category": "tools",
+   "repository": "Mend",
+   "status": "PROPOSED",
+   "depends_on": [
+    "language.modules"
+   ],
+   "specification": null,
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "docs/STATUS.md"
+   ],
+   "limitations": [],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Wait for modules"
+  },
+  {
+   "id": "bench.languages",
+   "description": "The same programs in Mend, C, Rust and Python",
+   "category": "research",
+   "repository": "Mend",
+   "status": "BENCHMARKED",
+   "depends_on": [
+    "language.arrays"
+   ],
+   "specification": "IMPLEMENTED",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/BENCHMARKS.md",
+    "docs/SCORECARD.md",
+    "bench/results/2026-12-28-m2-languages.csv"
+   ],
+   "limitations": [
+    "One laptop that was not idle",
+    "Four small loops"
+   ],
+   "remaining": [
+    "Linux on x86-64",
+    "An idle machine",
+    "Programs with structures"
+   ],
+   "next_action": "Repeat it on Linux"
+  },
+  {
+   "id": "research.hidden-work",
+   "description": "Experiments on allocation, saved copies and repeated copies",
+   "category": "research",
+   "repository": "Mend",
+   "status": "BENCHMARKED",
+   "depends_on": [],
+   "specification": "IMPLEMENTED",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": "BENCHMARKED",
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "experiments/001",
+    "experiments/002",
+    "experiments/003",
+    "experiments/004"
+   ],
+   "limitations": [
+    "Small programs on one machine"
+   ],
+   "remaining": [
+    "Repeats on other machines"
+   ],
+   "next_action": "Repeat experiment 002 on Linux"
+  },
+  {
+   "id": "research.ssd",
+   "description": "Predictive reading and writing for solid-state drives, as a simulation",
+   "category": "research",
+   "repository": "Mend",
+   "status": "PROPOSED",
+   "depends_on": [],
+   "specification": "PROPOSED",
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [],
+   "limitations": [
+    "Nothing exists, so there is no result to quote"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "Write the model and its assumptions down first"
+  },
+  {
+   "id": "website.pages",
+   "description": "Static site with guide, notes and benchmarks",
+   "category": "website",
+   "repository": "Mend",
+   "status": "TESTED",
+   "depends_on": [],
+   "specification": null,
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "site/build.py",
+    "blog",
+    "tests/test_website.py"
+   ],
+   "limitations": [
+    "Not deployed at a known address"
+   ],
+   "remaining": [
+    "Pages for Revim, research and contributing"
+   ],
+   "next_action": "The maintainer imports the repository in Vercel with root directory blog"
+  },
+  {
+   "id": "website.playground",
+   "description": "Runs the pinned compiler in the browser",
+   "category": "website",
+   "repository": "Mend",
+   "status": "TESTED",
+   "depends_on": [
+    "compiler.bootstrap",
+    "website.pages"
+   ],
+   "specification": null,
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "site/playground.py",
+    "site/assets/playground.js",
+    "tests/test_website.py"
+   ],
+   "limitations": [
+    "Downloads Python on the first run",
+    "The page itself is checked by hand, not in automated tests"
+   ],
+   "remaining": [
+    "An automated test in a browser"
+   ],
+   "next_action": "Add that test to the checks"
+  },
+  {
+   "id": "website.map",
+   "description": "The map of a program, next to its source, updated while typing",
+   "category": "website",
+   "repository": "Mend",
+   "status": "TESTED",
+   "depends_on": [
+    "website.playground",
+    "compiler.graph",
+    "revim.programs"
+   ],
+   "specification": null,
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "site/assets/revim",
+    "site/playground.py",
+    "tests/test_website.py"
+   ],
+   "limitations": [
+    "Calls, effects and contracts only"
+   ],
+   "remaining": [
+    "The syntax tree and IR as pictures"
+   ],
+   "next_action": "Show it to people who have not seen it"
+  },
+  {
+   "id": "revim.programs",
+   "description": "Draws a program from what Anvil reports and names what a change did",
+   "category": "visualization",
+   "repository": "revim",
+   "status": "TESTED",
+   "depends_on": [
+    "compiler.graph"
+   ],
+   "specification": null,
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "https://github.com/medevilunknown/revim/blob/main/packages/core/src/programs.ts",
+    "https://github.com/medevilunknown/revim/blob/main/packages/editor/src/hosts/program.ts"
+   ],
+   "limitations": [
+    "One file at a time",
+    "In VS Code the map is made by a command, not live"
+   ],
+   "remaining": [
+    "Live updates in VS Code"
+   ],
+   "next_action": "Call Anvil when a .mend file is saved"
+  },
+  {
+   "id": "people.usability",
+   "description": "Six short tasks for people who have not used Mend",
+   "category": "people",
+   "repository": "Mend",
+   "status": "BLOCKED",
+   "depends_on": [],
+   "specification": "IMPLEMENTED",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "usability/README.md",
+    "tests/test_project.py"
+   ],
+   "limitations": [
+    "No session has been held"
+   ],
+   "remaining": [
+    "The first five sessions"
+   ],
+   "next_action": "The maintainer finds volunteers"
+  },
+  {
+   "id": "people.contributing",
+   "description": "Contribution guide, security contact, conduct and governance",
+   "category": "people",
+   "repository": "Mend",
+   "status": "PROPOSED",
+   "depends_on": [
+    "people.licence"
+   ],
+   "specification": null,
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [
+    "AGENTS.md"
+   ],
+   "limitations": [
+    "The only rules are written for coding agents"
+   ],
+   "remaining": [
+    "All four documents, in each repository"
+   ],
+   "next_action": "Write them"
+  },
+  {
+   "id": "people.licence",
+   "description": "Licence that fits both the compiler and programs made with it",
+   "category": "people",
+   "repository": "Mend",
+   "status": "IMPLEMENTED",
+   "depends_on": [],
+   "specification": "IMPLEMENTED",
+   "implementation": "IMPLEMENTED",
+   "tests": null,
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "LICENSE-MIT",
+    "LICENSE",
+    "EXCEPTION.txt",
+    "docs/DECISIONS.md"
+   ],
+   "limitations": [
+    "Revim is under Apache 2.0 only"
+   ],
+   "remaining": [
+    "Written terms for outside contributions"
+   ],
+   "next_action": "Write the contribution guide"
+  },
+  {
+   "id": "people.papers",
+   "description": "Book and research papers",
+   "category": "people",
+   "repository": "Mend",
+   "status": "PROPOSED",
+   "depends_on": [],
+   "specification": null,
+   "implementation": null,
+   "tests": null,
+   "benchmarks": null,
+   "documentation": null,
+   "evidence": [],
+   "limitations": [
+    "The manuscripts named in the plan were not found in the repositories"
+   ],
+   "remaining": [
+    "Everything"
+   ],
+   "next_action": "The maintainer provides the manuscripts"
+  }
+ ]
+}
