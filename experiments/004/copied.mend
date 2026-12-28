@@ -1,0 +1,26 @@
+fn row_sum(table: [200 of [500 of i64]], y: i64, step: i64) -> i64 {
+    let row = table[y]
+    let mut total = 0
+    let mut x = 0
+    while x < 500 {
+        total = total + row[x]
+        x = x + step
+    }
+    return total
+}
+
+fn main() {
+    let mut table = [200 of [500 of 1]]
+    let mut round = 0
+    let mut total = 0
+    while round < 5000 {
+        let mut y = 0
+        while y < 200 {
+            total = total + row_sum(table, y, 50)
+            y = y + 1
+        }
+        table[round % 200][0] = round
+        round = round + 1
+    }
+    print(total)
+}
