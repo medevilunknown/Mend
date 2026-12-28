@@ -60,4 +60,4 @@ A direction, not a claim about Mend today. Languages marked * have not been stud
 
 No language has every strength without a cost. Checks cost time, proofs reject some correct programs, and inference makes errors appear far from their cause. Mend's rule is that the cost is shown and measured.
 
-The resulting milestones are in the [roadmap](ROADMAP.md).
+A [scorecard](SCORECARD.md) compares Mend with C, Rust, Python and Blood today. The resulting milestones are in the [roadmap](ROADMAP.md).

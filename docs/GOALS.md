@@ -22,13 +22,15 @@ We do not aim to win every benchmark or to have the longest list of features.
 
 ## Scorecard
 
+This one is about goals. For measurements, see [Mend next to C, Rust, Python and Blood](SCORECARD.md).
+
 [Blood](BLOOD-STUDY.md) promises much of what a new language should offer, so its [README](https://github.com/anomalyco/blood/blob/51440c950ecd5acdd104c749359f73211fd30185/README.md) is a fair list to work through. We have not tested these claims. For each one, this is Mend's version, the evidence it will need, and where it stands. A row counts as done only when its evidence is in the repository.
 
 | Blood says | Mend's version | Evidence needed | Today |
 | --- | --- | --- | --- |
 | Memory safety without a garbage collector or lifetime parameters | The same, with an independent check of the compiler's answers | Corpus of accepted and refused programs, and fuzzing with a memory checker | Every array index is checked. No heap yet |
 | Functions list the services they use | Functions can also promise what they never do | Every contract result compared with real runs | Works for printing, checked arithmetic and recursion. [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py) compares the claims with test runs. Nothing about memory yet |
-| Fast | As fast as C that does the same checks, then faster by proving checks unnecessary | Mend Bench with raw runs | Within 1% of checked C on three small loops, measured before calls were checked for depth. Up to 31% slower than unchecked C |
+| Fast | As fast as C that does the same checks, then faster by proving checks unnecessary | Mend Bench with raw runs | Within 5% of checked C and checked Rust on three of [four small loops](SCORECARD.md#speed), and faster on the fourth by luck. Against plain C, 30% slower on two with clang and 3 times slower on one with gcc |
 | Checks a one-line change in 0.2 s, in 3.6 million lines | Check fast enough to run on every key press | Time against file size, published with the method | Rust version: 10,002 lines to C in 25.8 ms. Nothing is reused between runs |
 | Property tests with shrinking and replay | `mend test` with the same | Each failure repeats from its printed token | Anvil has generated tests for itself. Nothing for users |
 | Model checking | Later, if a user needs it | | Not planned |
@@ -41,7 +43,7 @@ What Mend has that is not on that list: two compilers in two languages that must
 
 ## How we measure
 
-**Benchmarks.** [Mend Bench](BENCHMARKS.md) compares the same algorithm in Mend, C with checks and C without. A result needs the raw runs, the machine and the commands. Old results are never replaced. Next workloads, each when the language can express it: a loop with contracts that hold (the cost must be zero), a sieve, which arrays now allow, a small parser once there are strings to take apart, and memory use once there is a heap.
+**Benchmarks.** [Mend Bench](BENCHMARKS.md) compares the same algorithm in Mend, Rust, Python, C with checks and C without. A result needs the raw runs, the machine and the commands. Old results are never replaced. Next workloads, each when the language can express it: a loop with contracts that hold (the cost must be zero), a small parser once there are strings to take apart, and memory use once there is a heap.
 
 **Tests.** Every language rule has a corpus program. Two compilers must agree on every output. The interpreter must agree with native code, and no run may do more than the compiler claimed. New tests are checked by putting faults into the compiler: a fault that no test notices means a missing test.
 

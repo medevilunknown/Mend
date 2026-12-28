@@ -1,0 +1,250 @@
+{
+ "schema": "mend-mistakes/0",
+ "date": "2026-12-28",
+ "flags": [
+  "-std=c11",
+  "-O2"
+ ],
+ "rust_flags": [
+  "--edition=2021",
+  "-Copt-level=2"
+ ],
+ "host": {
+  "system": "Darwin",
+  "machine": "arm64",
+  "cpu": "Apple M2"
+ },
+ "tools": {
+  "cc": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)",
+  "python": "3.12.2"
+ },
+ "rows": [
+  {
+   "language": "mend",
+   "mistake": "overflow",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "trap: integer overflow at 2:19"
+   ]
+  },
+  {
+   "language": "c",
+   "mistake": "overflow",
+   "outcome": "continued",
+   "status": 0,
+   "kept_output": true,
+   "result": "-9223372036854775808",
+   "message": []
+  },
+  {
+   "language": "rust-checked",
+   "mistake": "overflow",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17908650) panicked at rust-checked-overflow.txt:5:9:",
+    "attempt to add with overflow",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ]
+  },
+  {
+   "language": "rust",
+   "mistake": "overflow",
+   "outcome": "continued",
+   "status": 0,
+   "kept_output": true,
+   "result": "-9223372036854775808",
+   "message": []
+  },
+  {
+   "language": "python",
+   "mistake": "overflow",
+   "outcome": "continued",
+   "status": 0,
+   "kept_output": true,
+   "result": "9223372036854775808",
+   "message": []
+  },
+  {
+   "language": "mend",
+   "mistake": "division",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "trap: division by zero at 3:7"
+   ]
+  },
+  {
+   "language": "c",
+   "mistake": "division",
+   "outcome": "continued",
+   "status": 0,
+   "kept_output": true,
+   "result": "0",
+   "message": []
+  },
+  {
+   "language": "rust-checked",
+   "mistake": "division",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17909090) panicked at rust-checked-division.txt:5:16:",
+    "attempt to divide by zero",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ]
+  },
+  {
+   "language": "rust",
+   "mistake": "division",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17909216) panicked at rust-division.txt:5:16:",
+    "attempt to divide by zero",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ]
+  },
+  {
+   "language": "python",
+   "mistake": "division",
+   "outcome": "stopped with a message",
+   "status": 1,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "Traceback (most recent call last):",
+    "...",
+    "ZeroDivisionError: integer division or modulo by zero"
+   ]
+  },
+  {
+   "language": "mend",
+   "mistake": "index",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "trap: index out of range at 3:7"
+   ]
+  },
+  {
+   "language": "c",
+   "mistake": "index",
+   "outcome": "continued",
+   "status": 0,
+   "kept_output": true,
+   "result": "120259084288",
+   "message": []
+  },
+  {
+   "language": "rust-checked",
+   "mistake": "index",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17909450) panicked at rust-checked-index.txt:5:41:",
+    "index out of bounds: the len is 3 but the index is 5",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ]
+  },
+  {
+   "language": "rust",
+   "mistake": "index",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17909672) panicked at rust-index.txt:5:41:",
+    "index out of bounds: the len is 3 but the index is 5",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+   ]
+  },
+  {
+   "language": "python",
+   "mistake": "index",
+   "outcome": "stopped with a message",
+   "status": 1,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "Traceback (most recent call last):",
+    "...",
+    "IndexError: list index out of range"
+   ]
+  },
+  {
+   "language": "mend",
+   "mistake": "recursion",
+   "outcome": "stopped with a message",
+   "status": 101,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "trap: too many nested calls at 1:33"
+   ]
+  },
+  {
+   "language": "c",
+   "mistake": "recursion",
+   "outcome": "killed without a message",
+   "status": -11,
+   "kept_output": true,
+   "result": null,
+   "message": []
+  },
+  {
+   "language": "rust-checked",
+   "mistake": "recursion",
+   "outcome": "stopped with a message",
+   "status": -6,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17909930) has overflowed its stack",
+    "fatal runtime error: stack overflow, aborting"
+   ]
+  },
+  {
+   "language": "rust",
+   "mistake": "recursion",
+   "outcome": "stopped with a message",
+   "status": -6,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "thread 'main' (17910161) has overflowed its stack",
+    "fatal runtime error: stack overflow, aborting"
+   ]
+  },
+  {
+   "language": "python",
+   "mistake": "recursion",
+   "outcome": "stopped with a message",
+   "status": 1,
+   "kept_output": true,
+   "result": null,
+   "message": [
+    "Traceback (most recent call last):",
+    "...",
+    "RecursionError: maximum recursion depth exceeded"
+   ]
+  }
+ ]
+}

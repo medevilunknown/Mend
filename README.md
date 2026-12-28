@@ -76,7 +76,8 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | --- | --- | --- |
 | [Where did 16 MiB go?](experiments/001) | Removing one temporary array saved 16 MiB of peak memory and 32 bytes of executable | [30 Linux runs](experiments/001/results.csv) |
 | [Can a tool find a hidden allocation?](experiments/002) | A prototype that reads C names the calls that lead to it, and says when it cannot know | [Verdicts compared with clang and counted allocations](experiments/002/results.csv) |
-| [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs within 1% of C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
+| [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
+| [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has no library, heap or packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 
 Each one is a small test on one kind of machine. The pages list the limits. If you get a different result, [report a replication](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).
 

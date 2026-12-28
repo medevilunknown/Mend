@@ -32,12 +32,13 @@ FOOTER = [
     ('Anvil', [('Overview', '/anvil/'), ('Architecture', '/anvil/architecture/'),
                ('Compiler explorer', '/playground/#ir'), ('Source', 'https://github.com/medevilunknown/ANVIL')]),
     ('Work', [('Notes', '/blog/'), ('Experiments', '/experiments/'), ('Research', '/research/'),
-              ('Benchmarks', '/benchmarks/')]),
+              ('Benchmarks', '/benchmarks/'), ('Scorecard', '/scorecard/')]),
     ('Project', [('Roadmap', '/roadmap/'), ('Ecosystem', '/mend/ecosystem/'), ('Changelog', '/changelog/'), ('Brand', '/brand/'),
                  ('Issues', 'https://github.com/medevilunknown/Mend/issues')]),
 ]
 # Repository documents published as pages, and where links to them should go.
-DOCS = {'docs/SPEC.md': '/mend/docs/', 'docs/RESEARCH.md': '/research/',
+DOCS = {'docs/SCORECARD.md': '/scorecard/', 'docs/SPEC.md': '/mend/docs/',
+        'docs/RESEARCH.md': '/research/',
         'docs/rfcs/0001-resource-contracts.md': '/research/resource-contracts/',
         'docs/rfcs/0002-arrays-and-structures.md': '/research/arrays-and-structures/'}
 # Published before this generator existed. The HTML files stay as they were written.
@@ -203,16 +204,18 @@ def entries(items):
         f'<p>{a["description"]}</p></div></a>' for a in items) + '</div>'
 
 
-def benchmark():
-    """Bars and a table from the newest recorded Mend Bench result."""
-    path = sorted((ROOT / 'bench/results').glob('*.json'))[-1]
+def benchmark(name):
+    """Bars from a recorded Mend Bench result. Python would flatten the others, so it stays in tables."""
+    path = ROOT / f'bench/results/{name}.json'
     data = json.loads(path.read_text())
-    names = {'mend': 'Mend', 'c-checked': 'C, checked', 'c': 'C, unchecked'}
+    names = {'mend': 'Mend', 'c-checked': 'C, checked', 'c': 'C, unchecked',
+             'rust-checked': 'Rust, checked', 'rust': 'Rust, default'}
     metrics = {'cpu_ms': ('CPU time', 'ms'), 'peak_rss_kib': ('Peak memory', 'KiB'), 'binary_bytes': ('Executable', 'bytes')}
     buttons = ''.join(f'<button type="button" data-metric="{m}" aria-pressed="{str(m == "cpu_ms").lower()}">{label}</button>'
                       for m, (label, _) in metrics.items())
     groups = ''
     for workload, variants in data['medians'].items():
+        variants = {v: values for v, values in variants.items() if v in names}
         top = max(v['cpu_ms'] for v in variants.values())
         groups += f'<div class="group"><h3>{workload}</h3>' + ''.join(
             f'<div class="bar {v}" ' + ' '.join(f'data-{m.replace("_", "-")}="{values[m]:g}"' for m in metrics)
@@ -247,7 +250,8 @@ def first_function_ir(path):
 def build():
     """Return every generated file as {path relative to blog/: bytes}."""
     notes, files = articles(), {}
-    values = {'latest': entries(notes[:3]), 'notes': entries(notes), 'benchmark': benchmark(),
+    values = {'latest': entries(notes[:3]), 'notes': entries(notes), 'benchmark': benchmark('2026-12-28-m2-languages'),
+              'overflow_benchmark': benchmark('2026-12-27-m2'),
               'knot': KNOT, 'anvil': ANVIL,
               'ir': '<pre tabindex="0"><code>' + html.escape(first_function_ir(SITE / 'pages/index.md'), quote=False) + '</code></pre>',
               'icons': ''.join(f'<li><img src="/brand/icons/{p.name}" alt="" width="24" height="24">{p.stem}</li>'

@@ -19,6 +19,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 **Mend**
 
 - The specification and the VS Code colours cover arrays
+- A [scorecard](/scorecard/) against C, Rust, Python and Blood, with a sieve as the fourth benchmark
 
 ## 27 December 2026
 
