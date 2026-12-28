@@ -59,6 +59,8 @@ Read it from top to bottom and you have the whole way from the promise to the ca
 | `arithmetic` | uses an operator that can stop the program, such as `+` or `/` |
 | `recursion` | starts a chain of calls that can come back to a function already in it |
 
+*Update, 28 December:* there is a fourth, [`copy`](/one-line.html).
+
 You can list several: `@deny(io, recursion)`.
 
 ## How it knows

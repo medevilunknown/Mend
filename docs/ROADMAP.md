@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Copies as an effect.** `@deny(copy)` rules out hidden copies of arrays and structures, as proposed in [RFC 0002](rfcs/0002-arrays-and-structures.md). *Finished when* the compiler names each copy with its size, and Mend Bench has a program with structures.
+1. **Changing in place.** A function that changes a large value has to return a new one, which costs a copy. Lending a variable to a call would avoid it, see question 1 of [RFC 0002](rfcs/0002-arrays-and-structures.md#open-questions). *Finished when* an in-place sort passes `@deny(copy)`, and Mend Bench has a program with structures.
 
 **Next**
 
@@ -21,6 +21,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
+- **Copies as an effect.** `@deny(copy)` rules out hidden copies of arrays and structures. The error gives the size and the way there.
 - **Structures.** Fixed size, no heap, inside arrays and the other way round. They are values: changing one never changes another.
 - **Arrays.** Fixed size, with every index checked. A wrong one stops the program with its position. Passing an array to a function copies nothing.
 - **Effects through calls.** Anvil reports whether each function can print, use checked arithmetic or recurse, and through which calls. The tests compare the claims with what programs do.

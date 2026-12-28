@@ -1,8 +1,8 @@
 # RFC 0002 · Arrays and structures
 
-Status: Draft, implemented in part · Date: 2026-12-28
+Status: Draft, implemented · Date: 2026-12-28
 
-Arrays work since [Anvil #20](https://github.com/medevilunknown/ANVIL/pull/20), structures and nesting since [Anvil #21](https://github.com/medevilunknown/ANVIL/pull/21). The specification has the rules for [arrays](../SPEC.md#arrays) and [structures](../SPEC.md#structures). The `copy` effect is not implemented. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
+Arrays work since [Anvil #20](https://github.com/medevilunknown/ANVIL/pull/20), structures and nesting since [Anvil #21](https://github.com/medevilunknown/ANVIL/pull/21). The specification has the rules for [arrays](../SPEC.md#arrays) and [structures](../SPEC.md#structures). The `copy` effect works since [Anvil #22](https://github.com/medevilunknown/ANVIL/pull/22). Every step is done, and the [open questions](#open-questions) remain. Comments are welcome in [issue 6](https://github.com/medevilunknown/Mend/issues/6).
 
 ## Problem
 
@@ -97,6 +97,8 @@ fn step(board: [4096 of i64]) -> i64 { ... }
 
 A function has the effect if it, or anything it calls, copies an existing array or structure. `anvil effects` also shows the size: `copy of 32768 bytes at 7:13`. Creating a value, passing it and reading one `i64` out of it are not copies.
 
+*Changed while building it:* `a = f(a)` also copies. The new value is finished elsewhere, because `f` still reads the old one. This proposal did not list that copy, and leaving it out would make the promise untrue. So it counts, and the error gives the reason. `a = f(b)` makes the value directly in `a` and copies nothing.
+
 The rule describes the source, not what the optimizer makes of it. That matches decision 004: a promise should not depend on the optimization level.
 
 ### Layout
@@ -156,5 +158,5 @@ Each step lands in both Anvil versions with corpus programs and generated tests.
 
 1. Arrays of `i64` and `bool`, index checks, passing by address, and the larger stack check. *Done, also for `str`*
 2. Structures and nesting. *Done*
-3. The `copy` effect
+3. The `copy` effect. *Done*
 4. The sieve in Mend Bench, against C with and without checks. *Done early, see the [scorecard](../SCORECARD.md#speed)*

@@ -58,6 +58,7 @@ score.mend:14:5: note: capped prints
 <p>Read it from top to bottom and you have the whole way from the promise to the cause.</p>
 <h2 id="three-things-to-rule-out">Three things to rule out</h2>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Name</th><th>The function never</th></tr></thead><tbody><tr><td><code>io</code></td><td>prints</td></tr><tr><td><code>arithmetic</code></td><td>uses an operator that can stop the program, such as <code>+</code> or <code>/</code></td></tr><tr><td><code>recursion</code></td><td>starts a chain of calls that can come back to a function already in it</td></tr></tbody></table></div>
+<p><em>Update, 28 December:</em> there is a fourth, <a href="/one-line.html"><code>copy</code></a>.</p>
 <p>You can list several: <code>@deny(io, recursion)</code>.</p>
 <h2 id="how-it-knows">How it knows</h2>
 <p>The compiler notes what each function does itself. Then it passes that on to the callers, and to their callers, until nothing changes. It never runs your program or guesses which way an <code>if</code> will go.</p>

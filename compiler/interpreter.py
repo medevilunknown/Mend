@@ -81,12 +81,12 @@ class Interpreter:
         for node in block.statements:
             if isinstance(node, (ast.Let, ast.Assign)):
                 value = self.value(node.value, env)
-                env[node.binding] = _own(value)
+                env[node.binding] = self.own(value)
             elif isinstance(node, ast.AssignPlace):
                 place = node.place
                 whole = self.value(place.base, env)
                 part = self.element(place, whole, env) if isinstance(place, ast.Index) else place.name
-                whole[part] = _own(self.value(node.value, env))
+                whole[part] = self.own(self.value(node.value, env))
             elif isinstance(node, ast.Print):
                 value = self.value(node.value, env)
                 if isinstance(value, bool):
@@ -158,6 +158,10 @@ class Interpreter:
             self.trap('index out of range', node)
         return index
 
+    def own(self, value):
+        """The value for a binding to keep. Only a binding can be changed, so other uses can share."""
+        return _own(value)
+
     def fit(self, value, node):
         if not -2 ** 63 <= value < 2 ** 63:
             self.trap('integer overflow', node)
@@ -165,7 +169,7 @@ class Interpreter:
 
 
 def _own(value):
-    """A copy that shares no parts. Only a binding can be changed, so other uses can share."""
+    """A copy that shares no parts."""
     if isinstance(value, dict):
         return {name: _own(part) for name, part in value.items()}
     if isinstance(value, list):
