@@ -1,4 +1,5 @@
-// CHECKED stops on overflow, as Mend does. Otherwise overflow is undefined, as in ordinary C.
+// CHECKED stops on overflow and on an index outside an array, as Mend does.
+// Otherwise both are undefined, as in ordinary C.
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -10,8 +11,10 @@
 CHECK(ADD, __builtin_add_overflow)
 CHECK(SUB, __builtin_sub_overflow)
 CHECK(MUL, __builtin_mul_overflow)
+static inline int64_t AT(int64_t i, int64_t length) { if (i < 0 || i >= length) abort(); return i; }
 #else
 #define ADD(a, b) ((a) + (b))
 #define SUB(a, b) ((a) - (b))
 #define MUL(a, b) ((a) * (b))
+#define AT(i, length) (i)
 #endif
