@@ -73,6 +73,17 @@ class Editor(unittest.TestCase):
         # An unfinished contract must not swallow the function after it.
         self.assertTrue(re.match(rule['end'], 'fn main'))
 
+    def test_grammar_covers_calls_to_c(self):
+        grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())
+        rule = next(p for p in grammar['patterns'] if re.match(p.get('begin', '$^'), '@assume(no io)'))
+        self.assertTrue(re.match(rule['end'], 'extern "a.h"'))
+        self.assertTrue(any(re.fullmatch(p['match'], 'no') for p in rule['patterns']))
+        extern = next(p for p in grammar['patterns'] if re.match(p.get('match', '$^'), 'extern "stdlib.h" fn'))
+        self.assertEqual(extern['name'], 'keyword.declaration.extern.mend')
+        # The word is not reserved.
+        self.assertFalse(re.match(extern['match'], 'extern(3)'))
+        self.assertNotIn('extern', KEYWORDS)
+
     def test_manifest_files_exist(self):
         manifest = json.loads((self.folder / 'package.json').read_text())['contributes']
         language = manifest['languages'][0]

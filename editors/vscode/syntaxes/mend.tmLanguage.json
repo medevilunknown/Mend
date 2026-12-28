@@ -12,13 +12,15 @@
       ]
     },
     {
-      "begin": "@\\s*deny\\b", "end": "\\)|(?=\\bfn\\b)",
+      "begin": "@\\s*(?:deny|assume)\\b", "end": "\\)|(?=\\b(?:fn|extern)\\b)",
       "beginCaptures": {"0": {"name": "storage.modifier.contract.mend"}},
       "patterns": [
         {"name": "constant.language.effect.mend", "match": "\\b(io|arithmetic|recursion|copy)\\b"},
+        {"name": "keyword.other.no.mend", "match": "\\bno\\b"},
         {"name": "comment.line.double-slash.mend", "match": "//.*$"}
       ]
     },
+    {"name": "keyword.declaration.extern.mend", "match": "\\bextern\\b(?=\\s*\")"},
     {
       "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z_0-9]*)",
       "captures": {"1": {"name": "keyword.declaration.function.mend"}, "2": {"name": "entity.name.function.mend"}}

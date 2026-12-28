@@ -64,8 +64,9 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | Functions, recursion, `if`, `while`, `return` | Floats, enumerations |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
 | `i64`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | Modules, packages, a standard library |
-| Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to C and other languages |
+| Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
 | `@deny` for printing, checked arithmetic, recursion and hidden copies | Contracts about allocation or waiting |
+| [Calls to C](docs/SPEC.md#calling-c) with numbers, compared with the header. Experimental | Arrays and text as arguments of C functions |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.

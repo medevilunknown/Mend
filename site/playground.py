@@ -23,7 +23,14 @@ def execute(text, view):
         if view == 'map':
             graph = effects.to_graph(*anvil.unchecked(program))
             broken = len(graph['errors'])
+            open_ended = sum(error['code'] == 'E0401' for error in graph['errors'])
             note = f'{broken} broken promise{"s" * (broken != 1)}' if broken else 'Every promise holds'
+            if broken and broken == open_ended:
+                note = f'{broken} promise{"s depend" if broken != 1 else " depends"} on what a C function does, which nobody has said'
+            for effect in (e for f in graph['functions'] for e in f['effects'] if e['effect'] == effects.UNKNOWN):
+                effect['effect'] = 'call C'
+            if any(d['result'] == 'trusted' for f in graph['functions'] for d in f['denies']) and not broken:
+                note = 'Every promise holds, if what is assumed about C is true'
             if not any(f['denies'] for f in graph['functions']):
                 note = 'This program promises nothing'
             return '', bool(broken), note, json.dumps(graph)
@@ -38,5 +45,8 @@ def execute(text, view):
         return error.render(), True, 'Rejected by the compiler', None
     except interpreter.Trap as trap:
         return shown() + str(trap), True, 'Stopped with status 101', None
+    except interpreter.Foreign as call:
+        name = str(call).split(' ')[0]
+        return shown(), True, f'{name} is a C function, which the playground cannot call. Use anvil run', None
     except (interpreter.LimitReached, RecursionError):
         return shown(), True, 'Too many nested calls for the browser interpreter', None
