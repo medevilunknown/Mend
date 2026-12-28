@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0003 · Changing in place · Mend and Anvil</title>
+<meta name="description" content="RFC 0003 · Changing in place, from the Mend repository.">
+<meta property="og:title" content="RFC 0003 · Changing in place">
+<meta property="og:description" content="RFC 0003 · Changing in place, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0003-changing-in-place">RFC 0003 · Changing in place</h1>
+<p>Status: Draft · Date: 2026-12-28</p>
+<p>This answers question 1 of <a href="/research/arrays-and-structures/#open-questions">RFC 0002</a>. A version for both Anvil compilers is being tested. It is not part of the language yet.</p>
+<h2 id="problem">Problem</h2>
+<p>A function cannot change an array that belongs to its caller. It has to return a new one:</p>
+<pre tabindex="0" data-language="rust"><code>board = step(board)</code></pre>
+<p>If the new board is made from the old one, this copies the whole board, even to change one number. Sorting, filling a table and updating a game all have this problem. <code>@deny(copy)</code> shows where it happens, but today the only way around it is to put everything in one function.</p>
+<h2 id="proposal">Proposal</h2>
+<p>A parameter can be marked <code>mut</code>. The caller lends a variable to it, and says so too:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(copy)
+<i class="key">fn</i> swap(<i class="key">mut</i> a: [<i class="num">6</i> <i class="key">of</i> <i class="type">i64</i>], i: <i class="type">i64</i>, k: <i class="type">i64</i>) {
+    <i class="key">let</i> old = a[i]
+    a[i] = a[k]
+    a[k] = old
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> numbers = [<i class="num">5</i>, <i class="num">3</i>, <i class="num">9</i>, -<i class="num">1</i>, <i class="num">3</i>, <i class="num">0</i>]
+    swap(<i class="key">mut</i> numbers, <i class="num">0</i>, <i class="num">5</i>)
+    <i class="key">print</i>(numbers[<i class="num">0</i>])
+}</code></pre>
+<p>This prints <code>0</code>. Nothing is copied.</p>
+<ul><li><strong>What can be lent:</strong> a <code>let mut</code> variable, a <code>mut</code> parameter, or a part of one, such as <code>mut game.players[2]</code>. It must be an array or a structure. A function that computes a number returns it.</li><li><strong>How long:</strong> until the call returns. The function cannot keep it, because Mend has no references that could be stored.</li><li><strong>What the function can do:</strong> everything that is possible with a <code>let mut</code> variable, including <code>a = [6 of 0]</code> and lending it on to another function.</li><li><strong>Both sides say <code>mut</code>.</strong> Whoever reads <code>swap(mut numbers, 0, 5)</code> sees that <code>numbers</code> can change, without looking up <code>swap</code>.</li></ul>
+<h3 id="not-twice-in-one-call">Not twice in one call</h3>
+<p>If a call lends a variable, no other argument can lend it or pass it, or a part of it, as an array or a structure:</p>
+<pre tabindex="0" data-language="rust"><code>merge(<i class="key">mut</i> rows, rows)               <i class="note">// rejected</i>
+merge(<i class="key">mut</i> rows[<i class="num">0</i>], rows[<i class="num">1</i>])         <i class="note">// rejected, although the parts differ</i>
+show(rows, sort(<i class="key">mut</i> rows))          <i class="note">// rejected, sort changes rows before show gets it</i>
+set(<i class="key">mut</i> rows[<i class="num">0</i>], rows[<i class="num">1</i>][<i class="num">0</i>], <i class="num">5</i>)     <i class="note">// fine, rows[1][0] is a number and was read already</i></code></pre>
+<p>So a function never has two names for something that can change. A parameter without <code>mut</code> stays constant during the whole call, and passing it by address stays invisible. This is the reason for the rule, not a limit of the first version. The second example is such a limit, see question 1.</p>
+<h3 id="order">Order</h3>
+<p>Arguments are still evaluated from left to right. A number that was read before a change keeps its value: <code>a[0] + bump(mut a)</code> uses the old <code>a[0]</code>. In <code>a[bump(mut a)]</code> the index comes first, and the element is read after the change.</p>
+<p><code>a = f(mut a)</code> finishes the result elsewhere and then copies it, like <code>a = f(a)</code>. It has the effect <code>copy</code>.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>swap(numbers, 0, 5)</code></td><td>E0307, new: <code>swap changes this argument, write mut before it</code></td></tr><tr><td><code>swap([1, 2, 3, 4, 5, 6], 0, 5)</code></td><td>E0307: it needs a variable</td></tr><tr><td><code>print_all(mut numbers)</code> where the parameter has no <code>mut</code></td><td>E0307: remove <code>mut</code></td></tr><tr><td><code>fn next(mut n: i64)</code></td><td>E0307: return the new value instead</td></tr><tr><td><code>swap(mut fixed, 0, 5)</code> where <code>fixed</code> is not <code>let mut</code></td><td>E0302</td></tr><tr><td><code>merge(mut rows, rows)</code></td><td>E0308, new: <code>rows is lent here and used by another argument</code></td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Memory and time:</strong> none at a call. It passes one address, as every array parameter does already. An experiment will compare it with returning a copy.</li><li><strong>Compile time:</strong> a walk over the arguments of calls that lend something. Not measured.</li><li><strong>Readers</strong> learn that <code>mut</code> in a call means "this can change".</li><li><strong>Existing programs</strong> keep their meaning. <code>mut</code> is already reserved.</li><li><strong>Effects:</strong> a function that changes what it was lent has no effect for that. Its signature says so, and a caller cannot miss it.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> Every program with a large value pays for a copy or becomes one long function.</li><li><strong>Let the compiler remove the copy</strong> when it can. Then a small edit brings the copy back and nobody is told. <code>@deny(copy)</code> would depend on the optimizer.</li><li><strong>References as values,</strong> as in Rust. They can also be stored and returned, and need lifetimes to be safe. That belongs with ownership.</li><li><strong><code>inout</code>, as in Swift.</strong> Close to this proposal: the caller writes <code>&amp;a</code>, and Swift <a href="https://docs.swift.org/swift-book/documentation/the-swift-programming-language/memorysafety/">also forbids overlapping access</a>. Mend uses the word it already has.</li><li><strong>Pointers, as in C.</strong> Two pointers can point to the same data, and nothing says so.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Two different parts at once.</strong> <code>merge(mut rows[0], rows[1])</code> is safe, because both indexes are literals and differ. Fields with different names are safe too. Should the compiler accept what it can see, or is one simple rule better?</li><li><strong>Must the caller write <code>mut</code>?</strong> It is more to type and makes the change visible. A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could show whether people miss it or find it noisy.</li><li><strong>Can the C compiler use the rule?</strong> No two parameters overlap if one can change, which is what <code>restrict</code> promises in C. That might make some loops faster and needs a measurement.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li>Both Anvil versions, with corpus programs, and generated programs that lend.</li><li>A comparison with returning a copy, and an in-place sort that passes <code>@deny(copy)</code>.</li><li>A program with structures in Mend Bench.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0003-changing-in-place.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
