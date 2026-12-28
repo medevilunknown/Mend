@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0004 · Calling C · Mend and Anvil</title>
+<meta name="description" content="RFC 0004 · Calling C, from the Mend repository.">
+<meta property="og:title" content="RFC 0004 · Calling C">
+<meta property="og:description" content="RFC 0004 · Calling C, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0004-calling-c">RFC 0004 · Calling C</h1>
+<p>Status: Draft · Date: 2026-12-28</p>
+<p>This fills in the part of <a href="/research/resource-contracts/">RFC 0001</a> about foreign functions. Nothing here is in the language yet.</p>
+<h2 id="problem">Problem</h2>
+<p>Mend can print, and that is all it can do outside its own memory. It cannot read the time, open a file or use a library that exists. Almost every such library can be called from C.</p>
+<p>A call to C also breaks two things that Mend is built on. The compiler cannot see what the function does, so <code>@deny</code> has no answer. And C trusts whoever declares a function. We declared a C function that takes a 32-bit number as if it took a 64-bit one, and passed 5,000,000,000. It returned 705,032,703. Neither clang nor gcc gave a warning.</p>
+<h2 id="proposal">Proposal</h2>
+<pre tabindex="0" data-language="rust"><code>extern <i class="text">"stdlib.h"</i> <i class="key">fn</i> labs(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
+
+<i class="key">@assume</i>(no io)
+extern <i class="text">"stats.h"</i> <i class="key">fn</i> stats_sum(numbers: [<i class="num">1000</i> <i class="key">of</i> <i class="type">i64</i>], count: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
+
+<i class="key">@deny</i>(io)
+<i class="key">fn</i> total(numbers: [<i class="num">1000</i> <i class="key">of</i> <i class="type">i64</i>]) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> stats_sum(numbers, numbers.len)
+}</code></pre>
+<h3 id="the-header-is-checked">The header is checked</h3>
+<p>The name of the header is part of the declaration. Anvil writes a small C file that includes it, with one function for each declaration that only calls the real one. The C compiler then compares both sides, with warnings about lost values turned into errors.</p>
+<p>We tried this by hand with clang 21 and gcc 15. Both refuse a narrower number, a wrong number of arguments, an array of another type, an array that C may change but Mend does not lend, and a result without a sign.</p>
+<p>This proves that the types fit. It cannot prove that <code>count</code> is the right length.</p>
+<h3 id="what-can-be-passed">What can be passed</h3>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Mend</th><th>C</th></tr></thead><tbody><tr><td><code>i64</code></td><td><code>int64_t</code>, or a type that holds every value of it. A result can be any type that fits in <code>int64_t</code></td></tr><tr><td><code>bool</code></td><td><code>bool</code></td></tr><tr><td><code>[N of i64]</code></td><td><code>const int64_t *</code></td></tr><tr><td><code>mut a: [N of i64]</code>, <a href="/research/changing-in-place/">lent</a></td><td><code>int64_t *</code></td></tr></tbody></table></div>
+<p>Text, structures, pointers that C returns and functions that C calls back come later. C must not keep the address of an array after the call returns. Nothing checks that.</p>
+<h3 id="effects">Effects</h3>
+<p>The compiler does not know what a foreign function does. So any <code>@deny</code> on the way to it fails, unless its declaration makes a claim:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Result</th><th>When</th><th>Build</th></tr></thead><tbody><tr><td>Verified</td><td>No foreign function is reachable, and no denied effect</td><td>Passes</td></tr><tr><td>Trusted</td><td>Every foreign function that is reachable has an <code>@assume</code> for the denied effect</td><td>Passes. <code>anvil effects</code> lists the claims</td></tr><tr><td>Unknown</td><td>One has no such claim</td><td>Fails with a new error, E0401, and the way there</td></tr><tr><td>Violated</td><td>A denied effect is reachable in Mend code</td><td>Fails with E0400, as today</td></tr></tbody></table></div>
+<p><code>@assume</code> is only allowed on <code>extern fn</code>. A Mend function is checked, so there is nothing to assume.</p>
+<h3 id="claims-are-tested">Claims are tested</h3>
+<p>A test build watches each call that claims <code>no io</code>. It points standard output and standard error at an empty file for the length of the call and then looks whether something was written. If so, the program stops and names the function.</p>
+<p>We tried this in C. It caught <code>printf</code> and a direct <code>write</code>, and added about 1.7 µs to each call on an M2.</p>
+<p>It does not see everything:</p>
+<ul><li>Writing to another file or to the network is not noticed.</li><li>Only calls that happen are tested. The report has to say how many: "held in 40,000 calls".</li><li>Output from another thread in the same moment would be blamed on the call.</li><li><code>arithmetic</code>, <code>recursion</code> and <code>copy</code> cannot be watched like this. A claim about them stays untested, and the report says so.</li></ul>
+<h3 id="building">Building</h3>
+<p><code>anvil build program.mend --with stats.c --lib m</code> compiles C files and links libraries. The compiler does not read these names from the source. A program that you download cannot choose what gets linked.</p>
+<p>The interpreter and the playground cannot call C. They stop with an error that names the function.</p>
+<h2 id="what-stays-safe">What stays safe</h2>
+<p>A program without <code>extern</code> keeps every promise of the <a href="/mend/docs/">specification</a>. With it, C code can write anywhere, use up the stack or end the process. No check in Mend can prevent that. <code>anvil effects</code> therefore lists every foreign function that a program can reach.</p>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Run time:</strong> one extra call at most, which the C compiler can often remove. Not measured.</li><li><strong>Compile time:</strong> the headers have to be read. Not measured.</li><li><strong>Testing Anvil:</strong> generated programs are compared with the interpreter, and that does not work for foreign calls. They need tests of their own.</li><li><strong>Readers</strong> learn <code>extern</code>, <code>@assume</code> and the difference between unknown and violated.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> Then each thing a program needs has to be built into Mend.</li><li><strong>Declare without a header.</strong> Shorter, and <a href="https://doc.rust-lang.org/reference/items/external-blocks.html">how Rust does it</a>. A wrong declaration is not noticed, as in the example at the top. Rust marks such blocks <code>unsafe</code> for this reason.</li><li><strong>Read the header and create the declarations.</strong> Zig and <a href="https://go.dev/wiki/cgo">cgo</a> do this. It saves writing, but the compiler has to understand C.</li><li><strong>Mark each call <code>unsafe</code>.</strong> It shows where the risk is, but not what the function does. An <code>@assume</code> says that, and part of it can be tested.</li><li><strong>A list of allowed symbols.</strong> <a href="https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/ffi.md">Blood asks for one</a>, and packages need permission to call C. That is worth another look when Mend has packages.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Is <code>no io</code> the right claim?</strong> For a C function people will mean "touches nothing outside", and the test only sees standard output and standard error. A narrower name might be more honest.</li><li><strong>How are smaller C types written?</strong> Many C functions take an <code>int</code>. Rejecting them all is safe and annoying. A checked conversion could stop the program if the number does not fit.</li><li><strong>Text.</strong> Mend's text can contain a zero byte, and C ends text at the first one. Copy, check or refuse?</li><li><strong>Should <code>alloc</code> come with this?</strong> C is the only place where a Mend program could allocate today, and a test build could count calls to <code>malloc</code>. That would make the first real <code>@deny(alloc)</code>.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li><code>extern fn</code> with numbers, <code>--with</code> and <code>--lib</code>, in both Anvil versions.</li><li>Unknown and trusted results, <code>@assume</code>, and E0401.</li><li>Test builds that watch the claims. <em>Finished when</em> a false <code>@assume(no io)</code> is caught.</li><li>Arrays, and one example that uses a real library.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0004-calling-c.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
