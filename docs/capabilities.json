@@ -74,27 +74,28 @@
    "description": "Structures as values",
    "category": "language",
    "repository": "ANVIL",
-   "status": "TESTED",
+   "status": "BENCHMARKED",
    "depends_on": [
     "language.arrays"
    ],
    "specification": "EXPERIMENTAL",
    "implementation": "TESTED",
    "tests": "TESTED",
-   "benchmarks": null,
+   "benchmarks": "BENCHMARKED",
    "documentation": "IMPLEMENTED",
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0002-arrays-and-structures.md",
-    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py",
+    "bench/results/2026-12-28-m2-particles.csv"
    ],
    "limitations": [
     "No comparison, printing or methods"
    ],
    "remaining": [
-    "A benchmark with structures"
+    "Comparison and printing"
    ],
-   "next_action": "Add a program with structures to Mend Bench"
+   "next_action": "Write an RFC, with printing and comparison rules"
   },
   {
    "id": "language.lending",
@@ -114,16 +115,16 @@
     "docs/SPEC.md",
     "docs/rfcs/0003-changing-in-place.md",
     "experiments/005/results-m2.csv",
-    "https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/lend_sort.mend"
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/lend_sort.mend",
+    "bench/results/2026-12-28-m2-particles.csv"
    ],
    "limitations": [
-    "Two different parts of one variable cannot be used in the same call",
-    "Measured with one program on one laptop"
+    "Two different parts of one variable cannot be used in the same call"
    ],
    "remaining": [
-    "A benchmark with structures"
+    "Two different parts at once, if people miss it"
    ],
-   "next_action": "Add a program with structures to Mend Bench"
+   "next_action": "Watch for it in the usability sessions"
   },
   {
    "id": "language.floats",
@@ -591,16 +592,16 @@
    "evidence": [
     "docs/BENCHMARKS.md",
     "docs/SCORECARD.md",
-    "bench/results/2026-12-28-m2-languages.csv"
+    "bench/results/2026-12-28-m2-languages.csv",
+    "bench/results/2026-12-28-m2-particles.csv"
    ],
    "limitations": [
     "One laptop that was not idle",
-    "Four small loops"
+    "Five small loops"
    ],
    "remaining": [
     "Linux on x86-64",
-    "An idle machine",
-    "Programs with structures"
+    "An idle machine"
    ],
    "next_action": "Repeat it on Linux"
   },

@@ -152,7 +152,9 @@ class Workloads(unittest.TestCase):
 
     def test_scorecard_matches_the_recorded_results(self):
         text = (ROOT / 'docs/SCORECARD.md').read_text(encoding='utf8')
-        medians = json.loads((ROOT / 'bench/results/2026-12-28-m2-languages.json').read_text())['medians']
+        medians = {}
+        for name in ('languages', 'particles'):
+            medians.update(json.loads((ROOT / f'bench/results/2026-12-28-m2-{name}.json').read_text())['medians'])
         for metric, digits in (('cpu_ms', 1), ('peak_rss_kib', 0), ('binary_bytes', 0)):
             for workload, variants in medians.items():
                 values = [variants[v][metric] for v in ('mend', 'c-checked', 'c', 'rust-checked', 'rust', 'python')]

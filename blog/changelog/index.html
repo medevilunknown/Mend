@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="28-december-2026">28 December 2026</h2>
+<p><strong>Mend</strong></p>
+<ul><li>A fifth <a href="/benchmarks/">benchmark</a> moves 1,000 particles, each a structure that is changed in place</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/26">pull request 26</a></p>
 <ul><li>A function can <a href="/mend/docs/#lending">change an array or structure</a> that its caller lends: <code>fn sort(mut a: [6 of i64])</code>, called as <code>sort(mut table)</code></li><li>If a call lends a variable, no other argument can use it. The new errors are E0307 and E0308</li></ul>
 <p><strong>Mend</strong></p>
