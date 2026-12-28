@@ -102,8 +102,9 @@ class Checker:
         self.effects(function.assume, 'assumed')
         names = {}
         for param in function.params:
-            if self.annotation(param.type) not in ('i64', 'bool', None):
-                self.fail('E0309', param.type.span, f'only i64 and bool can be passed to C so far, found {param.type.ty}')
+            ty = self.annotation(param.type)
+            if ty not in ('i64', 'bool', None) and (split_array(ty) or (0, ''))[1] != 'i64':
+                self.fail('E0309', param.type.span, f'only i64, bool and arrays of i64 can be passed to C so far, found {ty}')
             self.lendable(param)
             if param.name in names:
                 self.fail('E0201', _name_span(param), f'duplicate binding {param.name}',
