@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="28-december-2026">28 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/27">pull request 27</a> and <a href="https://github.com/medevilunknown/ANVIL/pull/28">28</a></p>
+<ul><li>A program can <a href="/mend/docs/#calling-c">call C functions</a> with numbers: <code>extern &quot;stdlib.h&quot; fn labs(n: i64) -&gt; i64</code>. The C compiler compares the declaration with the header</li><li><code>--with FILE.c</code> and <code>--lib NAME</code> add C code to <code>run</code> and <code>build</code></li><li>A promise that depends on a C function needs your word for it, as in <code>@assume(no io)</code>. Without that, the new error E0401 shows the way to the function. Nothing tests the claim yet</li><li>The playground cannot call C and says so</li></ul>
 <p><strong>Mend</strong></p>
 <ul><li>A fifth <a href="/benchmarks/">benchmark</a> moves 1,000 particles, each a structure that is changed in place</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/26">pull request 26</a></p>

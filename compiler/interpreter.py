@@ -21,6 +21,10 @@ class LimitReached(Exception):
     """A limit of this interpreter, not a language rule."""
 
 
+class Foreign(LimitReached):
+    """A call to C, which this interpreter cannot make."""
+
+
 class _Return(Exception):
     def __init__(self, value):
         self.value = value
@@ -66,6 +70,8 @@ class Interpreter:
         raise Trap('trap: %s at %d:%d' % (reason, *self.source.position(node.span.start)))
 
     def call(self, name, args):
+        if name not in self.functions:
+            raise Foreign(f'{name} is a C function, which the interpreter cannot call')
         function = self.functions[name]
         self.calls += 1
         if self.calls > MAX_CALLS:

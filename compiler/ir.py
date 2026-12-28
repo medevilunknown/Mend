@@ -14,6 +14,7 @@ fill     writes one value to every element. An array or structure is given by re
 copy     writes the array or structure of the second reference to the first
 
 A call that gives an array or structure takes the place for it as an extra last argument.
+foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'index': ('trap',),
+EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -81,7 +82,19 @@ class Struct:
 
 
 @dataclass
+class Extern:
+    """A C function."""
+    name: str
+    header: str
+    params: List[str]
+    result: Optional[str]
+    assumes: List[str]      # the effects that the program claims it does not have
+    span: Span              # of the name
+
+
+@dataclass
 class Module:
+    externs: List[Extern]
     structs: List[Struct]
     functions: List[Function]
     source: Source
@@ -93,16 +106,17 @@ class InvalidIR(Exception):
 
 def validate(module):
     functions = {f.name: f for f in module.functions}
-    if len(functions) != len(module.functions):
+    externs = {e.name: e for e in module.externs}
+    if len({**functions, **externs}) != len(module.functions) + len(module.externs):
         raise InvalidIR('function defined twice')
     structs = {s.name: s.fields for s in module.structs}
     for function in module.functions:
-        _Validator(function, functions, structs).run()
+        _Validator(function, functions, externs, structs).run()
 
 
 class _Validator:
-    def __init__(self, function, functions, structs):
-        self.function, self.functions, self.structs = function, functions, structs
+    def __init__(self, function, functions, externs, structs):
+        self.function, self.functions, self.externs, self.structs = function, functions, externs, structs
         self.types = {}
 
     def fail(self, index, message):
@@ -241,6 +255,10 @@ class _Validator:
             wanted, result = [_passed(s.ty) for s in callee.slots[:callee.params]], callee.result
             if is_composite(result):
                 wanted, result = wanted + [_passed(result)], None
+        elif op == 'foreign':
+            if item.imm not in self.externs:
+                self.fail(n, f'unknown C function {item.imm}')
+            wanted, result = self.externs[item.imm].params, self.externs[item.imm].result
         else:
             self.fail(n, f'unknown operation {op}')
         self.expect(n, f'{op} operand', args, wanted)
@@ -279,6 +297,9 @@ def to_text(module):
             return json.dumps(item.imm)
         return '' if item.imm is None else str(item.imm)
 
+    for e in module.externs:
+        claims = ' assumes ' + ', '.join(f'no {effect}' for effect in e.assumes) if e.assumes else ''
+        lines.append(f'extern "{e.header}" fn {e.name}({", ".join(e.params)}) -> {e.result or "unit"}{claims}')
     for s in module.structs:
         lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
@@ -304,7 +325,11 @@ def to_json(module):
     def named(slots):
         return [{'name': s.name, 'type': s.ty} for s in slots]
 
-    return {'schema': 'anvil-ir/0', 'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
+    return {'schema': 'anvil-ir/0', 'externs': [
+                {'name': e.name, 'header': e.header, 'params': e.params, 'result': e.result,
+                 'assumes': e.assumes, 'span': span(e.span)}
+                for e in module.externs],
+            'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
             'functions': [{
         'name': f.name, 'params': f.params, 'result': f.result, 'span': span(f.span),
         'slots': named(f.slots),

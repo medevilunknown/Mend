@@ -76,6 +76,14 @@ class Website(unittest.TestCase):
         spec.loader.exec_module(build)
         self.assertEqual(build.highlight('@deny(io)\nfn'), '<i class="key">@deny</i>(io)\n<i class="key">fn</i>')
 
+    def test_calls_to_c_are_coloured(self):
+        spec = importlib.util.spec_from_file_location('build', ROOT / 'site/build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        self.assertEqual(build.highlight('extern "a.h" fn f()'),
+                         '<i class="key">extern</i> <i class="text">"a.h"</i> <i class="key">fn</i> f()')
+        self.assertEqual(build.highlight('extern(3)'), 'extern(<i class="num">3</i>)')
+
     def test_array_types_are_coloured(self):
         spec = importlib.util.spec_from_file_location('build', ROOT / 'site/build.py')
         build = importlib.util.module_from_spec(spec)
@@ -116,6 +124,21 @@ class Website(unittest.TestCase):
                     self.assertEqual(failed, broken, note)
                     self.assertEqual(bool(graph), view == 'map')
                     self.assertTrue(shown or graph)
+
+    def test_playground_says_what_it_cannot_do_with_c(self):
+        execute = self.playground()
+        text = ('@assume(no io)\nextern "stdlib.h" fn labs(n: i64) -> i64\n@deny(io)\nfn size(n: i64) -> i64 { return labs(n) }\n'
+                'fn main() { print("before") print(size(-3)) }\n')
+        shown, failed, note, _ = execute(text, 'output')
+        self.assertEqual((shown, failed), ('before\n', True))
+        self.assertEqual(note, 'labs is a C function, which the playground cannot call. Use anvil run')
+        self.assertEqual(execute(text, 'map')[1:3], (False, 'Every promise holds, if what is assumed about C is true'))
+        self.assertIn('labs: no io', execute(text, 'effects')[0])
+        _, failed, note, graph = execute(text.split('\n', 1)[1], 'map')
+        self.assertEqual((failed, note), (True, '1 promise depends on what a C function does, which nobody has said'))
+        # The map writes "Can" in front of the name of an effect.
+        self.assertEqual({e['effect'] for f in json.loads(graph)['functions'] for e in f['effects']}, {'io', 'call C'})
+        self.assertIn('size denies io, but labs has no @assume(no io)', execute(text.split('\n', 1)[1], 'output')[0])
 
     def test_playground_rejects_a_broken_promise_until_it_is_fixed(self):
         execute = self.playground()

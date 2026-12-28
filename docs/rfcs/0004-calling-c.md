@@ -1,8 +1,10 @@
 # RFC 0004 · Calling C
 
-Status: Draft · Date: 2026-12-28
+Status: Draft, implemented in part · Date: 2026-12-28
 
-This fills in the part of [RFC 0001](0001-resource-contracts.md) about foreign functions. Nothing here is in the language yet.
+This fills in the part of [RFC 0001](0001-resource-contracts.md) about foreign functions. Anvil implements steps 1 and 2 of the [order of work](#order-of-work) since [4b42fc9](https://github.com/medevilunknown/ANVIL/commit/4b42fc9a822058052edfef1e684e2d59b7cdba3e53ebedcd884d373832dc73a5), and the [specification](../SPEC.md#calling-c) has the rules. Test builds and arrays are still a proposal.
+
+Building it showed two gaps in the comparison with the header. C turns every number into a `bool`, so 42 would have arrived as true. And a header with `int f();` accepts any arguments. Both are errors now.
 
 ## Problem
 

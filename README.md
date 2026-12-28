@@ -64,8 +64,9 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | Functions, recursion, `if`, `while`, `return` | Floats, enumerations |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
 | `i64`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | Modules, packages, a standard library |
-| Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to C and other languages |
+| Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
 | `@deny` for printing, checked arithmetic, recursion and hidden copies | Contracts about allocation or waiting |
+| [Calls to C](docs/SPEC.md#calling-c) with numbers, compared with the header. Experimental | Arrays and text as arguments of C functions |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.
@@ -90,7 +91,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/a3131759319947bea6c31b282c521bc129bbbd35bde6600722489fa7ed73c74d) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/4b42fc9a822058052edfef1e684e2d59b7cdba3e53ebedcd884d373832dc73a5) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

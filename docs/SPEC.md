@@ -19,9 +19,11 @@ fn let mut print if else while return true false struct
 ## Grammar
 
 ```text
-program    = ( structure | function )*
+program    = ( foreign | structure | function )*
+foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = "struct" name "{" param { "," param } [ "," ] "}"
-function   = [ contract ] "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ] block
+function   = [ contract ] signature block
+signature  = "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ]
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
 type       = "i64" | "bool" | "str" | name | "[" integer "of" type "]"
@@ -195,6 +197,39 @@ Making a value, passing or lending one to a function and reading an `i64`, `bool
 
 `arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
+## Calling C
+
+`extern` declares a C function. The text names the header that has it:
+
+```rust
+extern "stdlib.h" fn labs(n: i64) -> i64
+
+fn main() {
+    print(labs(3 - 10))
+}
+```
+
+This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters and results are `i64` or `bool`. `main` cannot be a C function.
+
+A program is rejected when it is built if the header does not have the function, or if the types do not fit:
+
+- The numbers of arguments must be the same. A header that leaves them open, as in `int f();`, is rejected.
+- An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, and a `bool` fits a C `bool` and every integer type.
+- A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `bool` must be a C `bool`.
+
+This compares the program with the header. It cannot tell whether the library was built from the same one, and it does not check the types of extra arguments for a function with `...`.
+
+A C function can do anything, so the rules for [traps](#evaluation), [memory](#memory-and-undefined-behaviour) and the stack do not cover it. An implementation may refuse to run C functions. The interpreter of Anvil and the playground do.
+
+Nobody knows what effects a C function has. `@assume` says what the program relies on:
+
+```rust
+@assume(no io, no recursion)
+extern "stdlib.h" fn labs(n: i64) -> i64
+```
+
+If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function. Nothing tests the claims yet.
+
 ## Evaluation
 
 Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In `a[i].x = value`, the place comes first, from left to right and with its index checks, then the value.
@@ -239,7 +274,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0203 | Duplicate function or structure, or the name of a built-in type |
 | E0204 | Missing or invalid `main` |
 | E0205 | Unknown type |
-| E0206 | Unknown or repeated effect in a contract |
+| E0206 | Unknown or repeated effect in `@deny` or `@assume` |
 | E0207 | Unknown field |
 | E0208 | A structure contains itself |
 | E0300 | Type mismatch |
@@ -251,10 +286,12 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0306 | An array length is not from 1 to 16777216, or a type is too large |
 | E0307 | `mut` is missing, not allowed or used with something that cannot be lent |
 | E0308 | A lent variable is used by another argument of the same call |
+| E0309 | A type that cannot be passed to C or returned from it |
 | E0400 | A function can reach an effect it denies |
+| E0401 | A function denies an effect and can reach a C function without a claim about it |
 
 ## Not in the language yet
 
-Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, arrays, text and structures as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

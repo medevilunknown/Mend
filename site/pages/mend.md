@@ -52,12 +52,14 @@ fn main() {
 
 `@deny(io)` says that `area` never prints, neither itself nor through anything it calls. If someone adds a `print` three calls away, the program no longer compiles, and the error lists the calls that lead to it. You can also deny `arithmetic`, the operators that can stop a program, `recursion`, and `copy`, the [hidden copies](/one-line.html) of arrays and structures. [An example that goes wrong](/promises.html)
 
+Mend can also [call C functions](/mend/docs/#calling-c) with numbers. The compiler cannot look into them, so a promise that depends on one needs your word for it: `@assume(no io)`. This is experimental.
+
 [Install Mend](/mend/install/) · [Learn the basics](/mend/learn/) · [Read the specification](/mend/docs/) · [Open the playground](/playground/)
 
 ## Proposed
 
-The same promise for allocation: a function that never allocates. Mend has no heap yet, so there is nothing to check. The [draft](/research/resource-contracts/) also covers calls to C code, which the compiler cannot look into. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
+The same promise for allocation: a function that never allocates. Mend has no heap yet, so there is nothing to check. We tested the idea on C code in [experiment 002](/hidden-allocation.html).
 
 ## Does not exist yet
 
-Floats, enumerations, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to other languages.
+Floats, enumerations, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to languages other than C.

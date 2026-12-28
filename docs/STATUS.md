@@ -5,8 +5,9 @@ Updated 2026-12-28. Mend is experimental and has no release. The [audit](AUDIT.m
 | Area | State |
 | --- | --- |
 | Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `bool`, `str`, arrays, structures and [lending](SPEC.md#lending) them to a function |
+| Calling C | [Experimental](SPEC.md#calling-c): `i64` and `bool` only. Declarations are compared with the header. Not in the playground |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
-| Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion` and `copy`. Allocation is a [draft RFC](rfcs/0001-resource-contracts.md) and a [research prototype for C](../experiments/002) |
+| Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion` and `copy`. C functions need a claim, [`@assume`](SPEC.md#calling-c), which nothing tests yet. Allocation is a [draft RFC](rfcs/0001-resource-contracts.md) and a [research prototype for C](../experiments/002) |
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |

@@ -224,23 +224,32 @@
    "description": "Calling C",
    "category": "language",
    "repository": "ANVIL",
-   "status": "RFC",
+   "status": "TESTED",
    "depends_on": [
     "contracts.deny"
    ],
-   "specification": "RFC",
-   "implementation": null,
-   "tests": null,
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": "RFC",
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/rfcs/0004-calling-c.md"
+    "docs/SPEC.md",
+    "docs/rfcs/0004-calling-c.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_foreign.py"
    ],
-   "limitations": [],
+   "limitations": [
+    "Only i64 and bool",
+    "The header is trusted",
+    "The stack a C function needs is not known",
+    "Claims about effects are not tested"
+   ],
    "remaining": [
-    "Everything"
+    "Test builds that watch the claims",
+    "Arrays, text and structures",
+    "An example with a real library"
    ],
-   "next_action": "Settle the open questions of RFC 0004"
+   "next_action": "Build the third step of RFC 0004"
   },
   {
    "id": "contracts.effects",
@@ -265,7 +274,7 @@
     "Reachable means that a path exists, not that a run takes it"
    ],
    "remaining": [
-    "Effects for allocation, waiting and foreign calls"
+    "Effects for allocation and waiting"
    ],
    "next_action": "Add effects together with the features that cause them"
   },
