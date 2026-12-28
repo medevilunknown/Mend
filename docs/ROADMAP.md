@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Fewer checks.** Remove overflow and bounds checks that are proven unnecessary. In [`wc`](../apps/wc) they are the largest part of the distance to C that Anvil can close. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
+1. **Fewer checks.** Remove overflow and bounds checks that are proven unnecessary. In [`wc`](../apps/wc) all checks together take a third of the time with clang. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
 
 **Next**
 

@@ -79,6 +79,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Can a tool find a hidden allocation?](experiments/002) | A prototype that reads C names the calls that lead to it, and says when it cannot know | [Verdicts compared with clang and counted allocations](experiments/002/results.csv) |
 | [What does one hidden copy cost?](experiments/004) | Little with clang, which removes it. 20 times the run time with gcc, in a program made to show it | [Every run](experiments/004/results-m2.csv) |
 | [What does changing in place save?](experiments/005) | A million changes to a board of 1,000 numbers: 1.4 ms when it is lent, 327 ms when a copy is returned. Made to show it | [Every run](experiments/005/results-m2.csv) |
+| [How fast is a small real program?](apps/wc) | `wc` in Mend takes 4.8 times as long as C with clang, 1.2 times with gcc, and half as long as Python | Every run with [clang](apps/wc/results-m2-clang.csv) and [gcc](apps/wc/results-m2-gcc.csv) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
 | [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has no library, heap or packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 

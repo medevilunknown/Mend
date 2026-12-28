@@ -1,0 +1,78 @@
+language,run,cpu_ms,peak_mb,system,machine,version
+C,1,33.11,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",1,102.33,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",1,58.73,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,1,106.67,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,1,139.31,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,1,293.02,10.6,Darwin,arm64,3.12.2
+Mend,1,155.60,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",2,102.27,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",2,60.88,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,2,107.49,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,2,138.65,4.0,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,2,292.98,10.1,Darwin,arm64,3.12.2
+Mend,2,157.31,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,2,32.12,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",3,58.55,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,3,106.34,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,3,140.03,4.0,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,3,291.34,10.1,Darwin,arm64,3.12.2
+Mend,3,161.89,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,3,34.84,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",3,101.36,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,4,107.41,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,4,139.12,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,4,288.47,10.2,Darwin,arm64,3.12.2
+Mend,4,156.73,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,4,32.46,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",4,100.62,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",4,59.02,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Go,5,139.23,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,5,290.67,10.1,Darwin,arm64,3.12.2
+Mend,5,157.21,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,5,32.02,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",5,102.40,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",5,57.58,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,5,111.90,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,6,294.07,10.3,Darwin,arm64,3.12.2
+Mend,6,156.61,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,6,32.48,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",6,102.04,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",6,58.81,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,6,107.75,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,6,139.52,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Mend,7,156.48,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,7,32.22,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",7,101.18,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",7,57.83,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,7,107.92,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,7,138.91,4.0,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,7,290.95,10.1,Darwin,arm64,3.12.2
+C,8,32.36,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",8,101.80,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",8,58.42,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,8,107.54,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,8,138.70,4.0,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,8,292.95,10.4,Darwin,arm64,3.12.2
+Mend,8,157.05,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",9,101.38,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",9,57.61,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,9,107.88,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,9,144.56,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,9,294.29,10.5,Darwin,arm64,3.12.2
+Mend,9,159.69,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,9,33.44,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",10,62.43,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,10,105.28,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,10,137.33,3.8,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,10,295.13,10.2,Darwin,arm64,3.12.2
+Mend,10,164.18,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,10,35.64,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",10,119.59,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,11,116.81,1.5,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Go,11,143.18,3.9,Darwin,arm64,go version go1.26.1 darwin/arm64
+Python,11,290.66,10.2,Darwin,arm64,3.12.2
+Mend,11,155.83,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,11,32.55,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",11,102.26,1.9,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"C, one byte at a time",11,58.01,1.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)

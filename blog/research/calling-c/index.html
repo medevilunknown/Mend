@@ -18,8 +18,8 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="rfc-0004-calling-c">RFC 0004 · Calling C</h1>
-<p>Status: Draft, implemented in part · Date: 2026-12-28</p>
-<p>This fills in the part of <a href="/research/resource-contracts/">RFC 0001</a> about foreign functions. Anvil implements steps 1 and 2 of the <a href="#order-of-work">order of work</a> since <a href="https://github.com/medevilunknown/ANVIL/commit/4b42fc9a822058052edfef1e684e2d59b7cdba3e53ebedcd884d373832dc73a5">4b42fc9</a>, and the <a href="/mend/docs/#calling-c">specification</a> has the rules. Test builds and arrays are still a proposal.</p>
+<p>Status: Draft, implemented · Date: 2026-12-28</p>
+<p>This fills in the part of <a href="/research/resource-contracts/">RFC 0001</a> about foreign functions. Anvil implements every step of the <a href="#order-of-work">order of work</a> since <a href="https://github.com/medevilunknown/ANVIL/commit/b590018cbab4b1eb3f7cebbaa432ab8df16e6a153a141c887c7deae84972d1cb">b590018</a>, and the <a href="/mend/docs/#calling-c">specification</a> has the rules. The library example is <a href="https://github.com/medevilunknown/Mend/blob/main/apps/zlib">a round trip through zlib</a>. Mend has no bytes yet, so it needs an adapter in C that copies one byte per number.</p>
 <p>Building it showed two gaps in the comparison with the header. C turns every number into a <code>bool</code>, so 42 would have arrived as true. And a header with <code>int f();</code> accepts any arguments. Both are errors now.</p>
 <h2 id="problem">Problem</h2>
 <p>Mend can print, and that is all it can do outside its own memory. It cannot read the time, open a file or use a library that exists. Almost every such library can be called from C.</p>

@@ -12,7 +12,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
-- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. We timed it against the same program in C, Rust, Go and Python
+- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. With clang it takes almost five times as long as C, and with gcc 1.2 times. The page has Rust, Go and Python too
 - A program that [uses zlib](https://github.com/medevilunknown/Mend/tree/main/apps/zlib)
 
 **Anvil** · [pull request 30](https://github.com/medevilunknown/ANVIL/pull/30)
