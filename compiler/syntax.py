@@ -225,7 +225,19 @@ class Function(Node):
 
 
 @dataclass(eq=False)
+class Extern(Node):
+    """A C function, declared by the header with that name."""
+    assume: List[Effect]    # the effects that the program claims it does not have
+    header: str
+    name: str
+    name_span: Span
+    params: List[Param]
+    result: Optional[Type]
+
+
+@dataclass(eq=False)
 class Program(Node):
+    externs: List[Extern]
     structs: List[Struct]
     functions: List[Function]
     source: Source = derived()
