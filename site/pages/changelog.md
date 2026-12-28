@@ -10,6 +10,15 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Mend**
+
+- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. We timed it against the same program in C, Rust, Go and Python
+- A program that [uses zlib](https://github.com/medevilunknown/Mend/tree/main/apps/zlib)
+
+**Anvil** · [pull request 30](https://github.com/medevilunknown/ANVIL/pull/30)
+
+- Arrays of `i64` can be passed to [C functions](/mend/docs/#calling-c), without a copy. With `mut`, C can change them
+
 **Anvil** · [pull request 29](https://github.com/medevilunknown/ANVIL/pull/29)
 
 - `--test-claims` stops a program when a C function with `@assume(no io)` writes to standard output or standard error. It then reports how many calls were tested, and which claims were not
