@@ -780,14 +780,14 @@
    "remaining": [
     "All four documents, in each repository"
    ],
-   "next_action": "Write them once the licence is settled"
+   "next_action": "Write them"
   },
   {
    "id": "people.licence",
    "description": "Licence that fits both the compiler and programs made with it",
    "category": "people",
    "repository": "Mend",
-   "status": "BLOCKED",
+   "status": "IMPLEMENTED",
    "depends_on": [],
    "specification": "IMPLEMENTED",
    "implementation": "IMPLEMENTED",
@@ -795,16 +795,18 @@
    "benchmarks": null,
    "documentation": "IMPLEMENTED",
    "evidence": [
+    "LICENSE-MIT",
     "LICENSE",
-    "EXCEPTION.txt"
+    "EXCEPTION.txt",
+    "docs/DECISIONS.md"
    ],
    "limitations": [
-    "No written contribution terms"
+    "Revim is under Apache 2.0 only"
    ],
    "remaining": [
-    "A decision by the maintainer on the terms for outside contributions"
+    "Written terms for outside contributions"
    ],
-   "next_action": "Decide, then write the contribution guide"
+   "next_action": "Write the contribution guide"
   },
   {
    "id": "people.papers",

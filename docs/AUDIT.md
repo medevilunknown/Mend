@@ -21,7 +21,7 @@ The steps come from the project's first milestone. "Yes" means that it was tried
 | 1. Visit the deployed website | **No.** It has to be imported in Vercel by the maintainer |
 | 2–3. Understand what Mend and Anvil do | Yes, in the site and both READMEs |
 | 4. Understand what Revim does | Partly. The playground explains the map, but there is no page about Revim |
-| 5. Understand the licence | Yes, in both READMEs and [EXCEPTION.txt](../EXCEPTION.txt) |
+| 5. Understand the licence | Yes. Both READMEs offer the [MIT License](../LICENSE-MIT) or [Apache 2.0](../LICENSE) with an [exception](../EXCEPTION.txt) for compiled programs |
 | 6–9. Open the playground, edit, run, read errors | Yes |
 | 10–12. Look at the syntax tree, IR and C | Yes, as text |
 | 13–14. Open the map and follow calls | Yes |
