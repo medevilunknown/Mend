@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Changing in place.** A function that changes a large value has to return a new one, which costs a copy. Lending a variable to a call would avoid it, as proposed in [RFC 0003](rfcs/0003-changing-in-place.md). *Finished when* an in-place sort passes `@deny(copy)`, and Mend Bench has a program with structures.
+1. **Changing in place.** A function can change a variable that its caller lends, as in [RFC 0003](rfcs/0003-changing-in-place.md), and an in-place sort passes `@deny(copy)`. *Finished when* Mend Bench has a program with structures.
 
 **Next**
 

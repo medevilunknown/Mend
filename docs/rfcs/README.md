@@ -11,4 +11,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | --- | --- |
 | [0001 · Resource contracts](0001-resource-contracts.md) | Draft, implemented in part |
 | [0002 · Arrays and structures](0002-arrays-and-structures.md) | Draft, implemented |
-| [0003 · Changing in place](0003-changing-in-place.md) | Draft |
+| [0003 · Changing in place](0003-changing-in-place.md) | Draft, implemented |

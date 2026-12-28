@@ -1,6 +1,6 @@
 # Audit of Mend, Anvil and Revim
 
-28 December 2026. What exists, what does not, and what a new reader can do today. [capabilities.json](capabilities.json) has the same facts for programs: 32 capabilities, each with its state, evidence, limits and next action. A test fails when a claim there has no evidence file.
+28 December 2026. What exists, what does not, and what a new reader can do today. [capabilities.json](capabilities.json) has the same facts for programs and is kept current: each capability with its state, evidence, limits and next action. A test fails when a claim there has no evidence file.
 
 This page is a record of one day. [STATUS](STATUS.md) and [ROADMAP](ROADMAP.md) stay current.
 

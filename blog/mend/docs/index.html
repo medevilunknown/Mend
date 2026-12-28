@@ -28,7 +28,7 @@
 <h2 id="grammar">Grammar</h2>
 <pre tabindex="0" data-language="text"><code>program    = ( structure | function )*
 structure  = "struct" name "{" param { "," param } [ "," ] "}"
-function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "-&gt;" type ] block
+function   = [ contract ] "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "-&gt;" type ] block
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
 type       = "i64" | "bool" | "str" | name | "[" integer "of" type "]"
@@ -55,7 +55,8 @@ postfix    = primary { "[" expression "]" | "." name }
 primary    = integer | string | "true" | "false" | name | call | new | array | "(" expression ")"
 array      = "[" expression { "," expression } [ "," ] "]"
            | "[" integer "of" expression "]"
-call       = name "(" [ expression { "," expression } [ "," ] ] ")"
+call       = name "(" [ argument { "," argument } [ "," ] ] ")"
+argument   = expression | "mut" ( name | place )
 new        = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"</code></pre>
 <p>There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. <code>return</code> takes a value unless the next token is <code>}</code>. Comparisons do not chain: write <code>a &lt; b &amp;&amp; b &lt; c</code>.</p>
 <p>An implementation may limit nesting. Anvil allows 128 levels of blocks, parentheses, brackets and expression depth.</p>
@@ -72,7 +73,7 @@ steps[<i class="num">0</i>] = steps[<i class="num">1</i>] + <i class="num">1</i>
 <i class="key">print</i>(steps.len)</code></pre>
 <p><code>[a, b, c]</code> lists the elements, at least one and all of the same type. <code>[100 of value]</code> evaluates <code>value</code> once and makes that many copies. <code>a[i]</code> is an element. The first has index 0. <code>a[i] = value</code> changes one and needs <code>let mut</code>. <code>a.len</code> is the length, an <code>i64</code>.</p>
 <p>An index below 0 or not below the length stops the program. If the index is a literal, the program is rejected.</p>
-<p>An array is a value like any other. After <code>let b = a</code>, a change to <code>b</code> does not affect <code>a</code>. A parameter cannot be changed, so an implementation can pass an array to a function without copying it. <code>==</code>, <code>!=</code> and <code>print</code> do not take arrays.</p>
+<p>An array is a value like any other. After <code>let b = a</code>, a change to <code>b</code> does not affect <code>a</code>. A parameter without <code>mut</code> cannot be changed, so an implementation can pass an array to a function without copying it. A function can change an array that is <a href="#lending">lent</a> to it. <code>==</code>, <code>!=</code> and <code>print</code> do not take arrays.</p>
 <h2 id="structures">Structures</h2>
 <p>A structure is a type made of named fields:</p>
 <pre tabindex="0" data-language="rust"><code><i class="key">struct</i> Point { x: <i class="type">i64</i>, y: <i class="type">i64</i> }
@@ -87,10 +88,10 @@ steps[<i class="num">0</i>] = steps[<i class="num">1</i>] + <i class="num">1</i>
 }</code></pre>
 <p>This prints <code>3</code>. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called <code>i64</code>, <code>bool</code>, <code>str</code> or <code>unit</code>. It cannot contain itself, directly or through other structures and arrays.</p>
 <p><code>Point(x: 1, y: 2)</code> makes a value. It gives every field once, by name, in any order. <code>p.x</code> is a field, and <code>p.x = value</code> changes it if <code>p</code> is <code>let mut</code>. Fields and elements can be combined, as in <code>robot.seen[1].x = 5</code>.</p>
-<p>Structures are values like arrays: <code>let b = a</code> makes <code>b</code> independent, a parameter cannot be changed, and <code>==</code>, <code>!=</code> and <code>print</code> do not take them.</p>
+<p>Structures are values like arrays: <code>let b = a</code> makes <code>b</code> independent, a function can change only what is <a href="#lending">lent</a> to it, and <code>==</code>, <code>!=</code> and <code>print</code> do not take them.</p>
 <p>A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an <code>i64</code> takes 8 bytes, a <code>bool</code> 1 and a <code>str</code> 16. Fields lie in the order written, aligned as in C.</p>
 <h2 id="bindings">Bindings</h2>
-<p><code>let</code> creates a binding that cannot change. <code>let mut</code> creates one that can be assigned a value of the same type. Parameters cannot be assigned. Every binding has an initial value.</p>
+<p><code>let</code> creates a binding that cannot change. <code>let mut</code> creates one that can be assigned a value of the same type. Parameters cannot be assigned, except those marked <a href="#lending"><code>mut</code></a>. Every binding has an initial value.</p>
 <pre tabindex="0" data-language="rust"><code><i class="key">let</i> limit = <i class="num">10</i>
 <i class="key">let</i> <i class="key">mut</i> total: <i class="type">i64</i> = <i class="num">0</i>
 total = total + limit</code></pre>
@@ -99,6 +100,23 @@ total = total + limit</code></pre>
 <p>A program has one <code>main</code>, with no parameters and no result. Functions can be called before they are defined and can be recursive. Names are unique.</p>
 <p>A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a <code>return</code>, or an <code>if</code> whose two branches both return. A <code>while</code> never counts. A statement after one that always returns is an error.</p>
 <p>A call used as a statement may discard its result.</p>
+<h2 id="lending">Lending</h2>
+<p>A parameter marked <code>mut</code> lets the function change a variable of its caller. The caller writes <code>mut</code> as well:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">fn</i> swap(<i class="key">mut</i> a: [<i class="num">6</i> <i class="key">of</i> <i class="type">i64</i>], i: <i class="type">i64</i>, k: <i class="type">i64</i>) {
+    <i class="key">let</i> old = a[i]
+    a[i] = a[k]
+    a[k] = old
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> numbers = [<i class="num">5</i>, <i class="num">3</i>, <i class="num">9</i>, -<i class="num">1</i>, <i class="num">3</i>, <i class="num">0</i>]
+    swap(<i class="key">mut</i> numbers, <i class="num">0</i>, <i class="num">5</i>)
+    <i class="key">print</i>(numbers[<i class="num">0</i>])
+}</code></pre>
+<p>This prints <code>0</code>. Only arrays and structures can be lent. The argument is a <code>let mut</code> variable, a <code>mut</code> parameter, or an element or field of one, as in <code>f(mut game.players[2])</code>. Its type must match exactly. The function can do everything with it that is possible with a <code>let mut</code> variable, including lending it to another call. The loan ends when the call returns.</p>
+<p>If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. <code>f(mut rows[0], rows[1])</code> is rejected, although the parts differ. An <code>i64</code>, <code>bool</code> or <code>str</code> read from the variable is allowed.</p>
+<p>Arguments are still evaluated from left to right. A number that was read before a change keeps its value: <code>a[0] + bump(mut a)</code> uses the old <code>a[0]</code>.</p>
+<p>Lending has no effect of its own in a <a href="#contracts">contract</a>.</p>
 <h2 id="contracts">Contracts</h2>
 <p><code>@deny(...)</code> before a function lists effects that the function must not have:</p>
 <pre tabindex="0" data-language="rust"><code><i class="key">@deny</i>(io, recursion)
@@ -110,8 +128,8 @@ total = total + limit</code></pre>
 <p>Conditions are not evaluated. A <code>print</code> behind <code>if false</code> counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.</p>
 <p>A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.</p>
 <p>These have the effect <code>copy</code>, if the value is an array or a structure:</p>
-<ul><li>Using a name, an element or a field as the value of a binding, an assignment, an element, a field or a <code>return</code>: <code>let b = a</code>, <code>[a, a]</code>, <code>Pair(first: a, second: b)</code></li><li>Filling an array with one: <code>[8 of a]</code></li><li>Assigning a new value that reads the variable it is assigned to: <code>a = f(a)</code>, <code>a[0] = f(a[1])</code>. The new value is finished before the old one is replaced</li></ul>
-<p>Making a value, passing one to a function and reading an <code>i64</code>, <code>bool</code> or <code>str</code> from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.</p>
+<ul><li>Using a name, an element or a field as the value of a binding, an assignment, an element, a field or a <code>return</code>: <code>let b = a</code>, <code>[a, a]</code>, <code>Pair(first: a, second: b)</code></li><li>Filling an array with one: <code>[8 of a]</code></li><li>Assigning a new value that reads or lends the variable it is assigned to: <code>a = f(a)</code>, <code>a = f(mut a)</code>, <code>a[0] = f(a[1])</code>. The new value is finished before the old one is replaced</li></ul>
+<p>Making a value, passing or lending one to a function and reading an <code>i64</code>, <code>bool</code> or <code>str</code> from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.</p>
 <p><code>arithmetic</code> does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.</p>
 <h2 id="evaluation">Evaluation</h2>
 <p>Operands and arguments are evaluated left to right. <code>&amp;&amp;</code> and <code>||</code> skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In <code>a[i].x = value</code>, the place comes first, from left to right and with its index checks, then the value.</p>
@@ -121,11 +139,11 @@ total = total + limit</code></pre>
 <p>A trap keeps output already printed, writes <code>trap: REASON at LINE:COLUMN</code> to standard error and exits with status 101. Arithmetic and index traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.</p>
 <p><code>print</code> writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when <code>main</code> returns.</p>
 <h2 id="memory-and-undefined-behaviour">Memory and undefined behaviour</h2>
-<p>Two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.</p>
+<p>During a call, a <a href="#lending">lent</a> variable has a second name in the function, and nothing else in that call can refer to it. Otherwise two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.</p>
 <p>Integer, division, index and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps">Anvil lists the unusual cases</a> in which a process can still run out of stack and be ended by the operating system.</p>
 <h2 id="diagnostics">Diagnostics</h2>
 <p>A rejected program produces at least one error, each with a stable code. An implementation may leave out errors that follow from others.</p>
-<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding or field</td></tr><tr><td>E0202</td><td>Unknown function or structure</td></tr><tr><td>E0203</td><td>Duplicate function or structure, or the name of a built-in type</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0206</td><td>Unknown or repeated effect in a contract</td></tr><tr><td>E0207</td><td>Unknown field</td></tr><tr><td>E0208</td><td>A structure contains itself</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments, or a field is missing or given twice</td></tr><tr><td>E0302</td><td>Assignment to an immutable binding or to the length of an array</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr><tr><td>E0305</td><td>A literal index is outside the array</td></tr><tr><td>E0306</td><td>An array length is not from 1 to 16777216, or a type is too large</td></tr><tr><td>E0400</td><td>A function can reach an effect it denies</td></tr></tbody></table></div>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>E0001</td><td>Unexpected character</td></tr><tr><td>E0002</td><td>Invalid string literal</td></tr><tr><td>E0003</td><td>Invalid integer literal</td></tr><tr><td>E0004</td><td>Source is not UTF-8</td></tr><tr><td>E0100</td><td>Syntax error</td></tr><tr><td>E0101</td><td>Nesting limit exceeded</td></tr><tr><td>E0200</td><td>Unknown binding</td></tr><tr><td>E0201</td><td>Duplicate binding or field</td></tr><tr><td>E0202</td><td>Unknown function or structure</td></tr><tr><td>E0203</td><td>Duplicate function or structure, or the name of a built-in type</td></tr><tr><td>E0204</td><td>Missing or invalid <code>main</code></td></tr><tr><td>E0205</td><td>Unknown type</td></tr><tr><td>E0206</td><td>Unknown or repeated effect in a contract</td></tr><tr><td>E0207</td><td>Unknown field</td></tr><tr><td>E0208</td><td>A structure contains itself</td></tr><tr><td>E0300</td><td>Type mismatch</td></tr><tr><td>E0301</td><td>Wrong number of arguments, or a field is missing or given twice</td></tr><tr><td>E0302</td><td>Assignment to or lending of an immutable binding, or assignment to the length of an array</td></tr><tr><td>E0303</td><td>A path does not return a value</td></tr><tr><td>E0304</td><td>Unreachable statement</td></tr><tr><td>E0305</td><td>A literal index is outside the array</td></tr><tr><td>E0306</td><td>An array length is not from 1 to 16777216, or a type is too large</td></tr><tr><td>E0307</td><td><code>mut</code> is missing, not allowed or used with something that cannot be lent</td></tr><tr><td>E0308</td><td>A lent variable is used by another argument of the same call</td></tr><tr><td>E0400</td><td>A function can reach an effect it denies</td></tr></tbody></table></div>
 <h2 id="not-in-the-language-yet">Not in the language yet</h2>
 <p>Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four <a href="#contracts">effects</a> above.</p>
 <p>Proposals live in <a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs">rfcs</a>. An accepted RFC is still not part of the language until it appears above.</p>

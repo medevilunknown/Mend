@@ -106,7 +106,7 @@ It is about the source, not about the machine. If you deny copies, no array or s
 
 It is also strict. Copying two numbers counts like copying a million, and the error only tells you the size. Whether small copies should be allowed is an [open question](/research/arrays-and-structures/#open-questions).
 
-And sometimes there is no way around the copy. A function that changes a large board has to return a new one. Changing it in place is next on the [roadmap](/roadmap/).
+And sometimes there is no way around the copy. A function that changes a large board has to return a new one. Changing it in place was next on the roadmap when we wrote this. *Update, the same day:* a function can now [change what its caller lends](/mend/docs/#lending).
 
 ## How we tested it
 

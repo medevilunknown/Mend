@@ -137,9 +137,7 @@ class _Lowerer:
 
     def replace(self, place, node):
         """Assign an array or structure to a place that has a value."""
-        name = node.place if isinstance(node, ast.AssignPlace) else node
-        while isinstance(name, (ast.Index, ast.Field)):
-            name = name.base
+        name = ast.root(node.place) if isinstance(node, ast.AssignPlace) else node
         made = isinstance(node.value, (ast.Array, ast.Make, ast.Call))
         if not made or not _uses(node.value, name.binding):
             self.construct(node.value, place)
@@ -156,6 +154,8 @@ class _Lowerer:
 
     def reference(self, node):
         """Where an array, a structure or a part of one is. A new value gets a slot."""
+        if isinstance(node, ast.Lend):
+            return self.reference(node.place)
         if isinstance(node, ast.Name):
             return self.address(self.index[node.binding], node.span)
         if isinstance(node, ast.Index):
@@ -234,22 +234,4 @@ class _Lowerer:
 
 def _uses(node, binding):
     """Whether an expression reads a binding."""
-    if isinstance(node, ast.Name):
-        return node.binding is binding
-    if isinstance(node, ast.Call):
-        parts = node.args
-    elif isinstance(node, ast.Array):
-        parts = node.items
-    elif isinstance(node, ast.Make):
-        parts = [init.value for init in node.fields]
-    elif isinstance(node, ast.Binary):
-        parts = [node.left, node.right]
-    elif isinstance(node, ast.Index):
-        parts = [node.base, node.index]
-    elif isinstance(node, ast.Field):
-        parts = [node.base]
-    elif isinstance(node, ast.Fill):
-        parts = [node.value]
-    else:
-        parts = [node.operand] if isinstance(node, ast.Unary) else []
-    return any(_uses(part, binding) for part in parts)
+    return node.binding is binding if isinstance(node, ast.Name) else any(_uses(part, binding) for part in ast.children(node))

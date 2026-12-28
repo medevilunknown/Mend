@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Anvil** · [pull request 26](https://github.com/medevilunknown/ANVIL/pull/26)
+
+- A function can [change an array or structure](/mend/docs/#lending) that its caller lends: `fn sort(mut a: [6 of i64])`, called as `sort(mut table)`
+- If a call lends a variable, no other argument can use it. The new errors are E0307 and E0308
+
 **Mend**
 
 - The [playground](/playground/#map) draws your program as a map while you type. A broken promise turns red, with the way to its cause marked

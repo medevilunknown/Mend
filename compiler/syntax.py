@@ -129,6 +129,13 @@ class Field(Expr):
 
 
 @dataclass(eq=False)
+class Lend(Expr):
+    """An argument that the called function can change. The place is a Name, or an Index or Field that starts at one."""
+    place: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
 class Block(Node):
     statements: List[Node]
 
@@ -189,6 +196,7 @@ class Return(Node):
 @dataclass(eq=False)
 class Param(Node):
     name: str
+    mutable: bool           # the caller lends a variable. Never for a field
     type: Type
     binding: Any = derived()
 
@@ -221,6 +229,36 @@ class Program(Node):
     structs: List[Struct]
     functions: List[Function]
     source: Source = derived()
+
+
+def children(node):
+    """The expressions directly inside an expression."""
+    if isinstance(node, Call):
+        return node.args
+    if isinstance(node, Array):
+        return node.items
+    if isinstance(node, Make):
+        return [init.value for init in node.fields]
+    if isinstance(node, Binary):
+        return [node.left, node.right]
+    if isinstance(node, Index):
+        return [node.base, node.index]
+    if isinstance(node, Field):
+        return [node.base]
+    if isinstance(node, Fill):
+        return [node.value]
+    if isinstance(node, Unary):
+        return [node.operand]
+    return [node.place] if isinstance(node, Lend) else []
+
+
+def root(node):
+    """The Name that a place starts at, or None if the expression is not a place."""
+    if isinstance(node, Lend):
+        node = node.place
+    while isinstance(node, (Index, Field)):
+        node = node.base
+    return node if isinstance(node, Name) else None
 
 
 def to_json(program):
