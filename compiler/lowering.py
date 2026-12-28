@@ -12,7 +12,8 @@ def lower(program):
     structs = [ir.Struct(s.name, [ir.Slot(f.name, f.type.ty) for f in s.fields]) for s in program.structs]
     # The number and type of each field, by the names of the structure and the field.
     fields = {s.name: {f.name: (n, f.ty) for n, f in enumerate(s.fields)} for s in structs}
-    externs = [ir.Extern(e.name, e.header, [p.type.ty for p in e.params], e.result.ty if e.result else None,
+    externs = [ir.Extern(e.name, e.header, [ir.passed(p.type.ty) for p in e.params],
+                         e.result.ty if e.result else None, [p.mutable for p in e.params],
                          [effect.name for effect in e.assume], e.name_span)
                for e in program.externs]
     foreign = {e.name for e in externs}
