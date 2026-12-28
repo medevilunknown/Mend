@@ -70,10 +70,36 @@ class Parser:
         self.fail(f'nesting exceeds {MAX_DEPTH} levels', span, 'E0101')
 
     def program(self):
-        functions = []
+        structs, functions = [], []
         while self.token.kind != 'end':
-            functions.append(self.function())
-        return ast.Program(Span(0, self.token.span.end), functions, self.source)
+            if self.token.kind == 'struct':
+                structs.append(self.struct())
+            elif self.token.kind in ('fn', '@'):
+                functions.append(self.function())
+            else:
+                self.fail('expected fn or struct')
+        return ast.Program(Span(0, self.token.span.end), structs, functions, self.source)
+
+    def struct(self):
+        start = self.expect('struct')
+        name = self.expect('name')
+        self.expect('{')
+        if self.token.kind == '}':
+            self.fail('a structure needs at least one field')
+        fields = self.declarations('}')
+        return ast.Struct(_span(start, self.expect('}')), name.value, name.span, fields)
+
+    def declarations(self, end):
+        """Names with their types, up to a closing token."""
+        found = []
+        while self.token.kind != end:
+            name = self.expect('name')
+            self.expect(':')
+            ty = self.type()
+            found.append(ast.Param(_span(name, ty), name.value, ty))
+            if not self.accept(','):
+                break
+        return found
 
     def function(self):
         start = self.token
@@ -81,14 +107,7 @@ class Parser:
         self.expect('fn')
         name = self.expect('name')
         self.expect('(')
-        params = []
-        while self.token.kind != ')':
-            param = self.expect('name')
-            self.expect(':')
-            ty = self.type()
-            params.append(ast.Param(_span(param, ty), param.value, ty))
-            if not self.accept(','):
-                break
+        params = self.declarations(')')
         self.expect(')')
         result = self.type() if self.accept('->') else None
         body = self.block()
@@ -171,14 +190,16 @@ class Parser:
         if self.accept('name'):
             if self.token.kind == '(':
                 call = self.call(start)
+                if isinstance(call, ast.Make):
+                    self.fail('a value is not a statement', call.span)
                 return ast.CallStatement(call.span, call)
-            if self.token.kind == '[':
-                index, _, _ = self.subscript()
+            if self.token.kind in ('[', '.'):
+                place, _ = self.postfix(ast.Name(start.span, start.value), 1)
                 self.expect('=')
                 value = self.expression()
-                return ast.AssignItem(_span(start, value), start.value, start.span, index, value)
+                return ast.AssignPlace(_span(start, value), place, value)
             if not self.accept('='):
-                self.fail('expected =, [ or ( after identifier')
+                self.fail('expected =, [, . or ( after identifier')
             value = self.expression()
             return ast.Assign(_span(start, value), start.value, start.span, value)
         self.fail('expected a statement or }')
@@ -228,7 +249,7 @@ class Parser:
             number = self.advance()
             return ast.Int(_span(start, number), -number.value), 1
         if start.kind not in ('-', '!'):
-            return self.postfix()
+            return self.postfix(*self.primary())
         self.advance()
         self.enter()
         operand, depth = self.unary()
@@ -237,8 +258,7 @@ class Parser:
             self.too_deep(start.span)
         return ast.Unary(_span(start, operand), start.kind, operand), depth + 1
 
-    def postfix(self):
-        node, depth = self.primary()
+    def postfix(self, node, depth):
         while self.token.kind in ('[', '.'):
             if self.token.kind == '[':
                 index, index_depth, end = self.subscript()
@@ -314,9 +334,13 @@ class Parser:
         self.enter()
         self.expect('(')
         args, depth = [], 0
+        named = self.token.kind == 'name' and self.tokens[self.at + 1].kind == ':'
         while self.token.kind != ')':
+            if named:
+                field = self.expect('name')
+                self.expect(':')
             value, value_depth = self.binary(0)
-            args.append(value)
+            args.append(ast.Init(_span(field, value), field.value, field.span, value) if named else value)
             depth = max(depth, value_depth)
             if not self.accept(','):
                 break
@@ -325,4 +349,4 @@ class Parser:
         if depth >= MAX_DEPTH:
             self.too_deep(name.span)
         self.call_depth = depth + 1
-        return ast.Call(_span(name, end), name.value, name.span, args)
+        return (ast.Make if named else ast.Call)(_span(name, end), name.value, name.span, args)

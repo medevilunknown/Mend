@@ -1,0 +1,36 @@
+// A robot follows a list of commands on a small map.
+struct Point { x: i64, y: i64 }
+
+struct Robot { at: Point, heading: Point, steps: i64 }
+
+fn turned_right(heading: Point) -> Point {
+    return Point(x: -heading.y, y: heading.x)
+}
+
+fn moved(robot: Robot, walls: [4 of [4 of bool]]) -> Robot {
+    let mut next = robot
+    let x = robot.at.x + robot.heading.x
+    let y = robot.at.y + robot.heading.y
+    if x < 0 || y < 0 || x >= walls[0].len || y >= walls.len || walls[y][x] {
+        next.heading = turned_right(robot.heading)
+        return next
+    }
+    next.at = Point(x: x, y: y)
+    next.steps = robot.steps + 1
+    return next
+}
+
+fn main() {
+    let mut walls = [4 of [4 of false]]
+    walls[0][2] = true
+    walls[2][1] = true
+    let mut robot = Robot(at: Point(x: 0, y: 0), heading: Point(x: 1, y: 0), steps: 0)
+    let mut n = 0
+    while n < 9 {
+        robot = moved(robot, walls)
+        n = n + 1
+    }
+    print(robot.at.x)
+    print(robot.at.y)
+    print(robot.steps)
+}

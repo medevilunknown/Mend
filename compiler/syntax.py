@@ -19,12 +19,14 @@ class Node:
 @dataclass(eq=False)
 class Type(Node):
     name: str
+    ty: Any = derived()
 
 
 @dataclass(eq=False)
 class ArrayType(Node):
     length: int
     element: Node
+    ty: Any = derived()
 
 
 @dataclass(eq=False)
@@ -81,6 +83,23 @@ class Call(Expr):
 
 
 @dataclass(eq=False)
+class Init(Node):
+    """The value for one field of a new structure."""
+    name: str
+    name_span: Span
+    value: Expr
+
+
+@dataclass(eq=False)
+class Make(Expr):
+    """A new structure."""
+    name: str
+    name_span: Span
+    fields: List[Init]
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
 class Array(Expr):
     items: List[Expr]
     ty: Any = derived()
@@ -133,12 +152,10 @@ class Assign(Node):
 
 
 @dataclass(eq=False)
-class AssignItem(Node):
-    name: str
-    name_span: Span
-    index: Expr
+class AssignPlace(Node):
+    """An assignment to a part of a value. The place is an Index or Field that starts at a Name."""
+    place: Expr
     value: Expr
-    binding: Any = derived()
 
 
 @dataclass(eq=False)
@@ -177,6 +194,14 @@ class Param(Node):
 
 
 @dataclass(eq=False)
+class Struct(Node):
+    name: str
+    name_span: Span
+    fields: List[Param]
+    types: Any = derived()  # the type of each field by name
+
+
+@dataclass(eq=False)
 class Effect(Node):
     name: str
 
@@ -193,6 +218,7 @@ class Function(Node):
 
 @dataclass(eq=False)
 class Program(Node):
+    structs: List[Struct]
     functions: List[Function]
     source: Source = derived()
 

@@ -11,7 +11,7 @@ A source file is UTF-8 and ends in `.mend`. Spaces, tabs, carriage returns and l
 An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:
 
 ```text
-fn let mut print if else while return true false
+fn let mut print if else while return true false struct
 ```
 
 `i64`, `bool` and `str` are type names only where a type is expected. They can also name bindings. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
@@ -19,21 +19,23 @@ fn let mut print if else while return true false
 ## Grammar
 
 ```text
-program    = function*
+program    = ( structure | function )*
+structure  = "struct" name "{" param { "," param } [ "," ] "}"
 function   = [ contract ] "fn" name "(" [ param { "," param } [ "," ] ] ")" [ "->" type ] block
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" type
-type       = "i64" | "bool" | "str" | "[" integer "of" type "]"
+type       = "i64" | "bool" | "str" | name | "[" integer "of" type "]"
 block      = "{" statement* "}"
 
 statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
            | name "=" expression
-           | name "[" expression "]" "=" expression
+           | place "=" expression
            | "print" "(" expression ")"
            | call
            | if
            | "while" expression block
            | "return" [ expression ]
+place      = name ( "[" expression "]" | "." name ) { "[" expression "]" | "." name }
 if         = "if" expression block [ "else" ( if | block ) ]
 
 expression = and { "||" and }
@@ -43,10 +45,11 @@ sum        = product { ( "+" | "-" ) product }
 product    = unary { ( "*" | "/" | "%" ) unary }
 unary      = ( "-" | "!" ) unary | postfix
 postfix    = primary { "[" expression "]" | "." name }
-primary    = integer | string | "true" | "false" | name | call | array | "(" expression ")"
+primary    = integer | string | "true" | "false" | name | call | new | array | "(" expression ")"
 array      = "[" expression { "," expression } [ "," ] "]"
            | "[" integer "of" expression "]"
 call       = name "(" [ expression { "," expression } [ "," ] ] ")"
+new        = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"
 ```
 
 There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. `return` takes a value unless the next token is `}`. Comparisons do not chain: write `a < b && b < c`.
@@ -61,6 +64,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | `bool` | `true` and `false` |
 | `str` | Immutable UTF-8 text |
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
+| The name of a structure | [Structures](#structures) with one value for each field |
 
 There are no implicit conversions. A function without `->` returns nothing, and its call cannot be used as a value.
 
@@ -70,7 +74,7 @@ There are no implicit conversions. A function without `->` returns nothing, and 
 
 ## Arrays
 
-An array holds a fixed number of values of one type, which is `i64`, `bool` or `str`. The length is part of the type. It is a literal from 1 to 16777216.
+An array holds a fixed number of values of one type, which can be an array or a [structure](#structures). The length is part of the type. It is a literal from 1 to 16777216.
 
 ```rust
 let mut steps = [4200, 8100, 6400]
@@ -83,7 +87,32 @@ print(steps.len)
 
 An index below 0 or not below the length stops the program. If the index is a literal, the program is rejected.
 
-An array is a value like any other. After `let b = a`, a change to `b` does not affect `a`. A parameter cannot be changed, so an implementation can pass an array to a function without copying it. `==`, `!=` and `print` do not take arrays, and an array cannot hold arrays yet.
+An array is a value like any other. After `let b = a`, a change to `b` does not affect `a`. A parameter cannot be changed, so an implementation can pass an array to a function without copying it. `==`, `!=` and `print` do not take arrays.
+
+## Structures
+
+A structure is a type made of named fields:
+
+```rust
+struct Point { x: i64, y: i64 }
+struct Robot { name: str, at: Point, seen: [8 of Point] }
+
+fn main() {
+    let home = Point(x: 0, y: 0)
+    let mut robot = Robot(name: "Bo", at: home, seen: [8 of home])
+    robot.at.x = 3
+    robot.seen[1] = robot.at
+    print(robot.seen[1].x + home.x)
+}
+```
+
+This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
+
+`Point(x: 1, y: 2)` makes a value. It gives every field once, by name, in any order. `p.x` is a field, and `p.x = value` changes it if `p` is `let mut`. Fields and elements can be combined, as in `robot.seen[1].x = 5`.
+
+Structures are values like arrays: `let b = a` makes `b` independent, a parameter cannot be changed, and `==`, `!=` and `print` do not take them.
+
+A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` takes 8 bytes, a `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
 
 ## Bindings
 
@@ -128,11 +157,11 @@ Conditions are not evaluated. A `print` behind `if false` counts, and so does on
 
 A program in which a function has an effect it denies is rejected. Contracts are checked only when a program has no other errors. If a function on the way to the cause denies the same effect, an implementation may report only that function. A contract does not change what a program does.
 
-`arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays that do not fit. These traps have no effect of their own.
+`arithmetic` does not cover the traps for an index out of range, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
 ## Evaluation
 
-Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. In `a[i] = value`, the index comes first, then the value, then the check of the index.
+Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In `a[i].x = value`, the place comes first, from left to right and with its index checks, then the value.
 
 Arithmetic takes and returns `i64`. Ordering compares `i64`. `==` and `!=` compare two `i64` or two `bool` values. Division truncates toward zero, and the remainder has the sign of the dividend.
 
@@ -144,15 +173,15 @@ These stop the program with a **trap**:
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
 | A call when too little stack is left | `too many nested calls` |
-| A call, or the start of `main`, when too little stack is left for the arrays | `arrays do not fit on the stack` |
+| A call, or the start of `main`, when too little stack is left for the arrays and structures | `arrays do not fit on the stack` |
 
-A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic and index traps are the same in every build. How deep calls can nest and how large arrays can be depends on the system, the C compiler and its settings.
+A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic and index traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
 
 `print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
 
 ## Memory and undefined behaviour
 
-Two names never share a value that can change. Assigning an array to a name copies it. A string copy shares its constant bytes. Arrays live on the stack. Nothing in the language allocates heap memory.
+Two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.
 
 Integer, division, index and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and [Anvil lists the unusual cases](https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps) in which a process can still run out of stack and be ended by the operating system.
 
@@ -169,24 +198,25 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0100 | Syntax error |
 | E0101 | Nesting limit exceeded |
 | E0200 | Unknown binding |
-| E0201 | Duplicate binding |
-| E0202 | Unknown function |
-| E0203 | Duplicate function |
+| E0201 | Duplicate binding or field |
+| E0202 | Unknown function or structure |
+| E0203 | Duplicate function or structure, or the name of a built-in type |
 | E0204 | Missing or invalid `main` |
 | E0205 | Unknown type |
 | E0206 | Unknown or repeated effect in a contract |
 | E0207 | Unknown field |
+| E0208 | A structure contains itself |
 | E0300 | Type mismatch |
-| E0301 | Wrong number of arguments |
-| E0302 | Assignment to an immutable binding |
+| E0301 | Wrong number of arguments, or a field is missing or given twice |
+| E0302 | Assignment to an immutable binding or to the length of an array |
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement |
 | E0305 | A literal index is outside the array |
-| E0306 | An array length is not from 1 to 16777216 |
+| E0306 | An array length is not from 1 to 16777216, or a type is too large |
 | E0400 | A function can reach an effect it denies |
 
 ## Not in the language yet
 
-Floats, other integer sizes, structures, enumerations, pattern matching, arrays of arrays, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three [effects](#contracts) above.
+Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, foreign functions, compile-time evaluation, and contracts about memory, waiting or anything else but the three [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

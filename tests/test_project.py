@@ -9,8 +9,8 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from compiler.checker import TYPES
 from compiler.effects import EFFECTS
+from compiler.layout import SCALARS
 from compiler.lexer import KEYWORDS
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +43,7 @@ class Editor(unittest.TestCase):
 
         for word in KEYWORDS:
             self.assertRegex(scope(word), r'^(keyword|constant\.language|support\.function)', word)
-        for name in TYPES:
+        for name in SCALARS:
             self.assertEqual(scope(': ' + name), 'support.type.mend')
             self.assertEqual(scope(f'[8 of {name}]'), 'support.type.mend')
         self.assertEqual(scope('[8 of 0]'), 'keyword.other.of.mend')
@@ -52,6 +52,10 @@ class Editor(unittest.TestCase):
         for op in '+ - * / % < > <= >= == != && || ! ='.split():
             self.assertEqual(scope(op), 'keyword.operator.mend', op)
         self.assertEqual(scope('letter('), 'entity.name.function.call.mend')
+        for text in ('struct Point', ': Point', '-> Point', '[8 of Point]'):
+            self.assertEqual(scope(text), 'entity.name.type.mend', text)
+        # A new structure is a value, not a type.
+        self.assertEqual(scope('[8 of Point(x: 1)]'), 'keyword.other.of.mend')
 
     def test_brackets_are_matched(self):
         settings = json.loads((self.folder / 'language-configuration.json').read_text())

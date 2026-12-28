@@ -98,4 +98,6 @@ That was one busy computer and three small loops, so it rules out a large cost, 
 
 The length is part of the type, so `sum` only takes seven days. Arrays cannot hold arrays, and there are no structures. An array lives on the stack, which is often 8 MB. A larger one stops the program with a message.
 
+*Update, the same day:* arrays can now hold arrays, and there are [structures](/same-player.html).
+
 [The rules](/mend/docs/#arrays) · [The change](https://github.com/medevilunknown/ANVIL/pull/20) · [Try it in the playground](/playground/)

@@ -95,6 +95,21 @@ odd</code></pre>
 }</code></pre>
 <pre tabindex="0" data-language="output"><code>21300</code></pre>
 <p><code>[100 of 0]</code> makes a hundred zeros. Change <code>&lt;</code> to <code>&lt;=</code> and run it again. The program stops, because there is no <code>steps[3]</code>. <a href="/past-the-end.html">What is past the end of an array?</a> shows what the same slip does in C.</p>
+<h2 id="keep-things-together">Keep things together</h2>
+<p>A structure is a type of your own, made of named fields:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">struct</i> Player { name: <i class="type">str</i>, score: <i class="type">i64</i> }
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> players = [Player(name: <i class="text">"Ada"</i>, score: <i class="num">3</i>), Player(name: <i class="text">"Bo"</i>, score: <i class="num">5</i>)]
+    players[<i class="num">0</i>].score = players[<i class="num">0</i>].score + <i class="num">4</i>
+    <i class="key">let</i> <i class="key">mut</i> best = players[<i class="num">0</i>]
+    <i class="key">if</i> players[<i class="num">1</i>].score &gt; best.score { best = players[<i class="num">1</i>] }
+    <i class="key">print</i>(best.name)
+    <i class="key">print</i>(best.score)
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>Ada
+7</code></pre>
+<p>Every new <code>Player</code> needs all of its fields. Remove <code>, score: 5</code> and see what the compiler says. <a href="/same-player.html">Who else changed the player?</a> is about what <code>best = players[1]</code> does.</p>
 <h2 id="break-the-arithmetic">Break the arithmetic</h2>
 <p>An <code>i64</code> holds whole numbers up to 9,223,372,036,854,775,807. What happens one step later?</p>
 <pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {

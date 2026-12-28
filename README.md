@@ -61,9 +61,9 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 
 | Works today | Does not exist yet |
 | --- | --- |
-| Functions, recursion, `if`, `while`, `return` | Structures, floats |
+| Functions, recursion, `if`, `while`, `return` | Floats, enumerations |
 | `let` for fixed values, `let mut` for changing ones | Heap allocation and ownership |
-| `i64`, `bool`, `str` and arrays of them, with no implicit conversion | Modules, packages, a standard library |
+| `i64`, `bool`, `str`, arrays and structures, with no implicit conversion | Modules, packages, a standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to C and other languages |
 | `@deny` for printing, checked arithmetic and recursion | Contracts about memory or waiting |
 | Native executables on macOS and Linux | Windows support, a language server |
@@ -88,7 +88,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8e446295d86ecdc65077f145a43718d91f9378b3f13c09e1bbc80ef8900b76b1) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/7daa39a560f6090676fe5a4fa73d119e795a7ecfbb409808424d5ec724f075e2) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.
