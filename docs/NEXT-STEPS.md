@@ -3,7 +3,7 @@
 Read [STATUS.md](STATUS.md) and [Anvil's next steps](https://github.com/medevilunknown/ANVIL/blob/main/docs/NEXT-STEPS.md) first.
 
 1. Confirm the Vercel project uses root directory `blog`, then set the public address in `site/build.py` and rebuild. Until then the sitemap, feed and social previews are not generated.
-2. Write the RFC for heap allocation and ownership, with `alloc` as an effect. Reading input without C, and text for C functions, both need an answer to who owns memory. The open questions of [RFC 0004](rfcs/0004-calling-c.md) are the ones about C.
+2. Decide on [RFC 0006](rfcs/0006-memory.md), the heap and who owns memory, and then build its first step: functions that take arrays of every length. The open questions of [RFC 0004](rfcs/0004-calling-c.md) are the ones about C.
 3. Record Mend Bench again on the M2 while it is otherwise idle. The run of 28 December had other programs open.
 4. Hold the first [usability sessions](../usability) with people who have not used Mend.
 5. Repeat Mend Bench ([issue 5](https://github.com/medevilunknown/Mend/issues/5)) and experiment 002 on Linux x86-64 and keep the results as new files.

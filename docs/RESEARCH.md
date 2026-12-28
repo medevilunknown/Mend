@@ -8,6 +8,11 @@ Only sources that were read are listed, with the date. Where only a search summa
 | [Clang RealtimeSanitizer](https://clang.llvm.org/docs/RealtimeSanitizer.html) | 2026-12-27 | Detects calls such as `malloc` in `nonblocking` functions at run time | Complements static checks. Apple clang 21 rejects the flag for arm64 macOS, so it was not tested |
 | [Rust reference, operators](https://doc.rust-lang.org/reference/expressions/operator-expr.html) | 2026-12-27 | Integer operators panic on overflow in debug builds. A flag controls the check | Mend traps in every build |
 | [Blood](https://github.com/anomalyco/blood), documentation and selected issues at `51440c9` | 2026-12-27 | Ownership without lifetimes, effects in signatures, replayable tests. Allocation limits are checked at run time | [A separate study](BLOOD-STUDY.md) with techniques to try. Reordered the roadmap |
+| [Hylo, functions and methods](https://docs.hylo-lang.org/language-tour/functions-and-methods) | 2026-12-28 | A parameter looks (`let`), changes (`inout`) or takes for good (`sink`). A `let` or `inout` value cannot outlive the call without a copy | The model for RFC 0006: no lifetimes, because nothing can be kept |
+| [Swift SE-0377](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0377-parameter-ownership-modifiers.md) | 2026-12-28 | `borrowing` and `consuming` parameters are not copied unless the program says so | The same idea in a language in wide use |
+| [Rust, drop flags](https://doc.rust-lang.org/nomicon/drop-flags.html) | 2026-12-28 | If a variable is only sometimes initialized, a flag on the stack says at run time whether to drop it | RFC 0006 avoids the flag by freeing in the other branch |
+| [Austral, linear types](https://austral-lang.org/linear-types) | 2026-12-28 | A linear value must be used exactly once, which rules out using it after it is closed or closing it twice | An alternative in RFC 0006 |
+| [Linux overcommit](https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html) | 2026-12-28 | By default only obviously excessive requests for memory are refused | A program cannot rely on finding out that memory is short |
 | [Swift performance annotations](https://forums.swift.org/t/performance-annotations/54441), search summary only | 2026-12-27 | A function can be checked at compile time not to allocate or lock, including its calls | Static checks of this kind exist. They are not new in Mend |
 | [Effect systems against supply chain attacks](https://2026.splashcon.org/details/oopsla-2026/120/Fighting-Supply-Chain-Attacks-with-Effect-Systems), search summary only | 2026-12-27 | Flix extended with lock files for effects | Recording effects at a boundary is not new either |
 
@@ -20,6 +25,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0003 · Changing in place](rfcs/0003-changing-in-place.md), implemented
 - [0004 · Calling C](rfcs/0004-calling-c.md), implemented
 - [0005 · Bytes](rfcs/0005-bytes.md), implemented
+- [0006 · Memory that is asked for](rfcs/0006-memory.md), not implemented
 
 ## Open questions
 
