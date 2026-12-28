@@ -10,6 +10,16 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Mend**
+
+- The [playground](/playground/#map) draws your program as a map while you type. A broken promise turns red, with the way to its cause marked
+- The playground checks promises. It used to run programs that the real compiler rejects
+
+**Anvil** · [pull request 22](https://github.com/medevilunknown/ANVIL/pull/22)
+
+- `@deny(copy)` [rules out hidden copies](/one-line.html) of arrays and structures. The error says how many bytes
+- `a = f(b)` makes the new value directly in `a`, without a copy
+
 **Anvil** · [pull request 21](https://github.com/medevilunknown/ANVIL/pull/21)
 
 - [Structures](/same-player.html): `struct Point { x: i64, y: i64 }`, made with `Point(x: 1, y: 2)`

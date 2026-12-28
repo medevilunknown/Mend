@@ -67,6 +67,7 @@ In C, all four have no defined result, so another compiler or computer can do so
 | Memory safe | Yes, but it has no heap or references, where the hard problems are | No | Yes, outside `unsafe` | Yes, outside C extensions | Aims to be. It [lists gaps](https://github.com/anomalyco/blood/blob/v0.0.25/.github/SECURITY.md) |
 | A function can promise to never print, checked through every call | Yes, `@deny(io)` | No | No | No | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/effects.md), a function must list what it uses |
 | The same for never recursing | Yes, `@deny(recursion)` | No | No | No | We did not find it |
+| The same for never copying an array or structure | Yes, `@deny(copy)` | No | No, but copies of large types are mostly written out as `clone()` | No. It shares them instead | No, but copies are [mostly written out](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md) as `clone()` |
 | The same for never allocating | **Not yet** | [In Clang](https://clang.llvm.org/docs/FunctionEffectAnalysis.html), as an extension | No | No | [While running](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md), not when compiling |
 | Can call C | **No** | Yes | Yes | Yes | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/ffi.md) |
 | Windows | **Not tried** | Yes | Yes | Yes | Experimental |

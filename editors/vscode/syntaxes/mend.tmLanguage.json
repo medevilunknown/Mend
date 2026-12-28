@@ -15,7 +15,7 @@
       "begin": "@\\s*deny\\b", "end": "\\)|(?=\\bfn\\b)",
       "beginCaptures": {"0": {"name": "storage.modifier.contract.mend"}},
       "patterns": [
-        {"name": "constant.language.effect.mend", "match": "\\b(io|arithmetic|recursion)\\b"},
+        {"name": "constant.language.effect.mend", "match": "\\b(io|arithmetic|recursion|copy)\\b"},
         {"name": "comment.line.double-slash.mend", "match": "//.*$"}
       ]
     },
