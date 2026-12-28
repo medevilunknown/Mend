@@ -1,0 +1,73 @@
+{
+ "schema": "mend-bench/0",
+ "date": "2026-12-28",
+ "runs": 10,
+ "runs_by_variant": {
+  "mend": 10,
+  "c-checked": 10,
+  "c": 10
+ },
+ "flags": [
+  "-std=c11",
+  "-O2"
+ ],
+ "rust_flags": [
+  "--edition=2021",
+  "-Copt-level=2"
+ ],
+ "warm_up_runs": 1,
+ "load_average": [
+  7.2734375,
+  7.73681640625,
+  5.7763671875
+ ],
+ "revision": "61091b8bcace3438f332c837146e319b04a81c58e9b5105d61cabba7294dafea",
+ "host": {
+  "system": "Darwin",
+  "release": "25.5.0",
+  "machine": "arm64",
+  "cpu": "Apple M2",
+  "cpus": 8
+ },
+ "tools": {
+  "cc": "gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)",
+  "python": "3.12.2"
+ },
+ "medians": {
+  "particles": {
+   "mend": {
+    "wall_ms": 101.519,
+    "cpu_ms": 99.7635,
+    "peak_rss_kib": 1360.0,
+    "minor_faults": 174.0,
+    "binary_bytes": 67552.0,
+    "cpu_ms_min": 97.919,
+    "cpu_ms_max": 105.238
+   },
+   "c-checked": {
+    "wall_ms": 100.917,
+    "cpu_ms": 99.28,
+    "peak_rss_kib": 1376.0,
+    "minor_faults": 174.0,
+    "binary_bytes": 67296.0,
+    "cpu_ms_min": 96.236,
+    "cpu_ms_max": 107.835
+   },
+   "c": {
+    "wall_ms": 49.9595,
+    "cpu_ms": 48.028,
+    "peak_rss_kib": 1376.0,
+    "minor_faults": 174.0,
+    "binary_bytes": 67216.0,
+    "cpu_ms_min": 45.525,
+    "cpu_ms_max": 52.039
+   }
+  }
+ },
+ "unavailable": {
+  "instructions": null,
+  "cache_misses": null,
+  "energy": null
+ }
+}

@@ -1,11 +1,11 @@
 # Mend next to C, Rust, Python and Blood
 
-Four small programs and four common mistakes, tried on one laptop on 28 December 2026. C, Rust and Python were run. **Blood was not.** What this page says about Blood comes from its documentation.
+Five small programs and four common mistakes, tried on one laptop on 28 December 2026. C, Rust and Python were run. **Blood was not.** What this page says about Blood comes from its documentation.
 
 | Question | Short answer |
 | --- | --- |
 | Is Mend fast? | About as fast as C and Rust with the same checks. Mostly slower than C without them, by up to 3 times in one case |
-| Is it faster than Python? | 27 to 47 times here, in loops written the same way. Python programs often hand such loops to a library written in C |
+| Is it faster than Python? | 27 to 136 times here, in loops written the same way. Python programs often hand such loops to a library written in C |
 | Does it catch mistakes? | It stopped at all four, and named the line. So did Rust with overflow checks turned on, except for one line number |
 | Can you use it for real work? | No. All four others have more, and C, Rust and Python far more |
 
@@ -19,6 +19,7 @@ Median CPU time in milliseconds. Lower is better. Ten runs each, three for Pytho
 | [collatz](../bench/workloads/collatz.mend) | 170.2 | 178.2 | 131.7 | 176.7 | 130.9 | 6,302.7 |
 | [fib](../bench/workloads/fib.mend) | 371.9 | 370.3 | 282.8 | 367.2 | 282.6 | 9,924.4 |
 | [sieve](../bench/workloads/sieve.mend) | 51.6 | 73.4 | 62.9 | 63.5 | 63.6 | 2,071.2 |
+| [particles](../bench/workloads/particles.mend) | 101.5 | 102.8 | 64.9 | 101.4 | 71.2 | 13,835.6 |
 
 *Checked* means that the program stops when a number gets too big or an index is outside an array, as Mend always does. Rust's default release build checks the index but not the number.
 
@@ -30,8 +31,11 @@ Median CPU time in milliseconds. Lower is better. Ten runs each, three for Pytho
 | collatz | 187.9 | 189.6 | 137.9 |
 | fib | 386.5 | 360.1 | 124.4 |
 | sieve | 49.1 | 48.9 | 50.3 |
+| particles | 99.8 | 99.3 | 48.0 |
 
 The same table has Mend's worst result: `fib` takes three times as long as plain C. Most of that is the price of the checks, which keep gcc from optimizing the calls. Another 7% is Mend's own, compared with checked C.
+
+**Checks cost the most in `particles`.** It moves 1,000 structures 100,000 times, each [changed in place](SPEC.md#lending). Mend is level with C and Rust that do the same checks. Without them, C takes 36% less time with clang and 52% less with gcc. Nearly every step here is an addition that could overflow, and very little else happens. [Fewer checks](ROADMAP.md) is the milestone for this.
 
 ## Memory and size
 
@@ -82,7 +86,7 @@ Mend's lead is narrow. It runs as fast as checked C, names the line for all four
 ## Limits
 
 - One Apple M2 laptop that was not idle, with Apple clang 21.0, gcc 15.2, Rust 1.100 and Python 3.12.
-- Four small loops. Nothing here tests text, files, many threads or a large program.
+- Five small loops. Nothing here tests text, files, many threads or a large program.
 - The programs are translations of each other, not the best way to write them in each language. C uses `-O2` and Rust `opt-level=2`. Cargo's release builds use 3, which we did not try.
 - Blood publishes no speed comparison of its own at the moment. We have not run it, so it has no number here.
 - We make Mend. Check us.
@@ -94,4 +98,4 @@ python3 bench/mendbench.py --out bench/results/my-machine
 python3 bench/mistakes.py
 ```
 
-Every run with [clang, Rust and Python](../bench/results/2026-12-28-m2-languages.csv) and with [gcc](../bench/results/2026-12-28-m2-gcc.csv) · [Medians and tools](../bench/results/2026-12-28-m2-languages.json) · [What the four mistakes printed](../bench/results/2026-12-28-m2-mistakes.json) · [Programs](../bench/workloads)
+Every run with [clang, Rust and Python](../bench/results/2026-12-28-m2-languages.csv) and with [gcc](../bench/results/2026-12-28-m2-gcc.csv), and of `particles`, which was added later, with [the first three](../bench/results/2026-12-28-m2-particles.csv) and with [gcc](../bench/results/2026-12-28-m2-particles-gcc.csv) · [Medians and tools](../bench/results/2026-12-28-m2-languages.json) · [What the four mistakes printed](../bench/results/2026-12-28-m2-mistakes.json) · [Programs](../bench/workloads)

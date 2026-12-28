@@ -6,7 +6,8 @@ Writes NAME.csv with every run and NAME.json with the host, tools, flags and
 medians. Needs macOS or Linux, Python 3.9 and a C compiler. Refuses to
 overwrite results. Rust is included if rustc is installed, or left out with
 --without rust rust-checked. Python is far slower, so it runs fewer times.
-Takes about four minutes, or one with --without python.
+Takes about five minutes, or one with --without python. --only runs the named
+workloads.
 """
 import argparse
 import csv
@@ -23,7 +24,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WORKLOADS = {'primes': b'78498\n', 'collatz': b'524\n', 'fib': b'102334155\n',
-             'sieve': b'2323834\n'}
+             'sieve': b'2323834\n', 'particles': b'1998045363\n'}
 # Anvil passes the same -std and -O2 flags to the same compiler.
 FLAGS = ['-std=c11', '-O2']
 # Rust always checks indexes. rust-checked also stops on overflow, which release builds do not by default.
@@ -90,6 +91,7 @@ def main():
     cli.add_argument('--runs', type=int, default=10)
     cli.add_argument('--python-runs', type=int, default=3)
     cli.add_argument('--without', nargs='+', default=[], choices=VARIANTS, help='variants to leave out')
+    cli.add_argument('--only', nargs='+', default=list(WORKLOADS), choices=WORKLOADS, metavar='WORKLOAD', help='workloads to run')
     cli.add_argument('--anvil', type=Path, default=HERE.parent / 'compiler/anvil.py')
     cli.add_argument('--cc', default='cc')
     args = cli.parse_args()
@@ -100,7 +102,8 @@ def main():
     limits = {v: args.python_runs if v == 'python' else args.runs for v in variants}
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
-        for workload, expected in WORKLOADS.items():
+        for workload in args.only:
+            expected = WORKLOADS[workload]
             built = {v: build(workload, v, Path(tmp), args.anvil, args.cc) for v in variants}
             for variant in variants:
                 if variant != 'python':
@@ -112,7 +115,7 @@ def main():
                         continue
                     rows.append((workload, index + 1, variant, *run(built[variant], expected)))
     medians = {}
-    for workload in WORKLOADS:
+    for workload in args.only:
         medians[workload] = {}
         for variant in variants:
             samples = [r[3:] for r in rows if (r[0], r[2]) == (workload, variant)]
@@ -120,7 +123,7 @@ def main():
                 name: None if None in values else statistics.median(values)
                 for name, values in zip(METRICS, zip(*samples))}
             summary['cpu_ms_min'], summary['cpu_ms_max'] = min(s[1] for s in samples), max(s[1] for s in samples)
-            print(f'{workload:<8} {variant:<12}', '  '.join(f'{k} {v:g}' for k, v in summary.items() if v is not None))
+            print(f'{workload:<9} {variant:<12}', '  '.join(f'{k} {v:g}' for k, v in summary.items() if v is not None))
     if outputs:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with outputs[0].open('w', newline='') as out:

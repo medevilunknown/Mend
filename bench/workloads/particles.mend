@@ -1,0 +1,44 @@
+// Move 1000 particles in a box, 100000 times. Each one is a structure that is changed in place.
+struct Particle { x: i64, y: i64, vx: i64, vy: i64 }
+
+@deny(copy)
+fn move_one(mut p: Particle) {
+    p.x = p.x + p.vx
+    p.y = p.y + p.vy
+    if p.x < 0 || p.x >= 1000000 {
+        p.vx = -p.vx
+        p.x = p.x + p.vx
+    }
+    if p.y < 0 || p.y >= 1000000 {
+        p.vy = -p.vy
+        p.y = p.y + p.vy
+    }
+}
+@deny(copy)
+fn move_all(mut particles: [1000 of Particle]) {
+    let mut i = 0
+    while i < particles.len {
+        move_one(mut particles[i])
+        i = i + 1
+    }
+}
+fn main() {
+    let mut particles = [1000 of Particle(x: 0, y: 0, vx: 0, vy: 0)]
+    let mut i = 0
+    while i < particles.len {
+        particles[i] = Particle(x: i * 997, y: i * 499, vx: i * 37 % 2001 - 1000, vy: i * 91 % 1501 - 750)
+        i = i + 1
+    }
+    let mut step = 0
+    while step < 100000 {
+        move_all(mut particles)
+        step = step + 1
+    }
+    let mut total = 0
+    i = 0
+    while i < particles.len {
+        total = total + particles[i].x * 3 + particles[i].y + particles[i].vx
+        i = i + 1
+    }
+    print(total)
+}

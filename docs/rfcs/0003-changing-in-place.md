@@ -96,4 +96,4 @@ Arguments are still evaluated from left to right. A number that was read before 
 
 1. Done: both Anvil versions, with corpus programs, and generated programs that lend.
 2. Done: a [comparison](../../experiments/005) with returning a copy, and an [in-place sort](https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/lend_sort.mend) that passes `@deny(copy)`.
-3. A program with structures in Mend Bench.
+3. Done: a program with structures in Mend Bench, [`particles`](../../bench/workloads/particles.mend).

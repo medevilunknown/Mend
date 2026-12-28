@@ -3,7 +3,7 @@
 Read [STATUS.md](STATUS.md) and [Anvil's next steps](https://github.com/medevilunknown/ANVIL/blob/main/docs/NEXT-STEPS.md) first.
 
 1. Confirm the Vercel project uses root directory `blog`, then set the public address in `site/build.py` and rebuild. Until then the sitemap, feed and social previews are not generated.
-2. Add a program with structures to Mend Bench. It finishes [RFC 0003](rfcs/0003-changing-in-place.md), changing a value in place.
+2. Write an RFC for calling C functions, the next item on the [roadmap](ROADMAP.md).
 3. Record Mend Bench again on the M2 while it is otherwise idle. The run of 28 December had other programs open.
 4. Hold the first [usability sessions](../usability) with people who have not used Mend.
 5. Repeat Mend Bench ([issue 5](https://github.com/medevilunknown/Mend/issues/5)) and experiment 002 on Linux x86-64 and keep the results as new files.

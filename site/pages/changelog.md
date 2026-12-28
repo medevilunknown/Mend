@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Mend**
+
+- A fifth [benchmark](/benchmarks/) moves 1,000 particles, each a structure that is changed in place
+
 **Anvil** · [pull request 26](https://github.com/medevilunknown/ANVIL/pull/26)
 
 - A function can [change an array or structure](/mend/docs/#lending) that its caller lends: `fn sort(mut a: [6 of i64])`, called as `sort(mut table)`

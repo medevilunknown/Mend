@@ -1,0 +1,103 @@
+{
+ "schema": "mend-bench/0",
+ "date": "2026-12-28",
+ "runs": 10,
+ "runs_by_variant": {
+  "mend": 10,
+  "c-checked": 10,
+  "c": 10,
+  "rust-checked": 10,
+  "rust": 10,
+  "python": 3
+ },
+ "flags": [
+  "-std=c11",
+  "-O2"
+ ],
+ "rust_flags": [
+  "--edition=2021",
+  "-Copt-level=2"
+ ],
+ "warm_up_runs": 1,
+ "load_average": [
+  5.85546875,
+  7.4892578125,
+  5.66796875
+ ],
+ "revision": "61091b8bcace3438f332c837146e319b04a81c58e9b5105d61cabba7294dafea",
+ "host": {
+  "system": "Darwin",
+  "release": "25.5.0",
+  "machine": "arm64",
+  "cpu": "Apple M2",
+  "cpus": 8
+ },
+ "tools": {
+  "cc": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)",
+  "python": "3.12.2"
+ },
+ "medians": {
+  "particles": {
+   "mend": {
+    "wall_ms": 106.134,
+    "cpu_ms": 101.53,
+    "peak_rss_kib": 1344.0,
+    "minor_faults": 171.0,
+    "binary_bytes": 33936.0,
+    "cpu_ms_min": 93.388,
+    "cpu_ms_max": 132.848
+   },
+   "c-checked": {
+    "wall_ms": 108.1365,
+    "cpu_ms": 102.756,
+    "peak_rss_kib": 1344.0,
+    "minor_faults": 169.0,
+    "binary_bytes": 33696.0,
+    "cpu_ms_min": 93.715,
+    "cpu_ms_max": 111.8
+   },
+   "c": {
+    "wall_ms": 67.435,
+    "cpu_ms": 64.9145,
+    "peak_rss_kib": 1344.0,
+    "minor_faults": 169.0,
+    "binary_bytes": 33656.0,
+    "cpu_ms_min": 60.477,
+    "cpu_ms_max": 74.819
+   },
+   "rust-checked": {
+    "wall_ms": 105.0065,
+    "cpu_ms": 101.3995,
+    "peak_rss_kib": 1536.0,
+    "minor_faults": 188.0,
+    "binary_bytes": 437016.0,
+    "cpu_ms_min": 93.685,
+    "cpu_ms_max": 107.128
+   },
+   "rust": {
+    "wall_ms": 73.8845,
+    "cpu_ms": 71.1555,
+    "peak_rss_kib": 1536.0,
+    "minor_faults": 188.0,
+    "binary_bytes": 436640.0,
+    "cpu_ms_min": 65.746,
+    "cpu_ms_max": 76.468
+   },
+   "python": {
+    "wall_ms": 14180.116,
+    "cpu_ms": 13835.556,
+    "peak_rss_kib": 7872,
+    "minor_faults": 972,
+    "binary_bytes": null,
+    "cpu_ms_min": 12724.267,
+    "cpu_ms_max": 14134.514
+   }
+  }
+ },
+ "unavailable": {
+  "instructions": null,
+  "cache_misses": null,
+  "energy": null
+ }
+}
