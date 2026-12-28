@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Foreign functions over the C ABI.** Numbers can be passed, declarations are compared with the header, and `@assume` makes claims about effects, as in [RFC 0004](rfcs/0004-calling-c.md). Test builds, arrays and a real library are left. *Finished when* a false `@assume` is caught by a test build.
+1. **Arrays and a real library through C.** The last step of [RFC 0004](rfcs/0004-calling-c.md). *Finished when* a Mend program does something useful with a library that exists.
 
 **Next**
 
@@ -20,6 +20,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
+- **Calls to C.** Numbers can be passed, and declarations are compared with the header. A promise that depends on a C function needs a claim, and a test build catches a false `@assume(no io)`.
 - **Changing in place.** A function can change an array or structure that its caller lends, as in [RFC 0003](rfcs/0003-changing-in-place.md). An in-place sort passes `@deny(copy)`, and Mend Bench has a program with structures.
 - **Copies as an effect.** `@deny(copy)` rules out hidden copies of arrays and structures. The error gives the size and the way there.
 - **Structures.** Fixed size, no heap, inside arrays and the other way round. They are values: changing one never changes another.

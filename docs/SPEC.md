@@ -228,7 +228,9 @@ Nobody knows what effects a C function has. `@assume` says what the program reli
 extern "stdlib.h" fn labs(n: i64) -> i64
 ```
 
-If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function. Nothing tests the claims yet.
+If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function.
+
+An implementation can offer a build that tests claims. Anvil does with `--test-claims`: the program stops when a C function with `@assume(no io)` writes to standard output or standard error, and a report lists what was tested. That can show that a claim is false, but not that it is true, so the contract stays trusted.
 
 ## Evaluation
 

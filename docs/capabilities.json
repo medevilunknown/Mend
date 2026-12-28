@@ -242,14 +242,13 @@
     "Only i64 and bool",
     "The header is trusted",
     "The stack a C function needs is not known",
-    "Claims about effects are not tested"
+    "Only claims about output can be tested, and only for calls that happen"
    ],
    "remaining": [
-    "Test builds that watch the claims",
     "Arrays, text and structures",
     "An example with a real library"
    ],
-   "next_action": "Build the third step of RFC 0004"
+   "next_action": "Build the last step of RFC 0004"
   },
   {
    "id": "contracts.effects",
