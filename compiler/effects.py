@@ -91,10 +91,15 @@ def _copies(function, sizes):
 
 def enforce(program, module):
     """Raise a Diagnostic with every broken contract of a program and its IR."""
-    denied = {f.name: {effect.name for effect in f.deny} for f in program.functions}
-    if not any(denied.values()):
-        return
-    found, errors = summarize(module), []
+    if any(function.deny for function in program.functions):
+        errors = _broken(program, summarize(module))
+        if errors:
+            errors[0].others = errors[1:]
+            raise errors[0]
+
+
+def _broken(program, found):
+    denied, errors = {f.name: {effect.name for effect in f.deny} for f in program.functions}, []
     for function in program.functions:
         for effect in function.deny:
             first = found[function.name].get(effect.name)
@@ -103,9 +108,7 @@ def enforce(program, module):
                 errors.append(Diagnostic(program.source, 'E0400', effect.span,
                                          f'{function.name} denies {effect.name} but can reach it',
                                          [(step.item.span, _reason(step)) for step in path(first)]))
-    if errors:
-        errors[0].others = errors[1:]
-        raise errors[0]
+    return errors
 
 
 def _reason(step):
@@ -173,3 +176,30 @@ def to_json(module):
                   'callee': step.item.imm if step.item.op == 'call' else None,
                   'bytes': step.bytes, 'span': module.source.byte_span(step.item.span)} for step in path(first)],
     } for effect, first in effects.items()]} for name, effects in summarize(module).items()]}
+
+
+def to_graph(program, module):
+    """The functions of a program for tools that draw it: calls, effects and contracts, broken ones included."""
+    def place(span):
+        line, column = module.source.position(span.start)
+        return {'line': line, 'column': column, 'span': module.source.byte_span(span)}
+
+    def calls(function):
+        sites = {}
+        for item in (i for b in function.blocks for i in b.instructions if i.op == 'call'):
+            sites.setdefault(item.imm, []).append(place(item.span))
+        return [{'callee': callee, 'sites': places} for callee, places in sites.items()]
+
+    found = summarize(module)
+    return {'schema': 'anvil-graph/0', 'file': module.source.name, 'functions': [{
+        'name': tree.name, **place(tree.name_span), 'body': module.source.byte_span(tree.span),
+        'params': [{'name': slot.name, 'type': slot.ty} for slot in function.slots[:function.params]],
+        'result': function.result,
+        'denies': [{'effect': effect.name, 'kept': effect.name not in found[tree.name], **place(effect.span)}
+                   for effect in tree.deny],
+        'effects': [{'effect': effect, 'path': [
+            {'function': step.function, 'reason': _reason(step), 'bytes': step.bytes, **place(step.item.span)}
+            for step in path(first)]} for effect, first in found[tree.name].items()],
+        'calls': calls(function),
+    } for tree, function in zip(program.functions, module.functions)],
+        'errors': [error.to_json()['errors'][0] for error in _broken(program, found)]}

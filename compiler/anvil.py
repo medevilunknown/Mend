@@ -22,6 +22,7 @@ ACTIONS = {
     'run': 'compile and run',
     'build': 'write a native executable to build/',
     'effects': 'show what each function can do, and through which calls',
+    'graph': 'print functions, calls, effects and contracts as JSON, even if a contract is broken',
     'interpret': 'run with the reference interpreter, no C compiler needed',
     'emit-ast': 'print the syntax tree as JSON',
     'emit-ir': 'print the typed intermediate representation',
@@ -29,10 +30,16 @@ ACTIONS = {
 }
 
 
-def to_module(program):
-    """Lower a checked program, verify the result and check the contracts."""
+def unchecked(program):
+    """Lower a checked program and verify the result. Its contracts can be broken."""
     module = lowering.lower(program)
     ir.validate(module)
+    return program, module
+
+
+def to_module(program):
+    """Lower a checked program, verify the result and check the contracts."""
+    program, module = unchecked(program)
     effects.enforce(program, module)
     return module
 
@@ -73,6 +80,9 @@ def execute(args):
         print(json.dumps(syntax.to_json(tree)))
         return 0
     program = checker.check(tree)
+    if args.action == 'graph':
+        print(json.dumps(effects.to_graph(*unchecked(program))))
+        return 0
     module = to_module(program)
     if args.action == 'check':
         return 0
