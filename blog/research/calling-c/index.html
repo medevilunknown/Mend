@@ -18,16 +18,17 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="rfc-0004-calling-c">RFC 0004 · Calling C</h1>
-<p>Status: Draft · Date: 2026-12-28</p>
-<p>This fills in the part of <a href="/research/resource-contracts/">RFC 0001</a> about foreign functions. Nothing here is in the language yet.</p>
+<p>Status: Draft, implemented in part · Date: 2026-12-28</p>
+<p>This fills in the part of <a href="/research/resource-contracts/">RFC 0001</a> about foreign functions. Anvil implements steps 1 and 2 of the <a href="#order-of-work">order of work</a> since <a href="https://github.com/medevilunknown/ANVIL/commit/4b42fc9a822058052edfef1e684e2d59b7cdba3e53ebedcd884d373832dc73a5">4b42fc9</a>, and the <a href="/mend/docs/#calling-c">specification</a> has the rules. Test builds and arrays are still a proposal.</p>
+<p>Building it showed two gaps in the comparison with the header. C turns every number into a <code>bool</code>, so 42 would have arrived as true. And a header with <code>int f();</code> accepts any arguments. Both are errors now.</p>
 <h2 id="problem">Problem</h2>
 <p>Mend can print, and that is all it can do outside its own memory. It cannot read the time, open a file or use a library that exists. Almost every such library can be called from C.</p>
 <p>A call to C also breaks two things that Mend is built on. The compiler cannot see what the function does, so <code>@deny</code> has no answer. And C trusts whoever declares a function. We declared a C function that takes a 32-bit number as if it took a 64-bit one, and passed 5,000,000,000. It returned 705,032,703. Neither clang nor gcc gave a warning.</p>
 <h2 id="proposal">Proposal</h2>
-<pre tabindex="0" data-language="rust"><code>extern <i class="text">"stdlib.h"</i> <i class="key">fn</i> labs(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
+<pre tabindex="0" data-language="rust"><code><i class="key">extern</i> <i class="text">"stdlib.h"</i> <i class="key">fn</i> labs(n: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
 
 <i class="key">@assume</i>(no io)
-extern <i class="text">"stats.h"</i> <i class="key">fn</i> stats_sum(numbers: [<i class="num">1000</i> <i class="key">of</i> <i class="type">i64</i>], count: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
+<i class="key">extern</i> <i class="text">"stats.h"</i> <i class="key">fn</i> stats_sum(numbers: [<i class="num">1000</i> <i class="key">of</i> <i class="type">i64</i>], count: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
 
 <i class="key">@deny</i>(io)
 <i class="key">fn</i> total(numbers: [<i class="num">1000</i> <i class="key">of</i> <i class="type">i64</i>]) -&gt; <i class="type">i64</i> {
