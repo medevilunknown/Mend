@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-28. Mend is experimental and has no release.
+Updated 2026-12-28. Mend is experimental and has no release. The [audit](AUDIT.md) says what a new user can and cannot do, and [capabilities.json](capabilities.json) lists every part with its evidence.
 
 | Area | State |
 | --- | --- |
@@ -9,7 +9,7 @@ Updated 2026-12-28. Mend is experimental and has no release.
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion` and `copy`. Allocation is a [draft RFC](rfcs/0001-resource-contracts.md) and a [research prototype for C](../experiments/002) |
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |
 | Mend Bench | [Four workloads against C, Rust and Python](SCORECARD.md) |
-| Website | [Static pages and a browser playground](../blog). Deployment is tracked separately |
+| Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
 | `mend` command, packages, standard library, formatter, linter, debugger | Not started |
 
 Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).
