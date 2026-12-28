@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0005 · Bytes · Mend and Anvil</title>
+<meta name="description" content="RFC 0005 · Bytes, from the Mend repository.">
+<meta property="og:title" content="RFC 0005 · Bytes">
+<meta property="og:description" content="RFC 0005 · Bytes, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0005-bytes">RFC 0005 · Bytes</h1>
+<p>Status: Draft · Date: 2026-12-28</p>
+<p>Nothing here is implemented. It follows from the first two <a href="https://github.com/medevilunknown/Mend/blob/main/apps">applications</a> in Mend.</p>
+<h2 id="problem">Problem</h2>
+<p>Files, text and most C libraries work with bytes. Mend has only 64-bit numbers. So the <a href="https://github.com/medevilunknown/Mend/blob/main/apps/zlib">zlib example</a> needs a C file that copies every byte into a number and back, and <a href="https://github.com/medevilunknown/Mend/blob/main/apps/wc"><code>wc</code></a> keeps a block of 64 KB in 512 KB of memory.</p>
+<p>The type is also missing from the program. Nothing stops a Mend program from writing 300 where C expects a byte. The zlib adapter has to look for that itself.</p>
+<h2 id="proposal">Proposal</h2>
+<p>A new type <code>u8</code> holds a whole number from 0 to 255 and takes one byte:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">extern</i> <i class="text">"input.h"</i> <i class="key">fn</i> read_input(<i class="key">mut</i> bytes: [<i class="num">65536</i> <i class="key">of</i> u8], room: <i class="type">i64</i>) -&gt; <i class="type">i64</i>
+
+<i class="key">fn</i> count_lines(block: [<i class="num">65536</i> <i class="key">of</i> u8], size: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> <i class="key">mut</i> lines = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; size {
+        <i class="key">if</i> <i class="type">i64</i>(block[i]) == <i class="num">10</i> { lines = lines + <i class="num">1</i> }
+        i = i + <i class="num">1</i>
+    }
+    <i class="key">return</i> lines
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> block = [<i class="num">65536</i> <i class="key">of</i> u8(<i class="num">0</i>)]
+    <i class="key">print</i>(count_lines(block, read_input(<i class="key">mut</i> block, block.len)))
+}</code></pre>
+<ul><li><strong><code>u8(n)</code> makes a byte from an <code>i64</code>.</strong> If the number does not fit, the program stops with <code>trap: number does not fit in u8 at LINE:COLUMN</code>. If it is a literal, the program is rejected.</li><li><strong><code>i64(b)</code> makes a number from a byte.</strong> It always works.</li><li><strong>No arithmetic on bytes.</strong> <code>b + 1</code> is an error that suggests <code>i64(b) + 1</code>. So there is no question what happens after 255.</li><li><strong>Two bytes can be compared,</strong> with <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>. A byte and a number cannot.</li><li><strong><code>print</code> accepts a byte</strong> and prints the number.</li><li><strong>In C it is <code>uint8_t</code>.</strong> An array of <code>u8</code> is passed as <code>const uint8_t *</code>, or with <code>mut</code> as <code>uint8_t *</code>. That is what <code>unsigned char *</code> means on the systems Anvil supports, and what zlib takes.</li></ul>
+<p>Nothing is converted without saying so. That is how <code>i64</code> and <code>bool</code> work today.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>let b: u8 = 10</code></td><td>E0300: expected u8, found i64, write <code>u8(10)</code></td></tr><tr><td><code>b + 1</code></td><td>E0300: arithmetic needs i64, write <code>i64(b)</code></td></tr><tr><td><code>u8(300)</code></td><td>A new code: 300 does not fit in u8</td></tr><tr><td><code>u8(true)</code></td><td>E0300: expected i64, found bool</td></tr><tr><td><code>u8(n)</code> where <code>n</code> is 300</td><td>Stops with status 101</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<p>We changed the C code of <code>wc</code> by hand to use bytes, and counted 64 MB of text. Apple M2, median processor time of 11 runs while other programs were running:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Compiler</th><th class="number">Numbers</th><th class="number">Bytes</th></tr></thead><tbody><tr><td>clang 21</td><td class="number">183 ms</td><td class="number">171 ms</td></tr><tr><td>gcc 15.2</td><td class="number">166 ms</td><td class="number">136 ms</td></tr></tbody></table></div>
+<ul><li><strong>Memory:</strong> 1.4 MB instead of 1.9 MB for the whole program. The block itself is eight times smaller.</li><li><strong>Time:</strong> a small gain. <strong>Bytes do not close the gap to C,</strong> which takes 33 ms with clang.</li><li><strong>Safety:</strong> <code>u8(n)</code> is one more check that can stop a program. Anvil could leave it out where it can never fail, as in <code>u8(n % 256)</code> when <code>n</code> is not negative.</li><li><strong>Readers</strong> see <code>i64(...)</code> around most uses of a byte. That is the price of having no hidden conversion.</li><li><strong>Existing programs:</strong> <code>u8</code> and <code>i64</code> become names that a function cannot have.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> Every library needs an adapter, and every byte takes eight.</li><li><strong>Convert bytes to numbers silently.</strong> No value is lost, and <code>block[i] == 10</code> would work. But then <code>let x = block[i]</code> needs a rule for its type, and so does every later number type.</li><li><strong>Give literals the type that fits,</strong> so that <code>block[i] == 10</code> works while everything else stays explicit. This is the strongest alternative, see question 1.</li><li><strong>Arithmetic that wraps around,</strong> as in C and Go. Useful for checksums and wrong nearly everywhere else.</li><li><strong>All sizes at once,</strong> from <code>i8</code> to <code>u64</code>. Two real programs asked for bytes, and none has asked for the others.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Should a literal become a byte by itself?</strong> <code>if block[i] == 10</code> reads better than <code>if i64(block[i]) == 10</code>. It also means that <code>10</code> has no type of its own. A <a href="https://github.com/medevilunknown/Mend/blob/main/usability">usability session</a> could show what people expect.</li><li><strong>Is a failed conversion an effect?</strong> A wrong index is not, and stops the program too. The same rule would mean that <code>@deny(arithmetic)</code> allows <code>u8(n)</code>.</li><li><strong>Text.</strong> A <code>str</code> is made of bytes already. <code>s.len</code> and <code>s[i]</code> as <code>u8</code> would be small steps after this one.</li><li><strong>Bits.</strong> File formats and checksums need shifts and masks. Should they work on <code>i64</code> only?</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li><code>u8</code>, both conversions, comparisons and arrays, in both Anvil versions.</li><li>Arrays of <code>u8</code> and single bytes as arguments and results of C functions.</li><li>Remove the copying in both applications, and measure <code>wc</code> again. <em>Finished when</em> the zlib example passes its arrays to zlib without copying them.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0005-bytes.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
