@@ -66,7 +66,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | `i64`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | Modules, packages, a standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
 | `@deny` for printing, checked arithmetic, recursion and hidden copies | Contracts about allocation or waiting |
-| [Calls to C](docs/SPEC.md#calling-c) with numbers, compared with the header. Experimental | Arrays and text as arguments of C functions |
+| [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.
@@ -79,6 +79,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Can a tool find a hidden allocation?](experiments/002) | A prototype that reads C names the calls that lead to it, and says when it cannot know | [Verdicts compared with clang and counted allocations](experiments/002/results.csv) |
 | [What does one hidden copy cost?](experiments/004) | Little with clang, which removes it. 20 times the run time with gcc, in a program made to show it | [Every run](experiments/004/results-m2.csv) |
 | [What does changing in place save?](experiments/005) | A million changes to a board of 1,000 numbers: 1.4 ms when it is lent, 327 ms when a copy is returned. Made to show it | [Every run](experiments/005/results-m2.csv) |
+| [How fast is a small real program?](apps/wc) | `wc` in Mend takes 4.8 times as long as C with clang, 1.2 times with gcc, and half as long as Python | Every run with [clang](apps/wc/results-m2-clang.csv) and [gcc](apps/wc/results-m2-gcc.csv) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
 | [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has no library, heap or packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 
@@ -91,7 +92,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/4b42fc9a822058052edfef1e684e2d59b7cdba3e53ebedcd884d373832dc73a5) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/b590018cbab4b1eb3f7cebbaa432ab8df16e6a153a141c887c7deae84972d1cb) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

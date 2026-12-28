@@ -209,13 +209,22 @@ fn main() {
 }
 ```
 
-This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters and results are `i64` or `bool`. `main` cannot be a C function.
+This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `bool` or arrays of `i64`, and results are `i64` or `bool`. `main` cannot be a C function.
 
 A program is rejected when it is built if the header does not have the function, or if the types do not fit:
 
 - The numbers of arguments must be the same. A header that leaves them open, as in `int f();`, is rejected.
 - An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, and a `bool` fits a C `bool` and every integer type.
 - A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `bool` must be a C `bool`.
+- An array fits `const int64_t *`, and with `mut` it fits `int64_t *`.
+
+C gets the address of the first number, without a copy. As with functions in Mend, `mut` stands before the name in the declaration and before the argument in the call:
+
+```rust
+extern "input.h" fn read_input(mut bytes: [4096 of i64], room: i64) -> i64
+```
+
+The length is not passed along, so give it to the function if it needs it. Nothing checks that C stays inside the array, or that it forgets the address after the call.
 
 This compares the program with the header. It cannot tell whether the library was built from the same one, and it does not check the types of extra arguments for a function with `...`.
 
@@ -228,7 +237,9 @@ Nobody knows what effects a C function has. `@assume` says what the program reli
 extern "stdlib.h" fn labs(n: i64) -> i64
 ```
 
-If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function. Nothing tests the claims yet.
+If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function.
+
+An implementation can offer a build that tests claims. Anvil does with `--test-claims`: the program stops when a C function with `@assume(no io)` writes to standard output or standard error, and a report lists what was tested. That can show that a claim is false, but not that it is true, so the contract stays trusted.
 
 ## Evaluation
 
@@ -292,6 +303,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, arrays, text and structures as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of `i64` as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

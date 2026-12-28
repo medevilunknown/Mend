@@ -34,6 +34,13 @@ FOREIGN = '''\
 #pragma GCC diagnostic error "-Wsign-conversion"
 #pragma GCC diagnostic error "-Wint-conversion"
 #pragma GCC diagnostic error "-Wimplicit-function-declaration"
+#pragma GCC diagnostic error "-Wpointer-sign"
+#pragma GCC diagnostic error "-Wincompatible-pointer-types"
+#ifdef __clang__
+#pragma GCC diagnostic error "-Wincompatible-pointer-types-discards-qualifiers"
+#else
+#pragma GCC diagnostic error "-Wdiscarded-qualifiers"
+#endif
 // A declaration without parameters, as in int f(), fits every list of them. No real one fits this list.
 struct anvil_none;
 #define ANVIL_OPEN(f, ...) __builtin_types_compatible_p(__typeof__(f), __typeof__((f)(__VA_ARGS__))(struct anvil_none *))'''
@@ -47,6 +54,65 @@ BOOLS = '''\
 #pragma GCC diagnostic ignored "-Wint-conversion"
 #pragma GCC diagnostic error "-Waddress"
 #endif'''
+# For --test-claims. glibc shows the functions of POSIX only if asked.
+POSIX = '''\
+#ifndef _DEFAULT_SOURCE
+#define _DEFAULT_SOURCE
+#endif'''
+WATCH = '''\
+#include <errno.h>
+#include <sys/stat.h>
+#include <unistd.h>
+/* A call that is assumed to have no output gets a file instead of the output, and the file has to stay empty. */
+static int anvil_out, anvil_err, anvil_box, anvil_line, anvil_column;
+static const char *anvil_callee;
+
+static void anvil_report(void);
+
+static void anvil_unwatched(void) {
+  fputs("anvil: cannot watch the output of C functions\\n", stderr);
+  _exit(1);
+}
+
+static void anvil_watch(void) {
+  FILE *box = tmpfile();
+  anvil_out = dup(1);
+  anvil_err = dup(2);
+  if (!box || anvil_out < 0 || anvil_err < 0 || atexit(anvil_report)) anvil_unwatched();
+  anvil_box = fileno(box);
+}
+
+static inline void anvil_at(int line, int column) {
+  anvil_line = line;
+  anvil_column = column;
+}
+
+static void anvil_enter(const char *callee) {
+  fflush(stdout);
+  fflush(stderr);
+  anvil_callee = callee;
+  if (dup2(anvil_box, 1) < 0 || dup2(anvil_box, 2) < 0) anvil_unwatched();
+}
+
+static void anvil_leave(void) {
+  int error = errno;
+  struct stat box;
+  fflush(stdout);
+  fflush(stderr);
+  if (dup2(anvil_out, 1) < 0 || dup2(anvil_err, 2) < 0 || fstat(anvil_box, &box)) anvil_unwatched();
+  if (box.st_size) {
+    fprintf(stderr, "trap: %s wrote output, but the program assumes no io at %d:%d\\n", anvil_callee, anvil_line, anvil_column);
+    fflush(NULL);
+    _exit(101);
+  }
+  anvil_callee = NULL;
+  errno = error;
+}
+
+static void anvil_held(const char *name, int64_t calls) {
+  if (calls) fprintf(stderr, "claims: %s: no io held in %" PRId64 " call%s\\n", name, calls, calls == 1 ? "" : "s");
+  else fprintf(stderr, "claims: %s: no io was not tested, because no call was made\\n", name);
+}'''
 TRAP = '''\
 static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   fflush(stdout);
@@ -199,6 +265,8 @@ def _definitions(module, structs):
     for f in module.functions:
         for ty in [s.ty for s in f.slots] + [f.result]:
             define(ty)
+    for ty in (ty for e in module.externs for ty in e.params):
+        define(target(ty) or ty)
     return [f'typedef struct {{ {body} }} {_c_type(ty)};' for ty, body in found.items()]
 
 
@@ -234,7 +302,9 @@ def _literal(value):
     return '(anvil_str){"%s", %d}' % (''.join(f'\\{b:03o}' for b in data), len(data))
 
 
-def emit(module):
+def emit(module, test_claims=False):
+    """With test_claims, the program stops when a C function that is assumed to have no output writes some."""
+    watched = {e.name for e in module.externs if test_claims and 'io' in e.assumes}
     types = {f.name: {i.dst: i.ty for b in f.blocks for i in b.instructions if i.dst is not None}
              for f in module.functions}
     needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions}
@@ -248,11 +318,15 @@ def emit(module):
     checked = arrays['main'] >= LARGE or any(
         i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER, LIMITS, STRING] if checked else [HEADER, STRING]
-    if module.externs:
-        parts.append(_foreign(module.externs, module.source))
+    if watched:
+        parts = [POSIX, *parts, WATCH]
     definitions = _definitions(module, structs)
     if definitions:
         parts.append('\n'.join(definitions))
+    if module.externs:
+        parts.append(_foreign(module.externs, module.source, watched))
+    if watched:
+        parts.append(_report(module.externs))
     if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index'}:
         parts.append(TRAP)
     if checked:
@@ -261,8 +335,9 @@ def emit(module):
         parts.append(APART)
     parts += [text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f, arrays) + ';' for f in module.functions)]
-    parts += [_function(f, types[f.name], module.source, deep, arrays, structs) for f in module.functions]
-    start = '  anvil_start();\n' if checked else ''
+    parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched) for f in module.functions]
+    start = '  anvil_watch();\n' if watched else ''
+    start += '  anvil_start();\n' if checked else ''
     if arrays['main'] >= LARGE:
         main = next(f for f in module.functions if f.name == 'main')
         start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.position(main.span.start))
@@ -270,28 +345,42 @@ def emit(module):
     return '\n\n'.join(parts) + '\n'
 
 
-def _foreign(externs, source):
+def _foreign(externs, source, watched):
     """A function around each C function. Only these use the header."""
     lines = [f'#include "{header}"' for header in dict.fromkeys(e.header for e in externs)] + [FOREIGN]
     probes = []
     for e in externs:
         # Errors of the C compiler name the line of the declaration.
         line = f'#line {source.position(e.span.start)[0]} "Mend source"'
-        params = ', '.join(f'{TYPES[ty]} a{n}' for n, ty in enumerate(e.params)) or 'void'
-        args = ', '.join(f'a{n}' for n in range(len(e.params)))
+        params = ', '.join('const ' * (target(ty) is not None and not lent) + _declare(ty, f'a{n}')
+                           for n, (ty, lent) in enumerate(zip(e.params, e.lends))) or 'void'
+        args = ', '.join(f'a{n}' + '->item' * (target(ty) is not None) for n, ty in enumerate(e.params))
         checks = (f'_Static_assert(!ANVIL_OPEN({e.name}, {args}), "{e.name} is declared without its parameters. '
                   f'If it has none, the header has to say {e.name}(void)"); ')
         if e.result == 'bool':
             checks += (f'_Static_assert(__builtin_types_compatible_p(__typeof__(({e.name})({args})), _Bool), '
                        f'"{e.name} does not give a C bool. Declare an i64 and compare it"); ')
-        lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) '
-                        f'{{ {checks}{"return " if e.result else "(void)"}({e.name})({args}); }}']
-        if 'i64' in e.params:
-            args = ', '.join('&i64_given_to_a_C_bool' if ty == 'i64' else 'true' for ty in e.params)
-            probes += [line, f'static inline void anvil_i64_{e.name}(void) '
-                             f'{{ int64_t i64_given_to_a_C_bool = 0; (void)({e.name})({args}); }}']
+        call = f'{"return " if e.result else "(void)"}({e.name})({args});'
+        if e.name in watched:
+            kept, back = (f'{TYPES[e.result]} result = ', ' return result;') if e.result else ('(void)', '')
+            call = f'anvil_calls_{e.name}++; anvil_enter("{e.name}"); {kept}({e.name})({args}); anvil_leave();{back}'
+            lines.append(f'static int64_t anvil_calls_{e.name};')
+        lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
+        if any(ty != 'bool' for ty in e.params):
+            args = ', '.join({'i64': '&i64_given_to_a_C_bool', 'bool': 'true'}.get(ty, '&array_given_to_a_C_bool') for ty in e.params)
+            given = ''.join(f'int64_t {name} = 0; ' for name in ('i64_given_to_a_C_bool', 'array_given_to_a_C_bool') if name in args)
+            probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({args}); }}']
     lines += [BOOLS, *probes] if probes else []
     return '\n'.join(lines + ['#line 1 "generated C"', '#pragma GCC diagnostic pop'])
+
+
+def _report(externs):
+    """Write to standard error which claims were tested. Also runs if a C function ends the program."""
+    lines = ['static void anvil_report(void) {', '  if (anvil_callee) anvil_leave();', '  fflush(stdout);']
+    for e in externs:
+        lines += [f'  anvil_held("{e.name}", anvil_calls_{e.name});' if effect == 'io' else
+                  f'  fputs("claims: {e.name}: no {effect} cannot be tested\\n", stderr);' for effect in e.assumes]
+    return '\n'.join(lines + ['}'])
 
 
 def _signature(f, arrays):
@@ -303,7 +392,7 @@ def _signature(f, arrays):
     return f'static {apart}{result} mend_{f.name}({", ".join(params) or "void"})'
 
 
-def _function(f, types, source, deep, arrays, structs):
+def _function(f, types, source, deep, arrays, structs, watched):
     lines = [_signature(f, arrays) + ' {']
     zero = {'i64': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
@@ -316,6 +405,8 @@ def _function(f, types, source, deep, arrays, structs):
             if item.op == 'call' and item.imm in deep:
                 size = arrays[f.name] + arrays[item.imm]
                 lines.append('  anvil_call(%d, %d, %d);' % (size, *source.position(item.span.start)))
+            if item.op == 'foreign' and item.imm in watched:
+                lines.append('  anvil_at(%d, %d);' % source.position(item.span.start))
             lines.append(f'  {_instruction(item, f, types, source, structs)};')
         end = block.terminator
         if end.kind == 'jump':

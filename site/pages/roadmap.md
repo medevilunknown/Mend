@@ -9,11 +9,10 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 ## Mend
 
-1. Test builds that check what you assumed about [C functions](/mend/docs/#calling-c), then arrays and text as their arguments
-2. Leaving out overflow and index checks that are proven unnecessary
-3. A `mend` command and a language server
-4. Ownership and heap allocation, with allocation as something a contract can rule out
-5. Modules and packages
+1. Leaving out overflow and index checks that are proven unnecessary
+2. A `mend` command and a language server
+3. Ownership and heap allocation, with allocation as something a contract can rule out
+4. Modules and packages
 
 ## Anvil
 

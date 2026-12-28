@@ -10,11 +10,24 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 28 December 2026
 
+**Mend**
+
+- [`wc`](https://github.com/medevilunknown/Mend/tree/main/apps/wc), the first application in Mend, counts lines, words and bytes. With clang it takes almost five times as long as C, and with gcc 1.2 times. The page has Rust, Go and Python too
+- A program that [uses zlib](https://github.com/medevilunknown/Mend/tree/main/apps/zlib)
+
+**Anvil** · [pull request 30](https://github.com/medevilunknown/ANVIL/pull/30)
+
+- Arrays of `i64` can be passed to [C functions](/mend/docs/#calling-c), without a copy. With `mut`, C can change them
+
+**Anvil** · [pull request 29](https://github.com/medevilunknown/ANVIL/pull/29)
+
+- `--test-claims` stops a program when a C function with `@assume(no io)` writes to standard output or standard error. It then reports how many calls were tested, and which claims were not
+
 **Anvil** · [pull request 27](https://github.com/medevilunknown/ANVIL/pull/27) and [28](https://github.com/medevilunknown/ANVIL/pull/28)
 
 - A program can [call C functions](/mend/docs/#calling-c) with numbers: `extern "stdlib.h" fn labs(n: i64) -> i64`. The C compiler compares the declaration with the header
 - `--with FILE.c` and `--lib NAME` add C code to `run` and `build`
-- A promise that depends on a C function needs your word for it, as in `@assume(no io)`. Without that, the new error E0401 shows the way to the function. Nothing tests the claim yet
+- A promise that depends on a C function needs your word for it, as in `@assume(no io)`. Without that, the new error E0401 shows the way to the function
 - The playground cannot call C and says so
 
 **Mend**

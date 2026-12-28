@@ -88,6 +88,7 @@ class Extern:
     header: str
     params: List[str]
     result: Optional[str]
+    lends: List[bool]       # for each parameter, whether C can change it
     assumes: List[str]      # the effects that the program claims it does not have
     span: Span              # of the name
 
@@ -224,7 +225,7 @@ class _Validator:
             array = split_array(self.referred(n, op, args))
             if not array:
                 self.fail(n, f'{op} needs a reference to an array, found {args[0]}')
-            wanted, result = ([args[0], 'i64'], '&' + array[1]) if op == 'index' else ([args[0], _passed(array[1])], None)
+            wanted, result = ([args[0], 'i64'], '&' + array[1]) if op == 'index' else ([args[0], passed(array[1])], None)
         elif op == 'part':
             wanted, result = args[:1], '&' + self.part(n, self.referred(n, op, args), item.imm)
         elif op in ('read', 'write'):
@@ -252,9 +253,9 @@ class _Validator:
             callee = self.functions.get(item.imm)
             if callee is None:
                 self.fail(n, f'unknown function {item.imm}')
-            wanted, result = [_passed(s.ty) for s in callee.slots[:callee.params]], callee.result
+            wanted, result = [passed(s.ty) for s in callee.slots[:callee.params]], callee.result
             if is_composite(result):
-                wanted, result = wanted + [_passed(result)], None
+                wanted, result = wanted + [passed(result)], None
         elif op == 'foreign':
             if item.imm not in self.externs:
                 self.fail(n, f'unknown C function {item.imm}')
@@ -277,7 +278,7 @@ class _Validator:
             self.fail(n, f'{item.kind} needs {targets} targets')
 
 
-def _passed(ty):
+def passed(ty):
     """The type of the register that passes a value to a function."""
     return '&' + ty if is_composite(ty) else ty
 
@@ -299,7 +300,8 @@ def to_text(module):
 
     for e in module.externs:
         claims = ' assumes ' + ', '.join(f'no {effect}' for effect in e.assumes) if e.assumes else ''
-        lines.append(f'extern "{e.header}" fn {e.name}({", ".join(e.params)}) -> {e.result or "unit"}{claims}')
+        params = ', '.join('mut ' * lent + ty for ty, lent in zip(e.params, e.lends))
+        lines.append(f'extern "{e.header}" fn {e.name}({params}) -> {e.result or "unit"}{claims}')
     for s in module.structs:
         lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
@@ -327,7 +329,7 @@ def to_json(module):
 
     return {'schema': 'anvil-ir/0', 'externs': [
                 {'name': e.name, 'header': e.header, 'params': e.params, 'result': e.result,
-                 'assumes': e.assumes, 'span': span(e.span)}
+                 'lends': e.lends, 'assumes': e.assumes, 'span': span(e.span)}
                 for e in module.externs],
             'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
             'functions': [{

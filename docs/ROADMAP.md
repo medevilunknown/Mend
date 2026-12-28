@@ -4,22 +4,23 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Foreign functions over the C ABI.** Numbers can be passed, declarations are compared with the header, and `@assume` makes claims about effects, as in [RFC 0004](rfcs/0004-calling-c.md). Test builds, arrays and a real library are left. *Finished when* a false `@assume` is caught by a test build.
+1. **Fewer checks.** Remove overflow and bounds checks that are proven unnecessary. In [`wc`](../apps/wc) all checks together take a third of the time with clang. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
 
 **Next**
 
-2. **Fewer checks.** Remove overflow and bounds checks that are proven unnecessary. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
-3. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
-4. **A language server** using Anvil's JSON diagnostics.
+2. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
+3. **A language server** using Anvil's JSON diagnostics.
 
 **Later**
 
-5. **Ownership and heap allocation,** with allocation as an effect. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
-6. **Modules and packages,** with the effects of public functions written down.
-7. **A small real program,** compared with an existing one.
+4. **Ownership and heap allocation,** with allocation as an effect. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
+5. **Modules and packages,** with the effects of public functions written down.
+6. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **A first application.** [`wc`](../apps/wc) counts lines, words and bytes, and is compared with the same program in four languages. Another program uses [zlib](../apps/zlib).
+- **Calls to C.** Numbers and arrays of `i64` can be passed, and declarations are compared with the header. A promise that depends on a C function needs a claim, and a test build catches a false `@assume(no io)`.
 - **Changing in place.** A function can change an array or structure that its caller lends, as in [RFC 0003](rfcs/0003-changing-in-place.md). An in-place sort passes `@deny(copy)`, and Mend Bench has a program with structures.
 - **Copies as an effect.** `@deny(copy)` rules out hidden copies of arrays and structures. The error gives the size and the way there.
 - **Structures.** Fixed size, no heap, inside arrays and the other way round. They are values: changing one never changes another.

@@ -236,20 +236,20 @@
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0004-calling-c.md",
+    "tests/test_apps.py",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_foreign.py"
    ],
    "limitations": [
-    "Only i64 and bool",
+    "Only i64, bool and arrays of i64",
+    "Nothing checks that C stays inside an array",
     "The header is trusted",
     "The stack a C function needs is not known",
-    "Claims about effects are not tested"
+    "Only claims about output can be tested, and only for calls that happen"
    ],
    "remaining": [
-    "Test builds that watch the claims",
-    "Arrays, text and structures",
-    "An example with a real library"
+    "Text, structures and arrays of other types"
    ],
-   "next_action": "Build the third step of RFC 0004"
+   "next_action": "Decide how text and bytes reach C"
   },
   {
    "id": "contracts.effects",
