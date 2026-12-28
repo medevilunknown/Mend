@@ -60,6 +60,8 @@ def check_options(args):
             raise ValueError(f'--lib takes a name such as m, found {lib}')
     if (args.sources or args.libs) and args.action not in ('run', 'build'):
         raise ValueError('--with and --lib are only for run and build')
+    if args.keep_checks and args.action not in ('run', 'build', 'emit-c'):
+        raise ValueError('--keep-checks is only for run, build and emit-c')
     if args.test_claims and args.action not in ('run', 'build', 'emit-c'):
         raise ValueError('--test-claims is only for run, build and emit-c')
 
@@ -72,7 +74,7 @@ def native(module, args):
         output = Path(tmp) / 'program'
         try:
             subprocess.run([args.cc, '-std=c11', '-O2', *folders, '-x', 'c', '-', *files, '-o', str(output), *libs],
-                           input=emit_c.emit(module, args.test_claims).encode(), check=True)
+                           input=emit_c.emit(module, args.test_claims, args.keep_checks).encode(), check=True)
         except FileNotFoundError:
             raise ValueError(f'cannot find the C compiler {args.cc}. Install one (macOS: xcode-select --install, '
                              'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc') from None
@@ -122,7 +124,7 @@ def execute(args):
         print(json.dumps(ir.to_json(module)) if args.json else ir.to_text(module))
         return 0
     if args.action == 'emit-c':
-        print(emit_c.emit(module, args.test_claims), end='')
+        print(emit_c.emit(module, args.test_claims, args.keep_checks), end='')
         return 0
     return native(module, args)
 
@@ -143,6 +145,8 @@ def main():
                         help='link this library, such as m. Can be repeated')
     parser.add_argument('--test-claims', action='store_true',
                         help='stop if a C function that is assumed to have no io writes output, and report what was tested')
+    parser.add_argument('--keep-checks', action='store_true',
+                        help='keep the checks that are proven unnecessary. The program must behave the same')
     args = parser.parse_args()
     try:
         return execute(args)
