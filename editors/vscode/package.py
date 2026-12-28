@@ -23,6 +23,7 @@ def contents():
     files = {f'extension/{p.relative_to(HERE).as_posix()}': p.read_bytes() for p in sorted(HERE.rglob('*'))
              if p.is_file() and p.suffix in TYPES}
     files['extension/LICENSE.txt'] = (ROOT / 'LICENSE').read_bytes()
+    files['extension/LICENSE-MIT.txt'] = (ROOT / 'LICENSE-MIT').read_bytes()
     files['extension/EXCEPTION.txt'] = (ROOT / 'EXCEPTION.txt').read_bytes()
     source = about['repository']['url']
     links = {'Source': source, 'Getstarted': source, 'GitHub': source, 'Support': about['bugs']['url'], 'Learn': about['homepage']}

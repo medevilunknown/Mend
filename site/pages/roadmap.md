@@ -30,7 +30,7 @@ Known problems and open questions are on GitHub, for [Mend](https://github.com/m
 
 Neither needs any knowledge of compilers.
 
-Both projects are open source under the [Apache License 2.0](https://github.com/medevilunknown/Mend/blob/main/LICENSE) with the [LLVM exception](https://github.com/medevilunknown/Mend/blob/main/EXCEPTION.txt), so you can ship what you compile.
+Both projects are open source under the [MIT License](https://github.com/medevilunknown/Mend/blob/main/LICENSE-MIT) or the [Apache License 2.0](https://github.com/medevilunknown/Mend/blob/main/LICENSE) with the [LLVM exception](https://github.com/medevilunknown/Mend/blob/main/EXCEPTION.txt), so you can ship what you compile.
 
 The order follows from a [study of the Blood language](../../docs/BLOOD-STUDY.md), which looks at what other languages do well and what is still open.
 
