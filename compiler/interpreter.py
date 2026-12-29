@@ -212,7 +212,8 @@ def decimal(value):
     power = int(('%.*e' % (digits, value)).split('e')[1])
     if -5 <= power < 16:
         return '%.*f' % (max(digits - power, 1), value)
-    return '%.*e' % (max(digits, 1), value)
+    text = '%.*e' % (digits, value)
+    return text if digits else text.replace('e', '.0e')
 
 
 def _divide(a, b):

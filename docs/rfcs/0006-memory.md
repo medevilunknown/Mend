@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-28 · Decisions: 2026-12-28
 
-**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length). Nothing else here is implemented, and the other examples have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
+**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length), and `print` allocates nothing since `03d8815`. Nothing else here is implemented, and the other examples have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
 
 ## Problem
 
@@ -171,7 +171,9 @@ The fix is to bring the memory along: `fn smooth(mut x: [i64], mut old: [i64])`.
 
 The promise has to hold for the whole program, so we counted. On macOS, the first `print` of a program makes the C library allocate 64 KB for its output. After that, a thousand more calls allocate nothing.
 
-So `print` allocates today. Before `@deny(alloc)` can be called verified, a Mend program must give the C library a fixed buffer when it starts, and a test must count that `print` then allocates nothing, on macOS and Linux. If that fails, `print` gets the effect `alloc`.
+So `print` allocated when this was written. Before `@deny(alloc)` can be called verified, a Mend program must give the C library a fixed buffer when it starts, and a test must count that `print` then allocates nothing, on macOS and Linux. If that fails, `print` gets the effect `alloc`.
+
+*After building it:* the count is zero. For whole numbers and text the buffer was enough. For fractions the C library allocates its own memory, so Anvil now finds the digits itself.
 
 What the system allocates before `main` is outside the promise. The stack is too: `alloc` is about the heap.
 
@@ -231,7 +233,7 @@ A mistake here is a memory error, which Mend promises not to have. So the compil
 ## Order of work
 
 1. Parameters of type `[T]` for arrays that exist today, with and without `mut`. No heap yet. *Finished when* one sort works for two lengths. **Done.**
-2. The fixed output buffer, and the test that counts what `print` allocates.
+2. The fixed output buffer, and the test that counts what `print` allocates. **Done.**
 3. `new`, one owner, `move` and freeing, with the first three checks above.
 4. `alloc` and `free` as effects, `@assume` for both, and `--test-claims` for `no alloc`. *Finished when* the compiler rejects `update` above and accepts the fixed version, and a count of real allocations agrees.
 5. Fields of type `[T]`, and one application that reads input of any size.

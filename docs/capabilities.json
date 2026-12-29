@@ -146,18 +146,19 @@
     "docs/SPEC.md",
     "docs/rfcs/0007-fractions.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/conformance/run/fractions.mend",
+    "experiments/007/README.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_conformance.py"
    ],
    "limitations": [
     "No f32",
     "No square root, logarithm or other functions, except through C",
-    "print is slow for fractions"
+    "Slopes for training are written by hand"
    ],
    "remaining": [
     "f32",
     "A mathematical library"
    ],
-   "next_action": "Write a program that needs them: a small neural network checked against a separate implementation"
+   "next_action": "Decide on a mathematical library, question 3 of RFC 0007"
   },
   {
    "id": "language.memory",
@@ -182,7 +183,7 @@
    "remaining": [
     "Everything except parameters for arrays of any length"
    ],
-   "next_action": "Give print a fixed buffer, the second step of RFC 0006"
+   "next_action": "Build new, one owner, move and freeing, the third step of RFC 0006"
   },
   {
    "id": "language.modules",

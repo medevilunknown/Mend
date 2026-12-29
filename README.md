@@ -81,6 +81,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [What does changing in place save?](experiments/005) | A million changes to a board of 1,000 numbers: 1.4 ms when it is lent, 327 ms when a copy is returned. Made to show it | [Every run](experiments/005/results-m2.csv) |
 | [How fast is a small real program?](apps/wc) | `wc` in Mend takes 4.9 times as long as C with clang, about as long with gcc, and half as long as Python | Every run with [clang](apps/wc/results-m2-clang-bytes.csv) and [gcc](apps/wc/results-m2-gcc-bytes.csv) |
 | [Can Mend learn from text?](experiments/006) | A model that counts pairs of bytes predicts familiar text well and unfamiliar text badly. A mixture that adapts does better on unfamiliar text. Not a neural network | Results with [clang](experiments/006/results-m2-clang.json) and [gcc](experiments/006/results-m2-gcc.json) |
+| [Can Mend train a neural network?](experiments/007) | A small one, with 33 weights. It gets 1,911 of 2,000 unseen points right, a straight line 1,215. Its slopes agree with a second implementation | Results with [clang](experiments/007/results-m2-clang.json) and [gcc](experiments/007/results-m2-gcc.json) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
 | [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has no library, heap or packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 
@@ -93,7 +94,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/33db1089db69962bd9699b4cfc1919e8b8484ac4cc846adc9e96c0d3ca989d44) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/03d88154210f1b257c7e9032f75199a88453412089aec9fc5253e0bd425541d5) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

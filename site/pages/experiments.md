@@ -15,6 +15,7 @@ description: Reproducible experiments that shape the design of Mend.
 | [004 · One hidden copy](/one-line.html) | What does one unnoticed copy cost, and does the C compiler remove it? | Clang removes it. With gcc the program takes 20 times as long |
 | [005 · Lend it or return it](https://github.com/medevilunknown/Mend/tree/main/experiments/005) | What does it save to change an array in place? | 1.4 ms instead of 327 ms, in a program made to show it. Neither C compiler removes the copies |
 | [006 · A language model that counts](https://github.com/medevilunknown/Mend/tree/main/experiments/006) | Can a mixture of two simple models be as good as the better one, without knowing which that is? | Better than both on unfamiliar text, 5% worse on familiar text. All made up, and not a neural network |
+| [007 · A small neural network](https://github.com/medevilunknown/Mend/tree/main/experiments/007) | Can a Mend program train one correctly, and how would we know? | Yes, for 33 weights: 95.6% of unseen points right, and the same weights as a second implementation |
 
 ## Every record
 
