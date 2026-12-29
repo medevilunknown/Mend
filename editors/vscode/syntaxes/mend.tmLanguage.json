@@ -32,6 +32,13 @@
     {"match": "(:|->)\\s*(i64|u8|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
     {"match": "(:|->)\\s*([A-Z][A-Za-z_0-9]*)\\b(?!\\()", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "entity.name.type.mend"}}},
     {
+      "match": "(:)\\s*(\\[)\\s*(?:(i64|u8|bool|str)|([A-Z][A-Za-z_0-9]*))\\s*(\\])",
+      "captures": {
+        "1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "punctuation.section.array.mend"},
+        "3": {"name": "support.type.mend"}, "4": {"name": "entity.name.type.mend"}, "5": {"name": "punctuation.section.array.mend"}
+      }
+    },
+    {
       "match": "(\\[)\\s*([0-9]+)\\s+(of)\\b(?:\\s+(?:(i64|u8|bool|str)|([A-Z][A-Za-z_0-9]*))\\b(?!\\())?",
       "captures": {
         "1": {"name": "punctuation.section.array.mend"}, "2": {"name": "constant.numeric.decimal.mend"},

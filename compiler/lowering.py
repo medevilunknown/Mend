@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import CONVERSIONS, is_composite, split_array
+from .layout import CONVERSIONS, any_length, is_composite, split_array
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
        '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge'}
@@ -17,12 +17,13 @@ def lower(program):
                          [effect.name for effect in e.assume], e.name_span)
                for e in program.externs]
     foreign = {e.name for e in externs}
-    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign).run() for f in program.functions], program.source)
+    params = {f.name: [p.type.ty for p in f.params] for f in program.externs + program.functions}
+    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params).run() for f in program.functions], program.source)
 
 
 class _Lowerer:
-    def __init__(self, function, fields, foreign):
-        self.function, self.fields, self.foreign = function, fields, foreign
+    def __init__(self, function, fields, foreign, params):
+        self.function, self.fields, self.foreign, self.params = function, fields, foreign, params
         self.slots, self.blocks, self.index = [], [], {}
         self.registers = 0
         self.block = None
@@ -157,6 +158,14 @@ class _Lowerer:
         """The value of an expression, or a reference to it if it has parts."""
         return self.reference(node) if is_composite(node.ty) else self.value(node)
 
+    def arguments(self, call):
+        args = []
+        for arg, ty in zip(call.args, self.params[call.name]):
+            args.append(self.operand(arg))
+            if any_length(ty) and split_array(arg.ty):
+                args[-1] = self.emit('view', arg.span, '&' + ty, [args[-1]])
+        return args
+
     def reference(self, node):
         """Where an array, a structure or a part of one is. A new value gets a slot."""
         if isinstance(node, ast.Lend):
@@ -184,7 +193,7 @@ class _Lowerer:
         elif isinstance(node, ast.Fill):
             self.emit('fill', node.span, args=[place, self.operand(node.value)])
         elif isinstance(node, ast.Call):
-            args = [self.operand(arg) for arg in node.args]
+            args = self.arguments(node)
             self.emit('call', node.span, args=args + [place], imm=node.name)
         else:
             self.emit('copy', node.span, args=[place, self.reference(node)])
@@ -208,8 +217,10 @@ class _Lowerer:
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             return self.emit('narrow' if node.name == 'u8' else 'widen', node.span, node.ty, [self.value(node.args[0])])
         if isinstance(node, ast.Call):
-            args = [self.operand(arg) for arg in node.args]
+            args = self.arguments(node)
             return self.emit('foreign' if node.name in self.foreign else 'call', node.span, None if node.ty == 'unit' else node.ty, args, node.name)
+        if isinstance(node, ast.Field) and any_length(node.base.ty):
+            return self.emit('length', node.span, node.ty, [self.reference(node.base)])
         if isinstance(node, ast.Field) and split_array(node.base.ty):
             if not isinstance(node.base, ast.Name):
                 self.reference(node.base)

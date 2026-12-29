@@ -24,7 +24,7 @@ class Type(Node):
 
 @dataclass(eq=False)
 class ArrayType(Node):
-    length: int
+    length: Optional[int]  # None for any length
     element: Node
     ty: Any = derived()
 

@@ -4,7 +4,7 @@ Updated 2026-12-28. Mend is experimental and has no release. The [audit](AUDIT.m
 
 | Area | State |
 | --- | --- |
-| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `u8`, `bool`, `str`, arrays, structures and [lending](SPEC.md#lending) them to a function |
+| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, `u8`, `bool`, `str`, arrays, parameters for [arrays of any length](SPEC.md#arrays-of-any-length), structures and [lending](SPEC.md#lending) them to a function |
 | Calling C | [Experimental](SPEC.md#calling-c): `i64`, `u8`, `bool` and arrays of `i64` or `u8`. Declarations are compared with the header. Not in the playground |
 | Applications | [`wc`](../apps/wc), which counts lines, words and bytes, compared with C, Rust, Go and Python. A [round trip through zlib](../apps/zlib) |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |

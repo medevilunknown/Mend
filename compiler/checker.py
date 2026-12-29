@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import CONVERSIONS, LIMIT, SCALARS, UNIT, array_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, LIMIT, SCALARS, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 
@@ -74,11 +74,11 @@ class Checker:
         for function in self.program.externs:
             self.extern(function)
         for function in self.program.functions:
-            for ty in [p.type for p in function.params] + [function.result]:
-                if ty:
-                    self.annotation(ty)
             for param in function.params:
+                self.parameter(param.type)
                 self.lendable(param)
+            if function.result:
+                self.annotation(function.result)
             self.effects(function.deny, 'denied')
         for function in self.program.functions:
             self.check_function(function)
@@ -102,8 +102,8 @@ class Checker:
         self.effects(function.assume, 'assumed')
         names = {}
         for param in function.params:
-            ty = self.annotation(param.type)
-            if ty not in ('i64', 'u8', 'bool', None) and (split_array(ty) or (0, ''))[1] not in CONVERSIONS:
+            ty = self.parameter(param.type)
+            if ty not in ('i64', 'u8', 'bool', None) and element_of(ty) not in CONVERSIONS:
                 self.fail('E0309', param.type.span,
                           f'only i64, u8, bool and arrays of i64 or u8 can be passed to C so far, found {ty}')
             self.lendable(param)
@@ -172,6 +172,10 @@ class Checker:
     def named(self, node):
         """The type that an annotation names, reporting it if there is none."""
         if isinstance(node, ast.ArrayType):
+            if node.length is None:
+                self.named(node.element)
+                self.fail('E0311', node.span, 'only a parameter can be an array without a length so far')
+                return None
             return array_of(node.length, self.named(node.element))
         if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
             return node.name
@@ -181,6 +185,15 @@ class Checker:
 
     def annotation(self, node):
         node.ty = self.fits(self.named(node), node.span)
+        return node.ty
+
+    def parameter(self, node):
+        """The type of a parameter, which can be an array of any length."""
+        if not isinstance(node, ast.ArrayType) or node.length is not None:
+            return self.annotation(node)
+        element = self.named(node.element)
+        one = array_of(1, element)
+        node.ty = f'[{element}]' if one and self.within_limits(f'[{element}]', measure(one, self.sizes), node.span) else None
         return node.ty
 
     def result(self, function):
@@ -222,7 +235,8 @@ class Checker:
         A value of type also is wrong too, but was reported with its neighbour.
         """
         found = self.expression(node)
-        if None not in (found, expected) and found not in (expected, also):
+        fits = found and any_length(expected) and element_of(found) == any_length(expected)
+        if None not in (found, expected) and found not in (expected, also) and not fits:
             self.mismatch(node, expected, found)
         return found
 
@@ -238,17 +252,24 @@ class Checker:
             return None
         return ty
 
+    def kept(self, node):
+        """Check an expression whose value gets a place of its own."""
+        ty = self.value(node)
+        if any_length(ty):
+            self.fail('E0311', node.span, 'an array of any length can only be used during the call, not kept')
+            return None
+        return ty
+
     def indexed(self, ty, span, index):
         """Check an index into a value of some type and return the type of the element."""
-        array = split_array(ty)
-        if ty and not array:
+        element, array = element_of(ty), split_array(ty)
+        if ty and not element:
             self.fail('E0300', span, f'expected an array, found {ty}')
         self.require(index, 'i64')
-        if not array:
-            return None
-        length, element = array
-        if isinstance(index, ast.Int) and not 0 <= index.value < length:
-            self.fail('E0305', index.span, f'index {index.value} is outside an array of {length}')
+        if array and isinstance(index, ast.Int) and not 0 <= index.value < array[0]:
+            self.fail('E0305', index.span, f'index {index.value} is outside an array of {array[0]}')
+        elif element and isinstance(index, ast.Int) and index.value < 0:
+            self.fail('E0305', index.span, f'index {index.value} is outside every array')
         return element
 
     def assign(self, binding, span, what='assign to'):
@@ -266,7 +287,7 @@ class Checker:
     def place(self, node, what='assign to'):
         """The type of the part that is assigned or lent, after checking that it can be."""
         ty, root = self.expression(node), ast.root(node)
-        if ty and isinstance(node, ast.Field) and split_array(node.base.ty):
+        if ty and isinstance(node, ast.Field) and element_of(node.base.ty):
             self.fail('E0302', node.name_span, 'the length of an array cannot change')
             return None
         self.assign(root.binding, root.span, what)
@@ -290,12 +311,16 @@ class Checker:
                 ty = self.annotation(node.type)
                 self.require(node.value, ty)
             else:
-                ty = self.value(node.value)
+                ty = self.kept(node.value)
             node.binding = self.declare(node.name, ty, node.mutable, node.name_span)
         elif isinstance(node, ast.Assign):
             binding = node.binding = self.resolve(node.name, node.name_span)
-            self.assign(binding, node.name_span)
-            self.require(node.value, binding and binding.ty)
+            if binding and any_length(binding.ty):
+                self.fail('E0311', node.name_span, f'{node.name} can have any length, so only its elements can be assigned')
+                self.expression(node.value)
+            else:
+                self.assign(binding, node.name_span)
+                self.require(node.value, binding and binding.ty)
         elif isinstance(node, ast.AssignPlace):
             ty = self.place(node.place)
             self.require(node.value, ty)
@@ -356,19 +381,19 @@ class Checker:
             for item in node.items:
                 # The first element whose type is known decides for the others.
                 if ty is None:
-                    ty = self.value(item)
+                    ty = self.kept(item)
                 else:
                     self.require(item, ty)
             return self.fits(array_of(len(node.items), ty), node.span)
         if isinstance(node, ast.Fill):
-            return self.fits(array_of(node.length, self.value(node.value)), node.span)
+            return self.fits(array_of(node.length, self.kept(node.value)), node.span)
         if isinstance(node, ast.Index):
             return self.indexed(self.expression(node.base), node.base.span, node.index)
         if isinstance(node, ast.Field):
             ty = self.expression(node.base)
             if ty and not is_composite(ty):
                 self.fail('E0300', node.base.span, f'expected an array or a structure, found {ty}')
-            elif split_array(ty):
+            elif element_of(ty):
                 if node.name == 'len':
                     return 'i64'
                 self.fail('E0207', node.name_span, f'an array has no field {node.name}, only len')

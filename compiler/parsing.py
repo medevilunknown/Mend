@@ -174,9 +174,10 @@ class Parser:
             token = self.expect('name')
             return ast.Type(token.span, token.value)
         self.enter()
-        if self.token.kind != 'int':
+        after = self.tokens[self.at + 1] if self.token.kind == 'name' else self.token
+        if self.token.kind not in ('int', 'name', '[') or 'of' in (self.token.value, after.value):
             self.fail('the length of an array must be an integer literal')
-        length = self.length()
+        length = self.length() if self.token.kind == 'int' else None
         element = self.type()
         self.leave()
         return ast.ArrayType(_span(start, self.expect(']')), length, element)

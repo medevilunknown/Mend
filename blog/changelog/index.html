@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/33">pull request 33</a></p>
+<ul><li>A parameter can take an <a href="/mend/docs/#arrays-of-any-length">array of any length</a>: <code>fn sum(a: [i64])</code>. Nothing is copied. It also works for C functions. This is the first step of the <a href="/research/memory/">memory proposal</a></li></ul>
 <p><strong>Mend</strong></p>
 <ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/experiments/006">A language model that counts</a>, written in Mend and checked against Python. It predicts text like its training text well and other text badly</li><li>A <a href="/experiments/#every-record">registry</a> of all public experiments, with failed cases and limits. It also has results reported from earlier work, marked as such</li><li><strong>Corrected:</strong> the <a href="/scorecard/">scorecard</a> still said that Mend cannot call C, and the README had an old time for <code>wc</code>. A test now tries what the scorecard and the specification call missing</li></ul>
 <h2 id="28-december-2026">28 December 2026</h2>

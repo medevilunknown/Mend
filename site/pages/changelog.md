@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 33](https://github.com/medevilunknown/ANVIL/pull/33)
+
+- A parameter can take an [array of any length](/mend/docs/#arrays-of-any-length): `fn sum(a: [i64])`. Nothing is copied. It also works for C functions. This is the first step of the [memory proposal](/research/memory/)
+
 **Mend**
 
 - [A language model that counts](https://github.com/medevilunknown/Mend/tree/main/experiments/006), written in Mend and checked against Python. It predicts text like its training text well and other text badly

@@ -1,8 +1,9 @@
 """How types are written, and the space their values need.
 
 Types are strings: i64, u8, bool, str, unit, [8 of i64] for an array and the name
-of a structure. In the IR a register can also refer to a value of some type,
-which is written &i64 or &[8 of i64].
+of a structure. [i64] is an array of any length, which only a parameter can have.
+In the IR a register can also refer to a value of some type, which is written &i64
+or &[8 of i64]. &[i64] is an address together with a length.
 """
 from __future__ import annotations
 
@@ -20,11 +21,21 @@ def array_of(length, element):
 
 
 def split_array(ty):
-    """The length and element type of an array, or None for any other type."""
-    if not ty or ty[0] != '[':
+    """The length and element type of an array with a fixed length, or None for any other type."""
+    if not ty or ty[0] != '[' or not ty[1].isdigit():
         return None
     length, element = ty[1:-1].split(' of ', 1)
     return int(length), element
+
+
+def any_length(ty):
+    """The element type of an array of any length, or None for any other type."""
+    return ty[1:-1] if ty and ty[0] == '[' and not ty[1].isdigit() else None
+
+
+def element_of(ty):
+    """The element type of any array, or None."""
+    return split_array(ty)[1] if split_array(ty) else any_length(ty)
 
 
 def innermost(ty):
