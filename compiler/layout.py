@@ -1,19 +1,30 @@
 """How types are written, and the space their values need.
 
-Types are strings: i64, u8, bool, str, unit, [8 of i64] for an array and the name
+Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and the name
 of a structure. [i64] is an array of any length, which only a parameter can have.
 In the IR a register can also refer to a value of some type, which is written &i64
 or &[8 of i64]. &[i64] is an address together with a length.
 """
 from __future__ import annotations
 
+import struct
+
 # Size and alignment in bytes. A str is an address and a size.
-SCALARS = {'i64': (8, 8), 'u8': (1, 1), 'bool': (1, 1), 'str': (16, 8)}
+SCALARS = {'i64': (8, 8), 'f64': (8, 8), 'u8': (1, 1), 'bool': (1, 1), 'str': (16, 8)}
 UNIT = 'unit'
-# A number of one of these types becomes the other one with a call, as in u8(n) and i64(b).
-CONVERSIONS = {'i64': 'u8', 'u8': 'i64'}
+# A call with the name of one of these types makes it from a number of another, as in u8(n) and i64(b).
+CONVERSIONS = {'i64': ('u8', 'f64'), 'f64': ('i64',), 'u8': ('i64',)}
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
+
+
+def hexadecimal(value):
+    """A finite f64 as C and JSON get it, without rounding: 1.5 is 0x1.8000000000000p+0."""
+    bits, = struct.unpack('<Q', struct.pack('<d', value))
+    sign, power, rest = '-' * (bits >> 63), bits >> 52 & 0x7ff, bits & (1 << 52) - 1
+    if not power:
+        return f'{sign}0x0.{rest:013x}p{"-1022" if rest else "+0"}'
+    return f'{sign}0x1.{rest:013x}p{power - 1023:+d}'
 
 
 def array_of(length, element):

@@ -5,6 +5,7 @@ emission, so differential tests can compare the two.
 """
 from __future__ import annotations
 
+import math
 import sys
 import threading
 
@@ -105,6 +106,8 @@ class Interpreter:
                 value = self.value(node.value, env)
                 if isinstance(value, bool):
                     value = 'true' if value else 'false'
+                elif isinstance(value, float):
+                    value = decimal(value)
                 self.write(f'{value}\n'.encode('utf8'))
             elif isinstance(node, ast.CallStatement):
                 self.value(node.call, env)
@@ -120,7 +123,7 @@ class Interpreter:
                 raise _Return(None if node.value is None else self.give(self.value(node.value, env)))
 
     def value(self, node, env):
-        if isinstance(node, (ast.Int, ast.Bool, ast.Str)):
+        if isinstance(node, (ast.Int, ast.Float, ast.Bool, ast.Str)):
             return node.value
         if isinstance(node, ast.Name):
             return env[node.binding]
@@ -128,7 +131,11 @@ class Interpreter:
             value = self.value(node.args[0], env)
             if node.name == 'u8' and not 0 <= value <= 255:
                 self.trap('number does not fit in u8', node)
-            return value
+            if isinstance(value, float):
+                if not -2.0 ** 63 <= value < 2.0 ** 63:
+                    self.trap('number does not fit in i64', node)
+                return int(value)
+            return float(value) if node.name == 'f64' else value
         if isinstance(node, ast.Call):
             return self.call(node.name, [self.value(arg, env) for arg in node.args])
         if isinstance(node, ast.Array):
@@ -155,6 +162,8 @@ class Interpreter:
             return left or self.value(node.right, env)
         right = self.value(node.right, env)
         op = node.op
+        if op == '/' and isinstance(left, float):
+            return _divide(left, right)
         if op in ('/', '%'):
             if right == 0:
                 self.trap('division by zero', node)
@@ -188,9 +197,29 @@ class Interpreter:
         return _own(value)
 
     def fit(self, value, node):
-        if not -2 ** 63 <= value < 2 ** 63:
+        if isinstance(value, int) and not -2 ** 63 <= value < 2 ** 63:
             self.trap('integer overflow', node)
         return value
+
+
+def decimal(value):
+    """How print shows an f64: with the fewest digits that give the same number when read back."""
+    if value != value:
+        return 'nan'
+    if math.isinf(value):
+        return 'inf' if value > 0 else '-inf'
+    digits = next(n for n in range(17) if float('%.*e' % (n, value)) == value)
+    power = int(('%.*e' % (digits, value)).split('e')[1])
+    if -5 <= power < 16:
+        return '%.*f' % (max(digits - power, 1), value)
+    return '%.*e' % (max(digits, 1), value)
+
+
+def _divide(a, b):
+    """What the hardware gives, where Python raises an error."""
+    if b:
+        return a / b
+    return math.nan if a == 0 or a != a else math.copysign(math.inf, a) * math.copysign(1.0, b)
 
 
 def _replace(old, new):

@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from typing import Any, List, Optional
 
+from .layout import hexadecimal
 from .source import Source, Span
 
 
@@ -37,6 +38,12 @@ class Expr(Node):
 @dataclass(eq=False)
 class Int(Expr):
     value: int
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class Float(Expr):
+    value: float
     ty: Any = derived()
 
 
@@ -287,6 +294,6 @@ def to_json(program):
                 if not item.metadata.get('derived'):
                     out[item.name] = convert(getattr(value, item.name))
             return out
-        return value
+        return hexadecimal(value) if isinstance(value, float) else value
 
     return {'schema': 'anvil-ast/0', **convert(program)}

@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 34](https://github.com/medevilunknown/ANVIL/pull/34)
+
+- [Fractions](/mend/docs/#fractions): `f64`, with `print(0.1 + 0.2)`, arrays, structures and calls to C. Every step is rounded on its own, so the digits are the same on every computer. The [proposal](/research/fractions/) has the reasons
+- **Can break a program:** a function can no longer be called `f64`
+
 **Anvil** · [pull request 33](https://github.com/medevilunknown/ANVIL/pull/33)
 
 - A parameter can take an [array of any length](/mend/docs/#arrays-of-any-length): `fn sum(a: [i64])`. Nothing is copied. It also works for C functions. This is the first step of the [memory proposal](/research/memory/)

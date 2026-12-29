@@ -14,4 +14,5 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0003 · Changing in place](0003-changing-in-place.md) | Draft, implemented |
 | [0004 · Calling C](0004-calling-c.md) | Draft, implemented |
 | [0005 · Bytes](0005-bytes.md) | Draft, implemented |
-| [0006 · Memory that is asked for](0006-memory.md) | Draft |
+| [0006 · Memory that is asked for](0006-memory.md) | Draft, first step implemented |
+| [0007 · Fractions](0007-fractions.md) | Draft, implemented |

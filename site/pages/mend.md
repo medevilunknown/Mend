@@ -13,7 +13,7 @@ That goal is ahead of us. This page separates what you can use from what we are 
 
 - Functions, recursion, `if`, `while` and `return`
 - `let` for values that stay fixed, `let mut` for values that change
-- Four basic types with no implicit conversion: `i64`, `u8`, `bool` and `str`
+- Five basic types with no implicit conversion: `i64`, `f64`, `u8`, `bool` and `str`
 - [Arrays](/mend/docs/#arrays) of a fixed size and [structures](/mend/docs/#structures), inside each other as you like
 - Overflow, division by zero, an index outside an array and recursion that is too deep stop the program and give the source position
 - `@deny`, a promise about what a function never does, checked through every call
@@ -62,4 +62,4 @@ The same promise for allocation: a function that never allocates. Mend has no he
 
 ## Does not exist yet
 
-Floats, enumerations, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to languages other than C.
+Enumerations, modules, packages, a standard library, heap allocation, ownership, concurrency and calls to languages other than C.

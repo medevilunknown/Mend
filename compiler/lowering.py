@@ -210,12 +210,13 @@ class _Lowerer:
             self.emit('write', node.span, args=[place, self.value(node)])
 
     def value(self, node):
-        if isinstance(node, (ast.Int, ast.Bool, ast.Str)):
+        if isinstance(node, (ast.Int, ast.Float, ast.Bool, ast.Str)):
             return self.emit('const', node.span, node.ty, imm=node.value)
         if isinstance(node, ast.Name):
             return self.emit('load', node.span, node.ty, imm=self.index[node.binding])
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
-            return self.emit('narrow' if node.name == 'u8' else 'widen', node.span, node.ty, [self.value(node.args[0])])
+            op = {'u8': 'narrow', 'f64': 'round'}.get(node.name) or ('truncate' if node.args[0].ty == 'f64' else 'widen')
+            return self.emit(op, node.span, node.ty, [self.value(node.args[0])])
         if isinstance(node, ast.Call):
             args = self.arguments(node)
             return self.emit('foreign' if node.name in self.foreign else 'call', node.span, None if node.ty == 'unit' else node.ty, args, node.name)
@@ -228,12 +229,12 @@ class _Lowerer:
         if isinstance(node, (ast.Index, ast.Field)):
             return self.emit('read', node.span, node.ty, [self.reference(node)])
         if isinstance(node, ast.Unary):
-            return self.emit('neg' if node.op == '-' else 'not', node.span, node.ty,
+            return self.emit('not' if node.op == '!' else 'fneg' if node.ty == 'f64' else 'neg', node.span, node.ty,
                              [self.value(node.operand)])
         if node.op in ('&&', '||'):
             return self.short_circuit(node)
         left = self.value(node.left)
-        return self.emit(OPS[node.op], node.span, node.ty, [left, self.value(node.right)])
+        return self.emit('f' * (node.ty == 'f64') + OPS[node.op], node.span, node.ty, [left, self.value(node.right)])
 
     def short_circuit(self, node):
         result = self.new_slot(node.op, 'bool')

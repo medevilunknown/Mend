@@ -13,17 +13,19 @@ INT_MAX = 2 ** 63 - 1
 _TOKEN = re.compile(r'''
     (?P<skip>(?:[ \t\r\n]+|//[^\n]*)+)
   | (?P<name>[A-Za-z_][A-Za-z_0-9]*)
+  | (?P<float>[0-9][A-Za-z_0-9]*\.[0-9][A-Za-z_0-9]*(?:(?<=[eE])[+-][0-9][A-Za-z_0-9]*)?)
   | (?P<int>[0-9][A-Za-z_0-9]*)
   | (?P<string>")
   | (?P<symbol>->|==|!=|<=|>=|&&|\|\||[-+*/%<>!=(){}\[\],:.@])
 ''', re.VERBOSE)
+_FLOAT = re.compile(r'(?:0|[1-9][0-9]*)\.[0-9]+(?:[eE][+-]?[0-9]+)?')
 _CHUNK = re.compile(r'[^"\\\x00-\x1f]*')
 _HEX4 = re.compile(r'[0-9A-Fa-f]{4}')
 _ESCAPES = {'"': '"', '\\': '\\', '/': '/', 'b': '\b', 'f': '\f', 'n': '\n', 'r': '\r', 't': '\t'}
 
 
 class Token(NamedTuple):
-    kind: str   # name, int, string, end, or the keyword or symbol itself
+    kind: str   # name, int, float, string, end, or the keyword or symbol itself
     value: Any
     span: Span
 
@@ -43,6 +45,8 @@ def tokenize(source):
             tokens.append(Token(word if word in KEYWORDS else 'name', word, span))
         elif kind == 'symbol':
             tokens.append(Token(word, word, span))
+        elif kind == 'float':
+            tokens.append(Token('float', _fraction(source, word, span), span))
         elif kind == 'int':
             tokens.append(Token('int', _integer(source, word, span), span))
         else:
@@ -61,6 +65,15 @@ def _integer(source, word, span):
     if len(word) > 19 or int(word) > INT_MAX + 1:
         raise Diagnostic(source, 'E0003', span, 'integer literal does not fit in i64')
     return int(word)
+
+
+def _fraction(source, word, span):
+    if not _FLOAT.fullmatch(word):
+        raise Diagnostic(source, 'E0003', span, 'invalid number literal, write it like 0.5 or 1.5e-7')
+    value = float(word)
+    if value == float('inf'):
+        raise Diagnostic(source, 'E0003', span, 'number literal does not fit in f64')
+    return value
 
 
 def _string(source, start):

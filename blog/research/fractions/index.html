@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0007 · Fractions · Mend and Anvil</title>
+<meta name="description" content="RFC 0007 · Fractions, from the Mend repository.">
+<meta property="og:title" content="RFC 0007 · Fractions">
+<meta property="og:description" content="RFC 0007 · Fractions, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0007-fractions">RFC 0007 · Fractions</h1>
+<p>Status: Draft · Date: 2026-12-30</p>
+<p>Anvil implements this since <a href="https://github.com/medevilunknown/ANVIL/commit/33db1089db69962bd9699b4cfc1919e8b8484ac4cc846adc9e96c0d3ca989d44">33db108</a>, and the <a href="/mend/docs/#fractions">specification</a> has the rules. The author of this proposal made the choices below to get a first version. They can still change.</p>
+<h2 id="problem">Problem</h2>
+<p>Mend had only whole numbers. An average, a measurement or a probability needs a fraction. The language model in <a href="https://github.com/medevilunknown/Mend/blob/main/experiments/006">experiment 006</a> had to scale every probability to a whole number and find logarithms by squaring over and over. A neural network cannot be written that way with reasonable effort.</p>
+<p>Fractions are also where languages differ quietly. The same C program can print different digits after a change of compiler or settings. We saw it on an Apple M2: <code>a * a - b</code> gave <code>0.0</code>, and with the default settings of gcc 15 it gave <code>4.930380657631324e-32</code>, because gcc joined the two steps into one that is rounded only once.</p>
+<h2 id="proposal">Proposal</h2>
+<p>A new type <code>f64</code> holds a fraction in 64 bits, as IEEE 754 defines it:</p>
+<pre tabindex="0" data-language="rust"><code><i class="key">fn</i> mean(a: [<i class="type">f64</i>]) -&gt; <i class="type">f64</i> {
+    <i class="key">let</i> <i class="key">mut</i> total = <i class="num">0.0</i>
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; a.len {
+        total = total + a[i]
+        i = i + <i class="num">1</i>
+    }
+    <i class="key">return</i> total / <i class="type">f64</i>(a.len)
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(mean([<i class="num">1.0</i>, <i class="num">2.0</i>, <i class="num">4.0</i>]))
+}</code></pre>
+<p>This prints <code>2.3333333333333335</code>.</p>
+<ul><li><strong>A literal has digits on both sides of the point:</strong> <code>0.5</code>, <code>100.0</code> or <code>1.5e-7</code>. So <code>1</code> is always a whole number and <code>1.0</code> never is.</li><li><strong><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> and comparisons</strong> take two fractions. A fraction and a whole number cannot be mixed.</li><li><strong>Arithmetic never stops the program.</strong> <code>1.0 / 0.0</code> is <code>inf</code>, and <code>0.0 / 0.0</code> is <code>nan</code>, which is not equal to anything, itself included.</li><li><strong><code>f64(n)</code> makes a fraction from an <code>i64</code></strong> and rounds to the nearest one. Above 2^53 not every whole number has its own.</li><li><strong><code>i64(x)</code> cuts off everything after the point.</strong> If the result does not fit, the program stops with <code>trap: number does not fit in i64 at LINE:COLUMN</code>.</li><li><strong><code>print</code> shows the fewest digits that give the same number when read back,</strong> and always a point or an exponent, so that <code>3.0</code> does not look like <code>3</code>.</li><li><strong>The same result on every computer.</strong> Each step is rounded on its own. The generated C does not compile with <code>-ffast-math</code>.</li><li><strong>In C it is <code>double</code>.</strong> An array of <code>f64</code> is passed as <code>const double *</code>, or with <code>mut</code> as <code>double *</code>.</li></ul>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>let x: f64 = 1</code></td><td>E0300: expected f64, found i64, convert it with f64(...)</td></tr><tr><td><code>1.5 + n</code></td><td>E0300: expected f64, found i64, convert it with f64(...)</td></tr><tr><td><code>1.5 % 1.0</code></td><td>E0300: expected i64, found f64, convert it with i64(...)</td></tr><tr><td><code>1.5e</code></td><td>E0003: invalid number literal, write it like 0.5 or 1.5e-7</td></tr><tr><td><code>1.0e999</code></td><td>E0003: number literal does not fit in f64</td></tr><tr><td><code>i64(x)</code> where <code>x</code> is <code>1.0e30</code></td><td>Stops with status 101</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Speed.</strong> Without joined steps, some loops are slower than C allows them to be. We have not measured how much.</li><li><strong>Printing is slow.</strong> It tries more and more digits until the number reads back the same, up to 17 times.</li><li><strong>Surprises stay.</strong> <code>0.1 + 0.2</code> prints <code>0.30000000000000004</code>. That is what this type gives in any language, and hiding it would make <code>==</code> harder to understand.</li><li><strong><code>nan</code> spreads silently.</strong> Whole numbers stop the program at the mistake. With fractions, one wrong step can show up much later. See question 1.</li><li><strong>Existing programs:</strong> <code>f64</code> becomes a name that a function cannot have.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing</strong> and scale whole numbers. It worked for one small model, with most of the program about scaling.</li><li><strong><code>f32</code> first.</strong> It takes half the memory and is usual for neural networks. But it has about 7 digits, which is too few for sums and money, and C calculates with <code>double</code> unless told otherwise. It can follow with the same rules.</li><li><strong>Decimal fractions,</strong> where <code>0.1 + 0.2</code> is <code>0.3</code>. Good for money, much slower, and few C libraries take them.</li><li><strong>Stop the program at <code>nan</code> or <code>inf</code>,</strong> as for whole numbers. It would find mistakes early. It also needs a check after every step, and stops programs that use <code>inf</code> on purpose, for example as the start of a search for the smallest number.</li><li><strong>Convert whole numbers silently.</strong> <code>x * 2</code> would work. Then <code>f(9007199254740993)</code> could pass a different number without a message.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Should there be a way to ask for a stop at <code>nan</code>?</strong> It could be a build option, like <code>--test-claims</code>, or part of a contract.</li><li><strong>Should a literal such as <code>2</code> become a fraction by itself?</strong> This is question 1 of <a href="/research/bytes/">RFC 0005</a> again, and the answer should be the same for both.</li><li><strong>Square roots, logarithms and the like.</strong> C has them, through <code>extern &quot;math.h&quot;</code>. Their last digit can differ between systems. A library in Mend could give the same digits everywhere.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li><code>f64</code> with literals, arithmetic, comparisons, conversions, <code>print</code>, arrays and calls to C, in both Anvil versions. <em>Done.</em></li><li>A program that needs it: a small neural network whose training is compared with a separate implementation.</li><li><code>f32</code>, when a program needs the memory.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0007-fractions.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
