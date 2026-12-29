@@ -1,0 +1,145 @@
+// Learns which byte follows which from standard input, then predicts each byte of file 3.
+//
+// Mend has no fractions. A probability is a whole number of 1/2^40, a weight one of 1/2^22,
+// and a loss one of 1/2^24 bits.
+
+@assume(no io)
+extern "input.h" fn read_from(file: i64, mut bytes: [65536 of u8], room: i64) -> i64
+
+struct Model {
+    follows: [256 of [256 of i64]],  // how often the second byte came after the first
+    before: [256 of i64],            // how often a byte came before another one
+    count: [256 of i64],
+    total: i64,
+}
+
+struct Score {
+    pairs: i64,
+    right: i64,
+    one: i64,                        // losses: single bytes, pairs, 90% pairs, and the adaptive mixtures
+    two: i64,
+    fixed: i64,
+    adaptive: [5 of i64],
+    weight: [5 of i64],
+}
+
+@deny(io, recursion, copy)
+fn learn(mut model: Model, block: [65536 of u8], size: i64, before: i64) -> i64 {
+    let mut last = before
+    let mut i = 0
+    while i < size {
+        let byte = i64(block[i])
+        if last >= 0 {
+            model.follows[last][byte] = model.follows[last][byte] + 1
+            model.before[last] = model.before[last] + 1
+        }
+        model.count[byte] = model.count[byte] + 1
+        last = byte
+        i = i + 1
+    }
+    model.total = model.total + size
+    return last
+}
+
+// The smallest of the bytes that came most often.
+@deny(io, recursion, copy)
+fn most(counts: [256 of i64]) -> i64 {
+    let mut best = 0
+    let mut i = 1
+    while i < 256 {
+        if counts[i] > counts[best] { best = i }
+        i = i + 1
+    }
+    return best
+}
+
+// Add-one smoothing: a byte that was never seen still gets a small probability.
+@deny(io, recursion, copy)
+fn chance(seen: i64, all: i64) -> i64 {
+    return (seen + 1) * 1099511627776 / (all + 256)
+}
+
+// How many bits a byte with this probability costs: the negative logarithm, found by squaring.
+@deny(io, recursion, copy)
+fn loss(probability: i64) -> i64 {
+    let mut x = probability
+    let mut found = 0
+    while x < 1073741824 { x = x * 2 found = found + 16777216 }
+    while x >= 2147483648 { x = x / 2 found = found - 16777216 }
+    found = found + 167772160
+    let mut unit = 8388608
+    while unit > 0 {
+        x = x * x / 1073741824
+        if x >= 2147483648 { x = x / 2 found = found - unit }
+        unit = unit / 2
+    }
+    return found
+}
+
+@deny(io, recursion, copy)
+fn judge(model: Model, best: [256 of i64], shares: [5 of i64], block: [65536 of u8], size: i64, before: i64, mut score: Score) -> i64 {
+    let mut last = before
+    let mut i = 0
+    while i < size {
+        let byte = i64(block[i])
+        if last >= 0 {
+            let one = chance(model.count[byte], model.total)
+            let two = chance(model.follows[last][byte], model.before[last])
+            score.pairs = score.pairs + 1
+            if best[last] == byte { score.right = score.right + 1 }
+            score.one = score.one + loss(one)
+            score.two = score.two + loss(two)
+            score.fixed = score.fixed + loss((9 * two + one) / 10)
+            let mut n = 0
+            while n < shares.len {
+                // The weight of the pairs grows when they predicted this byte better, for the bytes after it.
+                let weight = score.weight[n]
+                let mixed = weight * two + (4194304 - weight) * one
+                score.adaptive[n] = score.adaptive[n] + loss(mixed / 4194304)
+                let next = weight * two / (mixed / 4194304 + 1)
+                score.weight[n] = next + (4194304 - 2 * next) / shares[n]
+                n = n + 1
+            }
+        }
+        last = byte
+        i = i + 1
+    }
+    return last
+}
+
+fn main() {
+    let mut block = [65536 of u8(0)]
+    let mut model = Model(follows: [256 of [256 of 0]], before: [256 of 0], count: [256 of 0], total: 0)
+    let mut last = -1
+    let mut size = read_from(0, mut block, block.len)
+    while size > 0 {
+        last = learn(mut model, block, size, last)
+        size = read_from(0, mut block, block.len)
+    }
+
+    let mut best = [256 of 0]
+    let mut i = 0
+    while i < 256 { best[i] = most(model.follows[i]) i = i + 1 }
+
+    let shares = [16, 64, 256, 1024, 4096]
+    let mut score = Score(pairs: 0, right: 0, one: 0, two: 0, fixed: 0, adaptive: [5 of 0], weight: [5 of 2097152])
+    last = -1
+    size = read_from(3, mut block, block.len)
+    while size > 0 {
+        last = judge(model, best, shares, block, size, last, mut score)
+        size = read_from(3, mut block, block.len)
+    }
+
+    print(score.pairs) print(score.right) print(score.one) print(score.two) print(score.fixed)
+    i = 0
+    while i < 5 { print(score.adaptive[i]) i = i + 1 }
+    print(model.total)
+    i = 0
+    while i < 256 { print(best[i]) i = i + 1 }
+    i = 0
+    while i < 256 {
+        let mut n = 0
+        while n < 256 { print(model.follows[i][n]) n = n + 1 }
+        i = i + 1
+    }
+}

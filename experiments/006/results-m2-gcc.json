@@ -1,0 +1,94 @@
+{
+ "system": "Darwin",
+ "machine": "arm64",
+ "compiler": "gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0",
+ "executable bytes": 34136,
+ "training bytes": 988956,
+ "compared with reference": {
+  "learn empty": "same",
+  "learn one byte": "same",
+  "learn every byte": "same",
+  "learn one block": "same",
+  "learn a pair across two blocks": "same",
+  "learn random": "same",
+  "learn jobs": "same",
+  "validation jobs": "same",
+  "validation events": "same",
+  "test jobs": "same",
+  "test events": "same",
+  "test settings": "same"
+ },
+ "chosen on validation": "adaptive 1/16",
+ "results": {
+  "validation jobs": {
+   "bytes": 100011,
+   "top one": 0.5002,
+   "bits per byte": {
+    "single bytes": 4.2246,
+    "pairs": 1.8435,
+    "fixed 90/10": 1.9545,
+    "adaptive 1/16": 1.9342,
+    "adaptive 1/64": 1.8661,
+    "adaptive 1/256": 1.8491,
+    "adaptive 1/1024": 1.8449,
+    "adaptive 1/4096": 1.8438
+   }
+  },
+  "validation events": {
+   "bytes": 78711,
+   "top one": 0.0835,
+   "bits per byte": {
+    "single bytes": 6.9879,
+    "pairs": 11.7059,
+    "fixed 90/10": 7.9011,
+    "adaptive 1/16": 6.8022,
+    "adaptive 1/64": 6.9134,
+    "adaptive 1/256": 6.9763,
+    "adaptive 1/1024": 6.9879,
+    "adaptive 1/4096": 6.9881
+   }
+  },
+  "test jobs": {
+   "bytes": 99994,
+   "top one": 0.4999,
+   "bits per byte": {
+    "single bytes": 4.2376,
+    "pairs": 1.8509,
+    "fixed 90/10": 1.9623,
+    "adaptive 1/16": 1.9416,
+    "adaptive 1/64": 1.8735,
+    "adaptive 1/256": 1.8566,
+    "adaptive 1/1024": 1.8524,
+    "adaptive 1/4096": 1.8513
+   }
+  },
+  "test events": {
+   "bytes": 78726,
+   "top one": 0.0845,
+   "bits per byte": {
+    "single bytes": 6.9962,
+    "pairs": 11.6896,
+    "fixed 90/10": 7.8994,
+    "adaptive 1/16": 6.8105,
+    "adaptive 1/64": 6.922,
+    "adaptive 1/256": 6.9847,
+    "adaptive 1/1024": 6.9962,
+    "adaptive 1/4096": 6.9965
+   }
+  },
+  "test settings": {
+   "bytes": 67477,
+   "top one": 0.0593,
+   "bits per byte": {
+    "single bytes": 9.1412,
+    "pairs": 10.2089,
+    "fixed 90/10": 8.3727,
+    "adaptive 1/16": 8.2395,
+    "adaptive 1/64": 8.4553,
+    "adaptive 1/256": 8.6,
+    "adaptive 1/1024": 8.7128,
+    "adaptive 1/4096": 8.7918
+   }
+  }
+ }
+}

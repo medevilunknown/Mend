@@ -83,5 +83,25 @@ class Zlib(unittest.TestCase):
         self.assertEqual(done.stderr.count(b'no io held in 1 call'), 3)
 
 
+class LanguageModel(unittest.TestCase):
+    def test_agrees_with_the_reference(self):
+        folder = ROOT / 'experiments/006'
+        sys.path.insert(0, str(folder))
+        try:
+            import corpus
+            import reference
+            import run
+        finally:
+            sys.path.remove(str(folder))
+        with tempfile.TemporaryDirectory() as tmp:
+            program = run.build(CC, tmp)
+            tested = corpus.TEST['jobs'][:20_000]
+            for name, training in run.cases().items():
+                with self.subTest(name):
+                    self.assertEqual(run.differences(run.run(program, training, tested), reference.results(training, tested)), [])
+            # Predicting nothing is not an error.
+            self.assertEqual(run.run(program, b'ab', b'')['pairs'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

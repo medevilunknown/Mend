@@ -8,6 +8,14 @@ kind: document
 
 Neither project has a release yet. Dates refer to changes on the main branch.
 
+## 30 December 2026
+
+**Mend**
+
+- [A language model that counts](https://github.com/medevilunknown/Mend/tree/main/experiments/006), written in Mend and checked against Python. It predicts text like its training text well and other text badly
+- A [registry](/experiments/#every-record) of all public experiments, with failed cases and limits. It also has results reported from earlier work, marked as such
+- **Corrected:** the [scorecard](/scorecard/) still said that Mend cannot call C, and the README had an old time for `wc`. A test now tries what the scorecard and the specification call missing
+
 ## 28 December 2026
 
 **Anvil** · [pull request 32](https://github.com/medevilunknown/ANVIL/pull/32)
