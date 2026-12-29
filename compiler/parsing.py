@@ -286,10 +286,10 @@ class Parser:
 
     def unary(self):
         start = self.token
-        if start.kind == '-' and self.tokens[self.at + 1].kind == 'int':
+        if start.kind == '-' and self.tokens[self.at + 1].kind in ('int', 'float'):
             self.advance()
             number = self.advance()
-            return ast.Int(_span(start, number), -number.value), 1
+            return (ast.Int if number.kind == 'int' else ast.Float)(_span(start, number), -number.value), 1
         if start.kind not in ('-', '!'):
             return self.postfix(*self.primary())
         self.advance()
@@ -328,6 +328,8 @@ class Parser:
             if token.value > INT_MAX:
                 self.fail('integer literal does not fit in i64', token.span, 'E0003')
             return ast.Int(token.span, token.value), 1
+        if self.accept('float'):
+            return ast.Float(token.span, token.value), 1
         if self.accept('string'):
             return ast.Str(token.span, token.value), 1
         if self.accept('true') or self.accept('false'):

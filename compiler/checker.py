@@ -103,16 +103,16 @@ class Checker:
         names = {}
         for param in function.params:
             ty = self.parameter(param.type)
-            if ty not in ('i64', 'u8', 'bool', None) and element_of(ty) not in CONVERSIONS:
+            if ty not in (*CONVERSIONS, 'bool', None) and element_of(ty) not in CONVERSIONS:
                 self.fail('E0309', param.type.span,
-                          f'only i64, u8, bool and arrays of i64 or u8 can be passed to C so far, found {ty}')
+                          f'only numbers, bool and arrays of numbers can be passed to C so far, found {ty}')
             self.lendable(param)
             if param.name in names:
                 self.fail('E0201', _name_span(param), f'duplicate binding {param.name}',
                           (names[param.name], 'first bound here'))
             names.setdefault(param.name, _name_span(param))
-        if function.result and self.annotation(function.result) not in ('i64', 'u8', 'bool', None):
-            self.fail('E0309', function.result.span, f'only i64, u8 and bool can come from C so far, found {function.result.ty}')
+        if function.result and self.annotation(function.result) not in (*CONVERSIONS, 'bool', None):
+            self.fail('E0309', function.result.span, f'only numbers and bool can come from C so far, found {function.result.ty}')
 
     def structures(self):
         """Resolve the types of all fields and measure each structure after those inside it."""
@@ -180,7 +180,7 @@ class Checker:
         if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
             return node.name
         if self.names.get(node.name, node) is not None:
-            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, u8, bool, str or a structure')
+            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, f64, u8, bool, str or a structure')
         return None
 
     def annotation(self, node):
@@ -241,7 +241,7 @@ class Checker:
         return found
 
     def mismatch(self, node, expected, found):
-        hint = f', convert it with {expected}(...)' if CONVERSIONS.get(expected) == found else ''
+        hint = f', convert it with {expected}(...)' if found in CONVERSIONS.get(expected, ()) else ''
         self.fail('E0300', node.span, f'expected {expected}, found {found}{hint}')
 
     def value(self, node):
@@ -327,7 +327,7 @@ class Checker:
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
             if is_composite(ty):
-                self.fail('E0300', node.value.span, f'print takes i64, u8, bool or str, found {ty}')
+                self.fail('E0300', node.value.span, f'print takes a number, bool or str, found {ty}')
         elif isinstance(node, ast.CallStatement):
             self.expression(node.call)
         elif isinstance(node, ast.If):
@@ -359,6 +359,8 @@ class Checker:
     def infer(self, node):
         if isinstance(node, ast.Int):
             return 'i64'
+        if isinstance(node, ast.Float):
+            return 'f64'
         if isinstance(node, ast.Bool):
             return 'bool'
         if isinstance(node, ast.Str):
@@ -367,9 +369,10 @@ class Checker:
             node.binding = self.resolve(node.name, node.span)
             return node.binding and node.binding.ty
         if isinstance(node, ast.Unary):
-            ty = 'i64' if node.op == '-' else 'bool'
-            self.require(node.operand, ty)
-            return ty
+            if node.op == '!':
+                self.require(node.operand, 'bool')
+                return 'bool'
+            return 'f64' if self.require(node.operand, 'i64', 'f64') == 'f64' else 'i64'
         if isinstance(node, ast.Call):
             return self.call(node)
         if isinstance(node, ast.Lend):
@@ -402,24 +405,24 @@ class Checker:
             return None
         if node.op in ('==', '!='):
             ty = self.expression(node.left)
-            if ty not in ('i64', 'u8', 'bool', None):
-                self.fail('E0300', node.left.span, f'{node.op} compares i64, u8 or bool, found {ty}')
+            if ty not in (*CONVERSIONS, 'bool', None):
+                self.fail('E0300', node.left.span, f'{node.op} compares numbers or bool, found {ty}')
                 ty = None
             self.require(node.right, ty)
             return 'bool'
         left = self.expression(node.left)
         operand = 'bool' if node.op in ('&&', '||') else 'i64'
-        if left == 'u8' and node.op in ('<', '<=', '>', '>='):
+        if left in ('u8', 'f64') and node.op in ('<', '<=', '>', '>=') or left == 'f64' and node.op in ('+', '-', '*', '/'):
             operand = left
         if left not in (operand, None):
             self.mismatch(node.left, operand, left)
         self.require(node.right, operand, left)
-        return 'i64' if node.op in ('+', '-', '*', '/', '%') else 'bool'
+        return operand if node.op in ('+', '-', '*', '/', '%') else 'bool'
 
     def convert(self, node):
-        """Check u8(n) or i64(b)."""
+        """Check u8(n), f64(n), i64(b) or i64(x)."""
         for arg in node.args[:1]:
-            self.require(arg, CONVERSIONS[node.name])
+            self.require(arg, *CONVERSIONS[node.name])
             if isinstance(arg, ast.Lend):
                 self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
             elif node.name == 'u8' and isinstance(arg, ast.Int) and not 0 <= arg.value <= 255:

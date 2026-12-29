@@ -19,6 +19,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
+- **Fractions.** `f64`, as in [RFC 0007](rfcs/0007-fractions.md), with the same digits on every computer.
 - **Functions for every length.** A parameter `[i64]` takes an array of any length without a copy, so one sort works for every table.
 - **Bytes.** `u8` with written conversions, as in [RFC 0005](rfcs/0005-bytes.md). Arrays of bytes go to C without a copy, and [`wc`](../apps/wc) uses them.
 - **A first application.** [`wc`](../apps/wc) counts lines, words and bytes, and is compared with the same program in four languages. Another program uses [zlib](../apps/zlib).

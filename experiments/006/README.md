@@ -15,7 +15,7 @@ The program reads its training text in blocks of 64 KB. For each of the 256 byte
 
 The score is in bits per byte: how much it would take to store the text with these predictions. Less is better, and 8 is no prediction at all.
 
-Mend has no fractions yet. `1.5` is a syntax error (E0100) and `f32` an unknown type (E0205). So the program works with whole numbers and finds logarithms by repeated squaring. [`reference.py`](reference.py) does the same with ordinary fractions, and every run is compared with it.
+Mend had no fractions when this was written. `1.5` was a syntax error (E0100). So the program works with whole numbers and finds logarithms by repeated squaring. [`reference.py`](reference.py) does the same with ordinary fractions, and every run is compared with it.
 
 ## Reproduce
 

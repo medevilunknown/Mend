@@ -9,7 +9,7 @@ address  of the value in a slot. A parameter holds only the reference it was giv
 result   of the place where the caller wants the result
 index    of an element, after checking the index
 part     of the element or field with a constant number
-read     the i64, u8, bool or str that a register refers to, and write one
+read     the number, bool or str that a register refers to, and write one
 fill     writes one value to every element. An array or structure is given by reference
 copy     writes the array or structure of the second reference to the first
 view     adds the length to a reference to an array, for a parameter that takes any length
@@ -17,6 +17,8 @@ length   is what a view added
 
 A call that gives an array or structure takes the place for it as an extra last argument.
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
+round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
+fadd, fsub, fmul, fdiv and fneg work on f64 and never stop the program.
 foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
@@ -26,15 +28,17 @@ from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
 from .source import Source, Span
-from .layout import SCALARS, any_length, element_of, is_composite, split_array, target
+from .layout import SCALARS, any_length, element_of, hexadecimal, is_composite, split_array, target
 
 # The name of a slot for a value that has none in the source.
 UNNAMED = '[]'
 ARITHMETIC = ('add', 'sub', 'mul', 'div', 'rem')
+FRACTIONS = ('fadd', 'fsub', 'fmul', 'fdiv')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
 EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
+           'truncate': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -212,7 +216,7 @@ class _Validator:
     def instruction(self, n, item):
         args, op = [self.types[a] for a in item.args], item.op
         if op == 'const':
-            kind = {bool: 'bool', int: 'i64', str: 'str'}.get(type(item.imm))
+            kind = {bool: 'bool', int: 'i64', float: 'f64', str: 'str'}.get(type(item.imm))
             wanted, result = [], kind
         elif op == 'load':
             wanted, result = [], self.scalar_slot(n, item)
@@ -252,13 +256,21 @@ class _Validator:
             wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:
             wanted, result = ['i64', 'i64'], 'i64'
+        elif op in FRACTIONS:
+            wanted, result = ['f64', 'f64'], 'f64'
         elif op in ORDERED or op in EQUALITY:
-            other = args[:1] == ['u8'] or op in EQUALITY and args[:1] == ['bool']
+            other = args[:1] in (['u8'], ['f64']) or op in EQUALITY and args[:1] == ['bool']
             wanted, result = [args[0] if other else 'i64'] * 2, 'bool'
         elif op == 'narrow':
             wanted, result = ['i64'], 'u8'
         elif op == 'widen':
             wanted, result = ['u8'], 'i64'
+        elif op == 'round':
+            wanted, result = ['i64'], 'f64'
+        elif op == 'truncate':
+            wanted, result = ['f64'], 'i64'
+        elif op == 'fneg':
+            wanted, result = ['f64'], 'f64'
         elif op == 'neg':
             wanted, result = ['i64'], 'i64'
         elif op == 'not':
@@ -311,7 +323,7 @@ def to_text(module):
         if item.op in ('load', 'store', 'address'):
             return f'${item.imm}'
         if item.op == 'const':
-            return json.dumps(item.imm)
+            return hexadecimal(item.imm) if isinstance(item.imm, float) else json.dumps(item.imm)
         return '' if item.imm is None else str(item.imm)
 
     for e in module.externs:
@@ -353,7 +365,8 @@ def to_json(module):
         'slots': named(f.slots),
         'blocks': [{
             'instructions': [{
-                'op': i.op, 'type': i.ty, 'dst': i.dst, 'args': list(i.args), 'imm': i.imm,
+                'op': i.op, 'type': i.ty, 'dst': i.dst, 'args': list(i.args),
+                'imm': hexadecimal(i.imm) if isinstance(i.imm, float) else i.imm,
                 'span': span(i.span), 'effects': list(EFFECTS.get(i.op, ()))} for i in b.instructions],
             'terminator': {'kind': b.terminator.kind, 'args': list(b.terminator.args),
                            'targets': b.terminator.targets, 'span': span(b.terminator.span)},

@@ -8,7 +8,7 @@ This page is a record of one day. [STATUS](STATUS.md) and [ROADMAP](ROADMAP.md) 
 
 - **The compiler is real and small.** Numbers, text constants, arrays, structures, functions and loops work. Two compilers, in Python and Rust, produce the same C.
 - **Contracts are what sets Mend apart.** `@deny` rejects a function that can print, use checked arithmetic, recurse or copy, through any number of calls.
-- **Nobody can use it for real work yet.** There is no heap, no floating-point numbers, no modules, no library. C functions can be called, with numbers only.
+- **Nobody can use it for real work yet.** There is no heap, no modules, no library. C functions can be called, with numbers only.
 - **Revim now reads compiler data.** Before this audit it did not know Mend at all.
 - **There is no release and no known public address** for the current website.
 
@@ -39,7 +39,7 @@ The steps come from the project's first milestone. "Yes" means that it was tried
 ## The largest gaps
 
 1. **Memory.** Without a heap and ownership, Mend cannot make its main promise, that a function never allocates.
-2. **Calling C with text.** Arrays of `i64` and bytes work. Text, smaller numbers and functions that change a number of the caller need a small adapter in C.
+2. **Calling C with text.** Arrays of numbers and bytes work. Text, smaller numbers and functions that change a number of the caller need a small adapter in C.
 3. **Proof that people can use it.** The [usability tasks](../usability) are ready, and no session has been held.
 4. **One machine.** Every measurement is from one Apple M2 that was not idle.
 5. **Tools.** No language server, so an editor shows no errors while typing.

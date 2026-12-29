@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from . import ranges
-from .layout import any_length, element_of, innermost, is_composite, measure, measure_struct, split_array, target
+from .ir import FRACTIONS
+from .layout import any_length, element_of, hexadecimal, innermost, is_composite, measure, measure_struct, split_array, target
 
-TYPES = {'i64': 'int64_t', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
+TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
 
 HEADER = '''\
@@ -19,6 +20,18 @@ LIMITS = '''\
 #if defined(__unix__) || defined(__APPLE__)
 #include <sys/resource.h>
 #endif'''
+
+# The same results on every computer: no extra precision, and no a * b + c that is rounded only once. gcc does that
+# without being asked, unless it is told to follow the standard, as anvil does.
+FLOATS = '''\
+#include <float.h>
+#ifdef __FAST_MATH__
+#error "f64 needs a C compiler without -ffast-math"
+#endif
+#ifdef __clang__
+#pragma STDC FP_CONTRACT OFF
+#endif
+_Static_assert(FLT_EVAL_METHOD == 0 && DBL_MANT_DIG == 53, "f64 needs arithmetic with exactly 64 bits");'''
 
 STRING = 'typedef struct { const char *data; size_t size; } anvil_str;'
 
@@ -55,9 +68,19 @@ BOOLS = '''\
 #pragma GCC diagnostic ignored "-Wint-conversion"
 #pragma GCC diagnostic error "-Waddress"
 #endif'''
+# The same for a double, which both compilers can report. Everything else is an address, which this leaves alone.
+FLOAT_BOOLS = '''\
+#ifdef __clang__
+#pragma GCC diagnostic ignored "-Wpointer-bool-conversion"
+#pragma GCC diagnostic error "-Wfloat-conversion"
+#else
+#pragma GCC diagnostic ignored "-Waddress"
+#pragma GCC diagnostic error "-Wtraditional-conversion"
+#endif'''
 # Their arguments, by type, and whether it is a number or the element of an array. The name appears in the error.
-GIVEN = {('i64', True): 'i64_given_to_a_C_bool', ('u8', True): 'u8_given_to_a_C_bool',
-         ('i64', False): 'array_given_to_a_C_bool', ('u8', False): 'bytes_given_to_a_C_bool'}
+GIVEN = {('i64', True): 'i64_given_to_a_C_bool', ('u8', True): 'u8_given_to_a_C_bool', ('f64', True): 'f64_given_to_a_C_bool',
+         ('i64', False): 'array_given_to_a_C_bool', ('u8', False): 'bytes_given_to_a_C_bool',
+         ('f64', False): 'fractions_given_to_a_C_bool', ('bool', True): 'bool_given'}
 # For --test-claims. glibc shows the functions of POSIX only if asked.
 POSIX = '''\
 #ifndef _DEFAULT_SOURCE
@@ -215,9 +238,31 @@ static inline uint8_t anvil_narrow(int64_t value, int line, int column) {
   if (value < 0 || value > 255) anvil_trap("number does not fit in u8", line, column);
   return (uint8_t)value;
 }''',
+    'truncate': '''\
+static inline int64_t anvil_truncate(double value, int line, int column) {
+  if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0)) anvil_trap("number does not fit in i64", line, column);
+  return (int64_t)value;
+}''',
     'print_i64': '''\
 static void anvil_print_i64(int64_t value) {
   if (printf("%" PRId64 "\\n", value) < 0) exit(1);
+}''',
+    'print_f64': '''\
+/* The fewest digits that give the same number when read back. */
+static void anvil_print_f64(double value) {
+  char text[32];
+  int digits = 0;
+  if (value != value || value > DBL_MAX || value < -DBL_MAX) {
+    if (puts(value != value ? "nan" : value > 0 ? "inf" : "-inf") < 0) exit(1);
+    return;
+  }
+  do snprintf(text, sizeof text, "%.*e", digits, value);
+  while (strtod(text, NULL) != value && ++digits < 17);
+  const char *power = text;
+  while (*power != 'e') power++;
+  int e = atoi(power + 1);
+  if ((e >= -5 && e < 16 ? printf("%.*f\\n", digits - e > 1 ? digits - e : 1, value)
+                         : printf("%.*e\\n", digits > 1 ? digits : 1, value)) < 0) exit(1);
 }''',
     'print_bool': '''\
 static void anvil_print_bool(bool value) {
@@ -317,6 +362,8 @@ def _array_bytes(f, sizes):
 def _literal(value):
     if value is True or value is False:
         return 'true' if value else 'false'
+    if isinstance(value, float):
+        return hexadecimal(value)
     if isinstance(value, int):
         return 'INT64_MIN' if value == -2 ** 63 else f'INT64_C({value})'
     data = value.encode('utf8')
@@ -345,6 +392,8 @@ def emit(module, test_claims=False, keep_checks=False):
     parts = [HEADER, LIMITS, STRING] if checked else [HEADER, STRING]
     if watched:
         parts = [POSIX, *parts, WATCH]
+    if any('f64' in made.values() for made in types.values()):
+        parts.append(FLOATS)
     definitions = _definitions(module, structs)
     if definitions:
         parts.append('\n'.join(definitions))
@@ -352,7 +401,7 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate'}:
         parts.append(TRAP)
     if checked:
         parts.append(CALL)
@@ -374,7 +423,7 @@ def emit(module, test_claims=False, keep_checks=False):
 def _foreign(externs, source, watched):
     """A function around each C function. Only these use the header."""
     lines = [f'#include "{header}"' for header in dict.fromkeys(e.header for e in externs)] + [FOREIGN]
-    probes = []
+    probes, floats = [], []
     for e in externs:
         # Errors of the C compiler name the line of the declaration.
         line = f'#line {source.position(e.span.start)[0]} "Mend source"'
@@ -395,10 +444,16 @@ def _foreign(externs, source, watched):
             lines.append(f'static int64_t anvil_calls_{e.name};')
         lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
         if any(ty != 'bool' for ty in e.params):
-            args = ', '.join('true' if ty == 'bool' else f'&{GIVEN[(ty, True) if ty in TYPES else (element_of(target(ty)), False)]}' for ty in e.params)
-            given = ''.join(f'{TYPES[ty]} {name} = 0; ' for (ty, _), name in GIVEN.items() if name in args)
-            probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({args}); }}']
+            names = [GIVEN[(ty, True) if ty in TYPES else (element_of(target(ty)), False)] for ty in e.params]
+            # A number for a double has no address that fits.
+            args = ['&' * (ty != 'f64') + name for ty, name in zip(e.params, names)]
+            given = ''.join(f'{TYPES[ty]} {name} = 0; ' for (ty, _), name in GIVEN.items() if name in names)
+            plain = ', '.join('true' if ty == 'bool' else arg for ty, arg in zip(e.params, args))
+            probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({plain}); }}']
+            if 'f64' in e.params:
+                floats += [line, f'static inline void anvil_f64_{e.name}(void) {{ {given}(void)({e.name})({", ".join(args)}); }}']
     lines += [BOOLS, *probes] if probes else []
+    lines += [FLOAT_BOOLS, *floats] if floats else []
     return '\n'.join(lines + ['#line 1 "generated C"', '#pragma GCC diagnostic pop'])
 
 
@@ -422,7 +477,7 @@ def _signature(f, arrays):
 
 def _function(f, types, source, deep, arrays, structs, watched, unneeded):
     lines = [_signature(f, arrays) + ' {']
-    zero = {'i64': '0', 'u8': '0', 'bool': 'false', 'str': '{0, 0}'}
+    zero = {'i64': '0', 'f64': '0', 'u8': '0', 'bool': 'false', 'str': '{0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
         lines.append(f'  {_declare(slot.ty, f"s{n}")}' + ('' if is_composite(slot.ty) else f' = {zero[slot.ty]}') + ';')
     lines += [f'  {_declare(ty, f"r{n}")};' for n, ty in types.items()]
@@ -487,6 +542,12 @@ def _instruction(item, f, types, source, structs, unneeded):
     elif item.op == 'foreign':
         args = [arg + '.item' * (any_length(target(types[a])) is not None) for arg, a in zip(args, item.args)]
         value = f'anvil_c_{item.imm}({", ".join(args)})'
+    elif item.op == 'round':
+        value = f'(double){args[0]}'
+    elif item.op == 'fneg':
+        value = f'-{args[0]}'
+    elif item.op in FRACTIONS:
+        value = f'{args[0]} {SYMBOLS[item.op[1:]]} {args[1]}'
     elif item.op == 'widen':
         value = args[0]
     elif item.op == 'narrow' and item.dst in unneeded:

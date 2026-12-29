@@ -44,7 +44,8 @@ DOCS = {'docs/SCORECARD.md': '/scorecard/', 'docs/SPEC.md': '/mend/docs/',
         'docs/rfcs/0003-changing-in-place.md': '/research/changing-in-place/',
         'docs/rfcs/0004-calling-c.md': '/research/calling-c/',
         'docs/rfcs/0005-bytes.md': '/research/bytes/',
-        'docs/rfcs/0006-memory.md': '/research/memory/'}
+        'docs/rfcs/0006-memory.md': '/research/memory/',
+        'docs/rfcs/0007-fractions.md': '/research/fractions/'}
 # Published before this generator existed. The HTML files stay as they were written.
 OLD_ARTICLES = [
     {'title': 'How Anvil turns a greeting into a program', 'number': '002', 'topic': 'Anvil',
@@ -85,9 +86,9 @@ def highlight(code):
     def color(match):
         kind, text = match.lastgroup, html.escape(match.group(), quote=False)
         if kind == 'word':
-            kind = 'key' if match.group() in KEYWORDS else 'type' if match.group() in ('i64', 'u8', 'bool', 'str') else None
+            kind = 'key' if match.group() in KEYWORDS else 'type' if match.group() in ('i64', 'f64', 'u8', 'bool', 'str') else None
         return f'<i class="{kind}">{text}</i>' if kind else text
-    pattern = r'(?P<note>//[^\n]*)|(?P<text>"(?:[^"\\\n]|\\.)*")|(?P<key>@\w+|(?<=\d )of\b|extern(?= *"))|(?P<word>[A-Za-z_]\w*)|(?P<num>\b\d+\b)|[^\w"/@]+|.'
+    pattern = r'(?P<note>//[^\n]*)|(?P<text>"(?:[^"\\\n]|\\.)*")|(?P<key>@\w+|(?<=\d )of\b|extern(?= *"))|(?P<word>[A-Za-z_]\w*)|(?P<num>\b\d+(?:\.\d+(?:[eE][+-]?\d+)?)?\b)|[^\w"/@]+|.'
     return re.sub(pattern, color, code)
 
 

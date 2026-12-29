@@ -159,7 +159,7 @@ class Missing(unittest.TestCase):
 
     # Words in the document, and a program that needs what they say is not there.
     CLAIMS = [
-        ('docs/SPEC.md', 'Floats, ', 'fn main() { let x = 1.5 }'),
+        ('docs/SPEC.md', 'Fractions with 32 bits', 'fn main() { let x: f32 = 1.5 }'),
         ('docs/SPEC.md', 'other integer sizes', 'fn main() { let x: i32 = 1 }'),
         ('docs/SPEC.md', 'methods, ', 'struct A { x: i64 } fn A.get(a: A) -> i64 { return a.x } fn main() { }'),
         ('docs/SPEC.md', 'string operations', 'fn main() { print("a" + "b") }'),
@@ -173,7 +173,8 @@ class Missing(unittest.TestCase):
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
-    PRESENT = [('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
+    PRESENT = [('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
+               ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
                ('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
                ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }')]
 

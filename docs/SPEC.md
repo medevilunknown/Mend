@@ -1,6 +1,6 @@
 # Mend language specification
 
-Version 0.1 draft, 2026-12-28. This describes what the pinned [Anvil](https://github.com/medevilunknown/ANVIL) compiler accepts and does. It can change without notice until a release. [Not in the language yet](#not-in-the-language-yet) lists what is missing.
+Version 0.1 draft, 2026-12-30. This describes what the pinned [Anvil](https://github.com/medevilunknown/ANVIL) compiler accepts and does. It can change without notice until a release. [Not in the language yet](#not-in-the-language-yet) lists what is missing.
 
 Every rule here is covered by a program in Anvil's [conformance corpus](https://github.com/medevilunknown/ANVIL/tree/main/tests/conformance).
 
@@ -14,7 +14,7 @@ An identifier starts with an ASCII letter or underscore and continues with ASCII
 fn let mut print if else while return true false struct
 ```
 
-`i64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)` and `i64(...)` are [conversions](#bytes), so no function can have these names. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
+`i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
 
 ## Grammar
 
@@ -26,7 +26,7 @@ function   = [ contract ] signature block
 signature  = "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ]
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
 param      = name ":" ( type | "[" type "]" )
-type       = "i64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]"
+type       = "i64" | "f64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]"
 block      = "{" statement* "}"
 
 statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
@@ -47,7 +47,7 @@ sum        = product { ( "+" | "-" ) product }
 product    = unary { ( "*" | "/" | "%" ) unary }
 unary      = ( "-" | "!" ) unary | postfix
 postfix    = primary { "[" expression "]" | "." name }
-primary    = integer | string | "true" | "false" | name | call | new | array | "(" expression ")"
+primary    = integer | fraction | string | "true" | "false" | name | call | new | array | "(" expression ")"
 array      = "[" expression { "," expression } [ "," ] "]"
            | "[" integer "of" expression "]"
 call       = name "(" [ argument { "," argument } [ "," ] ] ")"
@@ -64,6 +64,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | Type | Values |
 | --- | --- |
 | `i64` | Signed 64-bit integers |
+| `f64` | [Fractions](#fractions) with 64 bits, as in IEEE 754 |
 | `u8` | [Bytes](#bytes): whole numbers from 0 to 255 |
 | `bool` | `true` and `false` |
 | `str` | Immutable UTF-8 text |
@@ -74,6 +75,8 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 There are no implicit conversions. A function without `->` returns nothing, and its call cannot be used as a value.
 
 **Integer literals** are decimal, without leading zeros or separators. `9223372036854775808` is valid only directly after a minus sign.
+
+**Fraction literals** have digits on both sides of a point: `0.5`, `100.0`. A power of ten can follow, as in `1.5e-7` or `2.0E+6`. The part before the point has no leading zeros. The value is the nearest `f64`, and a literal that is too large is an error.
 
 **String literals** use double quotes on one line. Escapes are `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX`. Characters above U+FFFF use a surrogate pair. An unpaired surrogate is rejected. A string can contain a zero byte.
 
@@ -96,6 +99,30 @@ This prints `260` and `true`.
 - `i64(b)` makes a number from a byte. It always works.
 - There is no arithmetic on bytes. Convert to `i64` first.
 - Two bytes can be compared. A byte and a number cannot, so write `i64(b) == 10` or `b == u8(10)`.
+
+### Fractions
+
+An `f64` is what C calls `double`. It has about 16 digits:
+
+```rust
+fn main() {
+    let price = 2.5
+    let count = 3
+    print(price * f64(count))
+    print(i64(price))
+    print(0.1 + 0.2)
+}
+```
+
+This prints `7.5`, `2` and `0.30000000000000004`.
+
+- `f64(n)` makes a fraction from an `i64`. It rounds to the nearest one, and halfway to the one whose last bit is 0. Up to 9007199254740992 nothing is lost.
+- `i64(x)` cuts off everything after the point, so `i64(-2.9)` is `-2`. It stops the program if the result does not fit, and also for `nan`.
+- `+`, `-`, `*`, `/` and `-x` work on fractions. A fraction and a whole number cannot be mixed, so write `x * 2.0`. There is no `%`.
+- Each step is rounded on its own, to the nearest `f64`. An implementation must not combine steps or use more digits in between, so the result is the same on every computer.
+- Arithmetic on fractions never stops the program. A result that is too large is `inf` or `-inf`, and so is a number divided by zero. `0.0 / 0.0` is `nan`.
+- `nan` is not equal to anything, itself included, and `<`, `<=`, `>` and `>=` are false for it. `0.0` and `-0.0` are equal.
+- `print` shows the fewest digits that give the same number when read back. It uses a power of ten below 0.00001 and from 10000000000000000: `1.5e-07`, `1.0e+16`.
 
 ## Arrays
 
@@ -156,13 +183,13 @@ fn main() {
 }
 ```
 
-This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `u8`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
+This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `f64`, `u8`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
 
 `Point(x: 1, y: 2)` makes a value. It gives every field once, by name, in any order. `p.x` is a field, and `p.x = value` changes it if `p` is `let mut`. Fields and elements can be combined, as in `robot.seen[1].x = 5`.
 
 Structures are values like arrays: `let b = a` makes `b` independent, a function can change only what is [lent](#lending) to it, and `==`, `!=` and `print` do not take them.
 
-A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` takes 8 bytes, a `u8` or `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
+A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` or `f64` takes 8 bytes, a `u8` or `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
 
 ## Bindings
 
@@ -204,7 +231,7 @@ fn main() {
 
 This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly, except that a parameter `[T]` takes every length. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
 
-If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. An `i64`, `u8`, `bool` or `str` read from the variable is allowed.
+If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. A number, `bool` or `str` read from the variable is allowed.
 
 Arguments are still evaluated from left to right. A number that was read before a change keeps its value: `a[0] + bump(mut a)` uses the old `a[0]`.
 
@@ -226,7 +253,7 @@ A function has an effect if its own code causes it, or if it calls a function th
 | Effect | Cause |
 | --- | --- |
 | `io` | `print` |
-| `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values |
+| `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values. Not on [fractions](#fractions) |
 | `recursion` | A call that can lead back to the function that makes it |
 | `copy` | Copying an array or a structure that exists already, see below |
 
@@ -240,9 +267,9 @@ These have the effect `copy`, if the value is an array or a structure:
 - Filling an array with one: `[8 of a]`
 - Assigning a new value that reads or lends the variable it is assigned to: `a = f(a)`, `a = f(mut a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
 
-Making a value, passing or lending one to a function and reading an `i64`, `u8`, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
+Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
 
-`arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8`, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
+`arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8` or `i64` when it is converted, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
 ## Calling C
 
@@ -256,14 +283,14 @@ fn main() {
 }
 ```
 
-This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `u8`, `bool` or arrays of `i64` or `u8`, and results are `i64`, `u8` or `bool`. `main` cannot be a C function.
+This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `f64`, `u8`, `bool` or arrays of numbers, and results are `i64`, `f64`, `u8` or `bool`. `main` cannot be a C function.
 
 A program is rejected when it is built if the header does not have the function, or if the types do not fit:
 
 - The numbers of arguments must be the same. A header that leaves them open, as in `int f();`, is rejected.
-- An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, a `u8` fits `uint8_t` and every larger integer type, and a `bool` fits a C `bool` and every integer type.
-- A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `u8` can be `uint8_t` or a C `bool`. A result for `bool` must be a C `bool`.
-- An array of `i64` fits `const int64_t *`, and with `mut` it fits `int64_t *`. An array of `u8` fits `const uint8_t *` or `uint8_t *` in the same way. It does not fit `char *`.
+- An argument must be converted to the type in the header without losing anything. An `i64` fits a signed 64-bit integer, an `f64` fits `double`, a `u8` fits `uint8_t` and every larger integer type, and a `bool` fits a C `bool` and every integer type.
+- A result for `i64` can have any integer type with values that all fit, or a C `bool`. A result for `f64` can be `double`, `float`, an integer type with at most 32 bits or a C `bool`. A result for `u8` can be `uint8_t` or a C `bool`. A result for `bool` must be a C `bool`.
+- An array of `i64` fits `const int64_t *`, and with `mut` it fits `int64_t *`. An array of `u8` fits `const uint8_t *` or `uint8_t *` in the same way, and an array of `f64` fits `const double *` or `double *`. An array of `u8` does not fit `char *`.
 
 C gets the address of the first element, without a copy. As with functions in Mend, `mut` stands before the name in the declaration and before the argument in the call:
 
@@ -292,7 +319,7 @@ An implementation can offer a build that tests claims. Anvil does with `--test-c
 
 Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In `a[i].x = value`, the place comes first, from left to right and with its index checks, then the value.
 
-Arithmetic takes and returns `i64`. Ordering compares two `i64` or two `u8` values. `==` and `!=` also compare two `bool` values. Division truncates toward zero, and the remainder has the sign of the dividend.
+Arithmetic takes and returns `i64`, or [`f64`](#fractions). Ordering compares two values of the same number type. `==` and `!=` also compare two `bool` values. Division of whole numbers truncates toward zero, and the remainder has the sign of the dividend.
 
 These stop the program with a **trap**:
 
@@ -302,6 +329,7 @@ These stop the program with a **trap**:
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
 | `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
+| `i64(x)` with a fraction that is too large or small, or `nan` | `number does not fit in i64` |
 | A call when too little stack is left | `too many nested calls` |
 | A call, or the start of `main`, when too little stack is left for the arrays and structures | `arrays do not fit on the stack` |
 
@@ -323,7 +351,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | --- | --- |
 | E0001 | Unexpected character |
 | E0002 | Invalid string literal |
-| E0003 | Invalid integer literal |
+| E0003 | Invalid number literal |
 | E0004 | Source is not UTF-8 |
 | E0100 | Syntax error |
 | E0101 | Nesting limit exceeded |
@@ -353,6 +381,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Floats, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of `i64` and `u8` as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.
