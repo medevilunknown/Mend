@@ -1,0 +1,177 @@
+// A small neural network that learns which points lie inside a circle. Everything is written out: no library is used.
+// 2 inputs, 8 units in the hidden layer, 1 output. Each unit has a weight for every input, and one that is always added.
+
+struct Net { hidden: [8 of [3 of f64]], out: [9 of f64] }
+struct Point { x: f64, y: f64, wanted: f64 }
+
+fn next(mut seed: [1 of i64]) -> f64 {
+    seed[0] = seed[0] * 48271 % 2147483647
+    return f64(seed[0]) / 2147483647.0 * 2.0 - 1.0
+}
+
+fn make_points(mut points: [Point], mut seed: [1 of i64]) {
+    let mut i = 0
+    while i < points.len {
+        let x = next(mut seed)
+        let y = next(mut seed)
+        points[i] = Point(x: x, y: y, wanted: -1.0)
+        if x * x + y * y < 0.5 { points[i].wanted = 1.0 }
+        i = i + 1
+    }
+}
+
+fn size(x: f64) -> f64 { if x < 0.0 { return -x } return x }
+
+@deny(io, recursion, copy)
+fn predict(net: Net, x: f64, y: f64, mut sums: [8 of f64]) -> f64 {
+    let mut total = net.out[8]
+    let mut k = 0
+    while k < 8 {
+        sums[k] = net.hidden[k][0] * x + net.hidden[k][1] * y + net.hidden[k][2]
+        total = total + net.out[k] * (sums[k] / (1.0 + size(sums[k])))
+        k = k + 1
+    }
+    return total
+}
+
+// How much the error (output - wanted)^2 grows with each weight.
+@deny(io, recursion, copy)
+fn find_slopes(net: Net, p: Point, mut slopes: Net) {
+    let mut sums = [8 of 0.0]
+    let back = 2.0 * (predict(net, p.x, p.y, mut sums) - p.wanted)
+    let mut k = 0
+    while k < 8 {
+        let below = 1.0 + size(sums[k])
+        slopes.out[k] = back * (sums[k] / below)
+        let deep = back * net.out[k] / (below * below)
+        slopes.hidden[k][0] = deep * p.x
+        slopes.hidden[k][1] = deep * p.y
+        slopes.hidden[k][2] = deep
+        k = k + 1
+    }
+    slopes.out[8] = back
+}
+
+@deny(io, recursion, copy)
+fn learn(mut net: Net, slopes: Net, rate: f64) {
+    let mut k = 0
+    while k < 8 {
+        let mut i = 0
+        while i < 3 {
+            net.hidden[k][i] = net.hidden[k][i] - rate * slopes.hidden[k][i]
+            i = i + 1
+        }
+        net.out[k] = net.out[k] - rate * slopes.out[k]
+        k = k + 1
+    }
+    net.out[8] = net.out[8] - rate * slopes.out[8]
+}
+
+fn error(net: Net, p: Point) -> f64 {
+    let mut sums = [8 of 0.0]
+    let off = predict(net, p.x, p.y, mut sums) - p.wanted
+    return off * off
+}
+
+fn mean_error(net: Net, points: [Point]) -> f64 {
+    let mut total = 0.0
+    let mut i = 0
+    while i < points.len { total = total + error(net, points[i]) i = i + 1 }
+    return total / f64(points.len)
+}
+
+fn count_right(net: Net, points: [Point]) -> i64 {
+    let mut sums = [8 of 0.0]
+    let mut right = 0
+    let mut i = 0
+    while i < points.len {
+        if (predict(net, points[i].x, points[i].y, mut sums) > 0.0) == (points[i].wanted > 0.0) { right = right + 1 }
+        i = i + 1
+    }
+    return right
+}
+
+fn larger(a: f64, b: f64) -> f64 { if a > b { return a } return b }
+
+// Change each weight a little in both directions and measure the error. The slope has to be nearly the same.
+fn largest_mistake(mut net: Net, p: Point, slopes: Net) -> f64 {
+    let step = 0.00001
+    let mut worst = 0.0
+    let mut k = 0
+    while k < 8 {
+        let mut i = 0
+        while i < 3 {
+            let old = net.hidden[k][i]
+            net.hidden[k][i] = old + step
+            let above = error(net, p)
+            net.hidden[k][i] = old - step
+            worst = larger(worst, size((above - error(net, p)) / (2.0 * step) - slopes.hidden[k][i]))
+            net.hidden[k][i] = old
+            i = i + 1
+        }
+        k = k + 1
+    }
+    k = 0
+    while k < 9 {
+        let old = net.out[k]
+        net.out[k] = old + step
+        let above = error(net, p)
+        net.out[k] = old - step
+        worst = larger(worst, size((above - error(net, p)) / (2.0 * step) - slopes.out[k]))
+        net.out[k] = old
+        k = k + 1
+    }
+    return worst
+}
+
+fn show(net: Net) {
+    let mut k = 0
+    while k < 8 { print(net.hidden[k][0]) print(net.hidden[k][1]) print(net.hidden[k][2]) k = k + 1 }
+    k = 0
+    while k < 9 { print(net.out[k]) k = k + 1 }
+}
+
+fn main() {
+    let mut seed = [2026]
+    let mut training = [400 of Point(x: 0.0, y: 0.0, wanted: 0.0)]
+    let mut unseen = [2000 of Point(x: 0.0, y: 0.0, wanted: 0.0)]
+    make_points(mut training, mut seed)
+    make_points(mut unseen, mut seed)
+    let mut net = Net(hidden: [8 of [3 of 0.0]], out: [9 of 0.0])
+    let mut k = 0
+    while k < 8 {
+        net.hidden[k][0] = next(mut seed)
+        net.hidden[k][1] = next(mut seed)
+        net.hidden[k][2] = next(mut seed)
+        net.out[k] = next(mut seed)
+        k = k + 1
+    }
+    let mut slopes = Net(hidden: [8 of [3 of 0.0]], out: [9 of 0.0])
+
+    find_slopes(net, training[0], mut slopes)
+    show(slopes)
+    let mut worst = 0.0
+    let mut i = 0
+    while i < 100 {
+        find_slopes(net, training[i], mut slopes)
+        worst = larger(worst, largest_mistake(mut net, training[i], slopes))
+        i = i + 1
+    }
+    print(worst)
+    print(mean_error(net, training))
+    print(count_right(net, unseen))
+    let mut round = 0
+    while round < 100 {
+        i = 0
+        while i < training.len {
+            find_slopes(net, training[i], mut slopes)
+            learn(mut net, slopes, 0.05)
+            i = i + 1
+        }
+        round = round + 1
+        if round % 20 == 0 { print(mean_error(net, training)) }
+    }
+    print(count_right(net, training))
+    print(count_right(net, unseen))
+    show(net)
+}

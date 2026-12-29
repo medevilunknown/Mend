@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 35](https://github.com/medevilunknown/ANVIL/pull/35)
+
+- `print` allocates no memory, on macOS and Linux. This is the second step of the [memory proposal](/research/memory/)
+- Printing fractions is 4.6 times faster: 0.73 s instead of 3.36 s for a million, on an Apple M2. **Fixed:** the smallest fraction now prints as `5.0e-324`, not `4.9e-324`
+
 **Anvil** · [pull request 34](https://github.com/medevilunknown/ANVIL/pull/34)
 
 - [Fractions](/mend/docs/#fractions): `f64`, with `print(0.1 + 0.2)`, arrays, structures and calls to C. Every step is rounded on its own, so the digits are the same on every computer. The [proposal](/research/fractions/) has the reasons
@@ -21,6 +26,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
+- [A small neural network](https://github.com/medevilunknown/Mend/tree/main/experiments/007), trained in Mend without a library. Its slopes are checked in two ways, and a test makes sure that both notice a mistake
 - [A language model that counts](https://github.com/medevilunknown/Mend/tree/main/experiments/006), written in Mend and checked against Python. It predicts text like its training text well and other text badly
 - A [registry](/experiments/#every-record) of all public experiments, with failed cases and limits. It also has results reported from earlier work, marked as such
 - **Corrected:** the [scorecard](/scorecard/) still said that Mend cannot call C, and the README had an old time for `wc`. A test now tries what the scorecard and the specification call missing

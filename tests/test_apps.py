@@ -103,5 +103,40 @@ class LanguageModel(unittest.TestCase):
             self.assertEqual(run.run(program, b'ab', b'')['pairs'], 0)
 
 
+class NeuralNetwork(unittest.TestCase):
+    folder = ROOT / 'experiments/007'
+
+    def setUp(self):
+        sys.path.insert(0, str(self.folder))
+        self.addCleanup(sys.path.remove, str(self.folder))
+        for name in ('run', 'reference'):  # other experiments use the same names
+            sys.modules.pop(name, None)
+        import reference
+        import run
+        self.reference, self.run_module = reference, run
+
+    def test_agrees_with_automatic_differentiation(self):
+        run, found = self.run_module, self.run_module.read(self.run_module.run(CC))
+        for name, value in self.reference.results().items():
+            with self.subTest(name):
+                self.assertLess(run.distance(found[name], value) if isinstance(value, list) else abs(found[name] - value), 1e-12)
+        self.assertLess(found['largest mistake'], 1e-8)
+        self.assertEqual((found['right before'], found['right in training'], found['right']), (1088, 379, 1911))
+        self.assertEqual(self.reference.baselines(), {'always outside': 1215, 'straight line': 1215})
+
+    def test_a_wrong_slope_is_noticed(self):
+        """Both checks have to find a mistake in the formulas, or they prove nothing."""
+        run, text = self.run_module, (self.folder / 'network.mend').read_text()
+        wrong = text.replace('/ (below * below)', '/ below').replace('round < 100', 'round < 5')
+        self.assertEqual(wrong.count('/ (below * below)') + wrong.count('round < 100'), 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'network.mend').write_text(wrong)
+            lines = subprocess.check_output([sys.executable, str(ROOT / 'compiler/anvil.py'), 'run', 'network.mend'], cwd=tmp, text=True).split()
+        training, _, weights = self.reference.start()
+        right = self.reference.slopes(self.reference.network, weights, training[0])
+        self.assertGreater(run.distance([float(x) for x in lines[:33]], right), 0.01)
+        self.assertGreater(float(lines[33]), 0.01)
+
+
 if __name__ == '__main__':
     unittest.main()

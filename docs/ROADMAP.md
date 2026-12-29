@@ -13,7 +13,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Its first step is done. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
+4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Two of its five steps are done. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
 5. **Modules and packages,** with the effects of public functions written down.
 6. **A larger program** that needs text, files and a heap.
 

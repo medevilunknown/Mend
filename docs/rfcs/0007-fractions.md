@@ -55,7 +55,7 @@ This prints `2.3333333333333335`.
 ## Costs
 
 - **Speed.** Without joined steps, some loops are slower than C allows them to be. We have not measured how much.
-- **Printing is slow.** It tries more and more digits until the number reads back the same, up to 17 times.
+- **Printing takes work.** A million fractions take 0.73 s on an Apple M2 with clang, written to `/dev/null`. The first version, which asked the C library for every number of digits, took 3.36 s.
 - **Surprises stay.** `0.1 + 0.2` prints `0.30000000000000004`. That is what this type gives in any language, and hiding it would make `==` harder to understand.
 - **`nan` spreads silently.** Whole numbers stop the program at the mistake. With fractions, one wrong step can show up much later. See question 1.
 - **Existing programs:** `f64` becomes a name that a function cannot have.
@@ -77,5 +77,5 @@ This prints `2.3333333333333335`.
 ## Order of work
 
 1. `f64` with literals, arithmetic, comparisons, conversions, `print`, arrays and calls to C, in both Anvil versions. *Done.*
-2. A program that needs it: a small neural network whose training is compared with a separate implementation.
+2. A program that needs it: a small neural network whose training is compared with a separate implementation. *Done* in [experiment 007](../../experiments/007).
 3. `f32`, when a program needs the memory.
