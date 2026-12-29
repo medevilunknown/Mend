@@ -14,5 +14,12 @@ description: Reproducible experiments that shape the design of Mend.
 | [003 · Index checks and copies](https://github.com/medevilunknown/Mend/tree/main/experiments/003) | What does it cost to check every array index, or to copy an array for a call? | Checks: too little to see. A copy of 8,000 bytes: about 0.1 µs |
 | [004 · One hidden copy](/one-line.html) | What does one unnoticed copy cost, and does the C compiler remove it? | Clang removes it. With gcc the program takes 20 times as long |
 | [005 · Lend it or return it](https://github.com/medevilunknown/Mend/tree/main/experiments/005) | What does it save to change an array in place? | 1.4 ms instead of 327 ms, in a program made to show it. Neither C compiler removes the copies |
+| [006 · A language model that counts](https://github.com/medevilunknown/Mend/tree/main/experiments/006) | Can a mixture of two simple models be as good as the better one, without knowing which that is? | Better than both on unfamiliar text, 5% worse on familiar text. All made up, and not a neural network |
+
+## Every record
+
+The [registry](https://github.com/medevilunknown/Mend/blob/main/experiments/registry.json) has the method, data, failed cases and limits of each experiment. *Measured* means that the data is there and you can run it again. *Reported* results come from earlier work without data, so do not rely on them.
+
+{{experiments}}
 
 Source and data are in the [experiments folder](https://github.com/medevilunknown/Mend/tree/main/experiments). If you get a different result, [tell us](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).

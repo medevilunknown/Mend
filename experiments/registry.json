@@ -1,0 +1,464 @@
+{
+ "schema": "mend-experiments/0",
+ "privacy": "public",
+ "note": "null means that something is not known. Records H-001 and up were reported from earlier work, and their numbers are not ours. An ID that is missing here belongs to a record that is not published.",
+ "experiments": [
+  {
+   "id": "001",
+   "title": "Where did 16 MiB go?",
+   "date": "2026-12-27",
+   "contributors": [
+    "Rohit Kumar Gond"
+   ],
+   "hypothesis": null,
+   "motivation": "A temporary array is easy to write and hard to see",
+   "prior_work": null,
+   "implementation": "Two C programs that compute the same values, one with an array in between and one without",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "e45a83c6b17d31944db6c42bb122fafa4062649ec5ecd84f9dc53773dd3772ef",
+   "hardware": "Shared Linux x86-64 host, processor not recorded",
+   "dependencies": [
+    "GCC 14.2.0",
+    "Python 3"
+   ],
+   "inputs": [
+    "4,194,304 generated floats"
+   ],
+   "reproduce": [
+    "cd experiments/001",
+    "python3 bench.py"
+   ],
+   "expected": null,
+   "actual": "Median peak memory 49,536 KiB with the array and 33,152 without. Median wall time 255.9 and 132.2 ms",
+   "raw_data": [
+    "experiments/001/results.csv"
+   ],
+   "correctness_checks": [
+    "Each of the 30 runs checked the whole final array"
+   ],
+   "failed_cases": [],
+   "limitations": [
+    "C, not Mend",
+    "Processor, frequency and other load were not controlled"
+   ],
+   "conclusion": "The array cost 16 MiB of peak memory and about twice the time in this program",
+   "follow_up": null,
+   "status": "completed",
+   "verification": "measured and checked",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "002",
+   "title": "The hidden allocation",
+   "date": "2026-12-27",
+   "contributors": [
+    "Rohit Kumar Gond",
+    "Claude"
+   ],
+   "hypothesis": null,
+   "motivation": "A helper can start to allocate without its callers noticing",
+   "prior_work": [
+    "Clang Function Effect Analysis"
+   ],
+   "implementation": "A Python program that searches the call graph in LLVM IR",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "92145ef8e08149afddd41edf49627b1c5e1585f7da9d5f5de9630509a4cd8df6",
+   "hardware": "Apple M2, macOS",
+   "dependencies": [
+    "Apple clang 21",
+    "Python 3.9"
+   ],
+   "inputs": [
+    "Eight small C functions written for this"
+   ],
+   "reproduce": [
+    "cd experiments/002",
+    "python3 effects.py --compare --out my-results.csv",
+    "python3 -m unittest -v"
+   ],
+   "expected": null,
+   "actual": "It named the call chain to each allocation it could see and said unknown for the others. Clang found every violation too",
+   "raw_data": [
+    "experiments/002/results.csv"
+   ],
+   "correctness_checks": [
+    "Compared with clang",
+    "Compared with counted allocations"
+   ],
+   "failed_cases": [
+    "The answer for an unused buffer changes with the optimizer"
+   ],
+   "limitations": [
+    "Eight functions written for the experiment",
+    "C only, read with regular expressions",
+    "A short list of allocating functions"
+   ],
+   "conclusion": "Possible when the code can be read. A language rule should be checked before optimization",
+   "follow_up": [
+    "RFC 0001"
+   ],
+   "status": "completed",
+   "verification": "measured and checked",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "003",
+   "title": "Index checks and copies",
+   "date": "2026-12-28",
+   "contributors": [
+    "Rohit Kumar Gond",
+    "Claude"
+   ],
+   "hypothesis": null,
+   "motivation": "Decide whether Mend can check every index and how it passes arrays",
+   "prior_work": null,
+   "implementation": "C programs with and without the check or copy",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "7bf4e340389a168338133f54302ab53d7eebc4072ea99c0fa43b4d68593b5852",
+   "hardware": "Apple M2, macOS, not idle",
+   "dependencies": [
+    "Apple clang 21",
+    "Python 3.9"
+   ],
+   "inputs": [],
+   "reproduce": [
+    "cd experiments/003",
+    "python3 run.py my-results.csv"
+   ],
+   "expected": null,
+   "actual": "Checks changed three loops by +2.9%, -1.6% and -6.6%. Copying 8,000 bytes cost about 0.1 µs for each call",
+   "raw_data": [
+    "experiments/003/results-m2.csv"
+   ],
+   "correctness_checks": [],
+   "failed_cases": [],
+   "limitations": [
+    "One busy machine",
+    "Three small loops",
+    "C, not Mend",
+    "The copy is forced"
+   ],
+   "conclusion": "The checks cost less than could be measured here. The copy is visible",
+   "follow_up": [
+    "RFC 0002"
+   ],
+   "status": "completed",
+   "verification": "measured",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "004",
+   "title": "One hidden copy",
+   "date": "2026-12-28",
+   "contributors": [
+    "Rohit Kumar Gond",
+    "Claude"
+   ],
+   "hypothesis": null,
+   "motivation": "Find out whether a C compiler removes a copy that nobody needs",
+   "prior_work": null,
+   "implementation": "Two Mend programs that differ in one line",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "6e4cb4f8d4dbc96335b7c963e42c9be5f8287ecb00d4806516d2ce6245b4044a",
+   "hardware": "Apple M2, macOS, not idle",
+   "dependencies": [
+    "Apple clang 21",
+    "gcc 15.2",
+    "Python 3.9"
+   ],
+   "inputs": [],
+   "reproduce": [
+    "cd experiments/004",
+    "python3 run.py my-results.csv cc gcc-15"
+   ],
+   "expected": null,
+   "actual": "With clang 2.4 and 3.0 ms, with gcc 4.5 and 90.5 ms",
+   "raw_data": [
+    "experiments/004/results-m2.csv"
+   ],
+   "correctness_checks": [
+    "Both programs print the same"
+   ],
+   "failed_cases": [],
+   "limitations": [
+    "One machine",
+    "A program made to show the effect",
+    "The clang difference was not looked into"
+   ],
+   "conclusion": "clang removes the copy and gcc does not, so @deny(copy) counts copies in the source",
+   "follow_up": [],
+   "status": "completed",
+   "verification": "measured and checked",
+   "privacy": "public",
+   "related": [
+    "003"
+   ]
+  },
+  {
+   "id": "005",
+   "title": "Lend it or return it",
+   "date": "2026-12-28",
+   "contributors": [
+    "Rohit Kumar Gond",
+    "Claude"
+   ],
+   "hypothesis": null,
+   "motivation": "Decide whether a function should be able to change an array of its caller",
+   "prior_work": null,
+   "implementation": "Two Mend programs, one lends a board and one returns a new one",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "58e2702de413765b26f8edb53c98d1328812e9fae72b3ab0cdc9cb867abf116a",
+   "hardware": "Apple M2, macOS, not idle",
+   "dependencies": [
+    "Apple clang 21",
+    "gcc 15.2",
+    "Python 3.9"
+   ],
+   "inputs": [],
+   "reproduce": [
+    "cd experiments/005",
+    "python3 run.py my-results.csv cc gcc-15"
+   ],
+   "expected": null,
+   "actual": "Lent 1.4 ms with clang and 1.8 with gcc. Returned 326.6 and 309.4 ms",
+   "raw_data": [
+    "experiments/005/results-m2.csv"
+   ],
+   "correctness_checks": [
+    "Both programs print the same"
+   ],
+   "failed_cases": [],
+   "limitations": [
+    "One machine",
+    "A program made to show the effect",
+    "Times include starting the program"
+   ],
+   "conclusion": "Neither C compiler removes the copies of the returned board",
+   "follow_up": [],
+   "status": "completed",
+   "verification": "measured and checked",
+   "privacy": "public",
+   "related": [
+    "004"
+   ]
+  },
+  {
+   "id": "006",
+   "title": "A language model that counts",
+   "date": "2026-12-30",
+   "contributors": [
+    "Rohit Kumar Gond",
+    "Claude"
+   ],
+   "hypothesis": "A mixture whose parts follow the previous bytes is about as good as the better of two models, without knowing which that is",
+   "motivation": "Reproduce H-007 and improve its mixture, which lost to a single model on both texts",
+   "prior_work": [
+    "H-007"
+   ],
+   "implementation": "A Mend program with whole-number arithmetic and a separate Python reference",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": "171db5a112fe0a025da14e1d8f55f07a3ad9e3000d5d254054dbc6e2c4240961",
+   "hardware": "Apple M2, macOS",
+   "dependencies": [
+    "Apple clang 21 or gcc 15.2",
+    "Python 3.9"
+   ],
+   "inputs": [
+    "Text generated by experiments/006/corpus.py"
+   ],
+   "reproduce": [
+    "cd experiments/006",
+    "python3 run.py my-results.json cc"
+   ],
+   "expected": "Never much worse than the better single model",
+   "actual": "Bits per byte against the better single model: 1.9416 and 1.8509 on familiar text, 6.8105 and 6.9962, and 8.2395 and 9.1412 on two unfamiliar kinds",
+   "raw_data": [
+    "experiments/006/results-m2-clang.json",
+    "experiments/006/results-m2-gcc.json"
+   ],
+   "correctness_checks": [
+    "12 comparisons with the Python reference: counts and predictions equal, scores within 0.0001 bits"
+   ],
+   "failed_cases": [
+    "On familiar text the mixture is 5% worse than pairs alone",
+    "On one unfamiliar text every model is worse than no prediction"
+   ],
+   "limitations": [
+    "Made-up, regular text",
+    "The mixture learns while it is tested",
+    "One of the two unfamiliar kinds was also in the validation data",
+    "No speed was measured"
+   ],
+   "conclusion": "Better than the fixed mixture on all three texts, and better than both single models on the unfamiliar ones",
+   "follow_up": [
+    "Fractions in Mend",
+    "Real text"
+   ],
+   "status": "completed",
+   "verification": "measured and checked",
+   "privacy": "public",
+   "related": [
+    "H-007"
+   ]
+  },
+  {
+   "id": "H-001",
+   "title": "Compiler validation",
+   "date": "2026-12-29",
+   "contributors": [
+    "Rohit Kumar Gond"
+   ],
+   "hypothesis": null,
+   "motivation": null,
+   "prior_work": null,
+   "implementation": "Test suites of both repositories",
+   "repository": null,
+   "commit": null,
+   "hardware": null,
+   "dependencies": null,
+   "inputs": null,
+   "reproduce": null,
+   "expected": null,
+   "actual": "Mend 42 passed. Anvil 94 passed and 19 skipped. Resource experiments 10 passed and 3 skipped. None failed",
+   "raw_data": [],
+   "correctness_checks": null,
+   "failed_cases": [],
+   "limitations": [
+    "The original code and data are not available. The numbers were passed on by the author",
+    "22 tests were skipped because Rust or clang was missing",
+    "The commits were not recorded"
+   ],
+   "conclusion": "No failures in what could run",
+   "follow_up": null,
+   "status": "completed",
+   "verification": "reported",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "H-002",
+   "title": "Native word counter",
+   "date": "2026-12-29",
+   "contributors": [
+    "Rohit Kumar Gond"
+   ],
+   "hypothesis": null,
+   "motivation": null,
+   "prior_work": null,
+   "implementation": "The word counter in Mend, with input read by C",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": null,
+   "hardware": null,
+   "dependencies": null,
+   "inputs": null,
+   "reproduce": null,
+   "expected": null,
+   "actual": "112 lines, 1,019 words and 7,247 bytes, the same as the wc of the system",
+   "raw_data": [],
+   "correctness_checks": [
+    "Compared with the wc of the system"
+   ],
+   "failed_cases": null,
+   "limitations": [
+    "The original code and data are not available. The numbers were passed on by the author",
+    "One small input"
+   ],
+   "conclusion": "The results matched",
+   "follow_up": [
+    "Other kinds of spaces and languages, large files"
+   ],
+   "status": "completed",
+   "verification": "reported",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "H-003",
+   "title": "Compression",
+   "date": "2026-12-29",
+   "contributors": [
+    "Rohit Kumar Gond"
+   ],
+   "hypothesis": null,
+   "motivation": null,
+   "prior_work": null,
+   "implementation": "zlib called from Mend",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": null,
+   "hardware": null,
+   "dependencies": null,
+   "inputs": null,
+   "reproduce": null,
+   "expected": null,
+   "actual": "4,000 bytes were compressed to fewer and restored exactly",
+   "raw_data": [],
+   "correctness_checks": [
+    "An independent checksum matched"
+   ],
+   "failed_cases": null,
+   "limitations": [
+    "The original code and data are not available. The numbers were passed on by the author",
+    "One input",
+    "The compressed size was not recorded"
+   ],
+   "conclusion": "The round trip worked",
+   "follow_up": [
+    "Other data, streaming, damaged input"
+   ],
+   "status": "completed",
+   "verification": "reported",
+   "privacy": "public",
+   "related": []
+  },
+  {
+   "id": "H-007",
+   "title": "A language model that counts",
+   "date": "2026-12-29",
+   "contributors": [
+    "Rohit Kumar Gond"
+   ],
+   "hypothesis": null,
+   "motivation": null,
+   "prior_work": null,
+   "implementation": "A 256 by 256 table of i64 counts in Mend, read in blocks of 64 KB, with add-one smoothing",
+   "repository": "https://github.com/medevilunknown/Mend",
+   "commit": null,
+   "hardware": "Linux x86-64",
+   "dependencies": [
+    "GCC"
+   ],
+   "inputs": [
+    "30,000 generated job records, 988,917 bytes"
+   ],
+   "reproduce": null,
+   "expected": null,
+   "actual": "Familiar text: 50.05% of best guesses right, 4.2402 bits per byte with single bytes, 1.8522 with pairs, 1.9635 with 90/10. Unfamiliar text: 9.76%, 6.3703, 12.7851 and 7.9447. Executable 16,608 bytes",
+   "raw_data": [],
+   "correctness_checks": [
+    "Six comparisons with a Python reference"
+   ],
+   "failed_cases": [
+    "The fixed mixture did not beat the better single model on either text",
+    "1.5 gave E0100 and f32 gave E0205"
+   ],
+   "limitations": [
+    "The original code and data are not available. The numbers were passed on by the author",
+    "Not a neural network",
+    "The unfamiliar text was not kept"
+   ],
+   "conclusion": "It learns one pattern and does poorly on others",
+   "follow_up": [
+    "006"
+   ],
+   "status": "reproduced",
+   "verification": "reported",
+   "privacy": "public",
+   "related": [
+    "006"
+   ]
+  }
+ ]
+}

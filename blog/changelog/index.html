@@ -19,6 +19,9 @@
 <main id="content" class="document">
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
+<h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Mend</strong></p>
+<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/experiments/006">A language model that counts</a>, written in Mend and checked against Python. It predicts text like its training text well and other text badly</li><li>A <a href="/experiments/#every-record">registry</a> of all public experiments, with failed cases and limits. It also has results reported from earlier work, marked as such</li><li><strong>Corrected:</strong> the <a href="/scorecard/">scorecard</a> still said that Mend cannot call C, and the README had an old time for <code>wc</code>. A test now tries what the scorecard and the specification call missing</li></ul>
 <h2 id="28-december-2026">28 December 2026</h2>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/32">pull request 32</a></p>
 <ul><li>A byte type, <code>u8</code>. <code>u8(n)</code> stops the program if the number does not fit, and <code>i64(b)</code> goes back. Nothing converts by itself, and there is <a href="/mend/docs/#bytes">no arithmetic on bytes</a></li><li>Bytes and arrays of them can be passed to <a href="/mend/docs/#calling-c">C functions</a></li><li><strong>Can break a program:</strong> a function can no longer be called <code>u8</code> or <code>i64</code></li></ul>

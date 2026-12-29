@@ -208,6 +208,21 @@ def entries(items):
         f'<p>{a["description"]}</p></div></a>' for a in items) + '</div>'
 
 
+def experiments():
+    """Every public record of the registry."""
+    records = json.loads((ROOT / 'experiments/registry.json').read_text(encoding='utf8'))['experiments']
+
+    def cell(record, field):
+        text = html.escape(str(record[field]), quote=False)
+        # A hyphen where a line cannot end.
+        return f'<td>{text.replace("-", "&#8209;") if field in ("id", "date") else text}</td>'
+
+    rows = ''.join('<tr>' + ''.join(cell(r, field) for field in ('id', 'title', 'date', 'status', 'verification', 'conclusion')) + '</tr>'
+                   for r in records)
+    return ('<div class="scroll" tabindex="0"><table><thead><tr><th>ID</th><th>Experiment</th><th>Date</th><th>Status</th><th>Numbers</th>'
+            f'<th>Conclusion</th></tr></thead><tbody>{rows}</tbody></table></div>')
+
+
 def benchmark(name, *more):
     """Bars from a recorded Mend Bench result. Python would flatten the others, so it stays in tables."""
     results = [json.loads((ROOT / f'bench/results/{n}.json').read_text()) for n in (name, *more)]
@@ -259,7 +274,7 @@ def first_function_ir(path):
 def build():
     """Return every generated file as {path relative to blog/: bytes}."""
     notes, files = articles(), {}
-    values = {'latest': entries(notes[:3]), 'notes': entries(notes), 'benchmark': benchmark('2026-12-28-m2-languages', '2026-12-28-m2-particles'),
+    values = {'latest': entries(notes[:3]), 'notes': entries(notes), 'experiments': experiments(), 'benchmark': benchmark('2026-12-28-m2-languages', '2026-12-28-m2-particles'),
               'overflow_benchmark': benchmark('2026-12-27-m2'),
               'knot': KNOT, 'anvil': ANVIL,
               'ir': '<pre tabindex="0"><code>' + html.escape(first_function_ir(SITE / 'pages/index.md'), quote=False) + '</code></pre>',

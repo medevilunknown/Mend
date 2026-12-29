@@ -1,4 +1,5 @@
 """Keep Mend's own files consistent with the pinned compiler."""
+import copy
 import json
 import re
 import subprocess
@@ -12,6 +13,7 @@ from xml.etree import ElementTree
 from compiler.effects import EFFECTS
 from compiler.layout import SCALARS
 from compiler.lexer import KEYWORDS
+from experiments import registry
 
 ROOT = Path(__file__).resolve().parent.parent
 CODE = re.compile(r"'(E\d{4})'")
@@ -148,6 +150,79 @@ class Capabilities(unittest.TestCase):
                     self.assertEqual((entry['implementation'], entry['tests']), ('TESTED', 'TESTED'))
                 if entry['status'] == 'BENCHMARKED':
                     self.assertEqual(entry['benchmarks'], 'BENCHMARKED')
+
+
+class Missing(unittest.TestCase):
+    """What the documents call missing has to be missing. Otherwise they are out of date."""
+
+    # Words in the document, and a program that needs what they say is not there.
+    CLAIMS = [
+        ('docs/SPEC.md', 'Floats, ', 'fn main() { let x = 1.5 }'),
+        ('docs/SPEC.md', 'other integer sizes', 'fn main() { let x: i32 = 1 }'),
+        ('docs/SPEC.md', 'methods, ', 'struct A { x: i64 } fn A.get(a: A) -> i64 { return a.x } fn main() { }'),
+        ('docs/SPEC.md', 'string operations', 'fn main() { print("a" + "b") }'),
+        ('docs/SPEC.md', 'generics', 'fn same<T>(a: T) -> T { return a } fn main() { }'),
+        ('docs/SPEC.md', 'imports', 'import "other.mend" fn main() { }'),
+        ('docs/SPEC.md', 'heap allocation', 'fn main() { let a = new [3 of 0] }'),
+        ('docs/SPEC.md', 'concurrency', 'fn f() { } fn main() { spawn f() }'),
+        ('docs/SPEC.md', 'text, structures', 'extern "a.h" fn f(s: str) fn main() { }'),
+        ('docs/SCORECARD.md', '| Memory that grows while running | **None** |', 'fn main() { let a = new [3 of 0] }'),
+        ('docs/SCORECARD.md', '| The same for never allocating | **Not yet** |', '@deny(alloc) fn main() { }'),
+        ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
+    ]
+    # The same for what is there.
+    PRESENT = [('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
+               ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }')]
+
+    def test_claims_about_the_language_are_current(self):
+        for accepted, claims in (False, self.CLAIMS), (True, self.PRESENT):
+            for file, words, program in claims:
+                with self.subTest(file, words=words), tempfile.TemporaryDirectory() as tmp:
+                    self.assertIn(words, (ROOT / file).read_text(encoding='utf8'))
+                    path = Path(tmp) / 'program.mend'
+                    path.write_text(program)
+                    done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'check', str(path)], capture_output=True)
+                    self.assertEqual(done.returncode, 0 if accepted else 1, done.stderr.decode())
+
+
+class Registry(unittest.TestCase):
+    data = json.loads((ROOT / 'experiments/registry.json').read_text(encoding='utf8'))
+
+    def test_records_are_complete(self):
+        self.assertEqual(registry.problems(self.data, ROOT), [])
+        self.assertEqual(self.data['privacy'], 'public')
+
+    def test_every_experiment_has_a_record(self):
+        folders = {p.name for p in (ROOT / 'experiments').iterdir() if re.fullmatch(r'\d{3}', p.name)}
+        self.assertEqual(folders, {r['id'] for r in self.data['experiments'] if re.fullmatch(r'\d{3}', r['id'])})
+
+    def test_mistakes_are_found(self):
+        for change, message in [({'status': 'done'}, 'status is not one of'), ({'id': '002'}, 'the ID is used twice'),
+                                ({'privacy': 'private'}, 'a private record is in a public registry'),
+                                ({'raw_data': []}, 'something measured needs raw data'), ({'raw_data': ['none.csv']}, 'no such file'),
+                                ({'verification': 'reported'}, 'was only reported has no raw data'), ({'date': 'today'}, 'the date is not'),
+                                ({'limitations': []}, 'limitations is empty'), ({'related': ['999']}, 'which is not here'),
+                                ({'extra': 1}, 'missing or unknown fields')]:
+            with self.subTest(change):
+                data = copy.deepcopy(self.data)
+                data['experiments'][0].update(change)
+                self.assertIn(message, '\n'.join(registry.problems(data, ROOT)))
+
+    def test_import_adds_and_never_replaces(self):
+        def run(*args):
+            return subprocess.run([sys.executable, str(ROOT / 'experiments/registry.py'), *map(str, args)], capture_output=True, text=True)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'experiments').mkdir()
+            old, new = Path(tmp) / 'experiments/registry.json', Path(tmp) / 'new.json'
+            records = [r for r in self.data['experiments'] if r['id'] in ('H-001', 'H-002')]
+            old.write_text(json.dumps({**self.data, 'experiments': records[:1]}))
+            new.write_text(json.dumps({**self.data, 'experiments': records[1:]}))
+            self.assertEqual(run('--file', old, 'import', new).stdout, '2 records\n')
+            before = old.read_bytes()
+            self.assertIn('the ID is used twice', run('--file', old, 'import', new).stderr)
+            self.assertEqual(old.read_bytes(), before)
+            self.assertEqual(json.loads(run('--file', old, 'export').stdout)['experiments'], records)
 
 
 class Workloads(unittest.TestCase):
