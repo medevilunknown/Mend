@@ -49,6 +49,8 @@ class Editor(unittest.TestCase):
             self.assertEqual(scope(': ' + name), 'support.type.mend')
             self.assertEqual(scope(f'[8 of {name}]'), 'support.type.mend')
         self.assertEqual(scope('[8 of 0]'), 'keyword.other.of.mend')
+        for text in (': [i64]', ': [Point]'):
+            self.assertEqual(scope(text), 'punctuation.section.array.mend', text)
         # The word is not reserved.
         self.assertNotIn('of', KEYWORDS)
         for op in '+ - * / % < > <= >= == != && || ! ='.split():
@@ -171,7 +173,8 @@ class Missing(unittest.TestCase):
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
-    PRESENT = [('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
+    PRESENT = [('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
+               ('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
                ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }')]
 
     def test_claims_about_the_language_are_current(self):

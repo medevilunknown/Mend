@@ -25,7 +25,7 @@ structure  = "struct" name "{" param { "," param } [ "," ] "}"
 function   = [ contract ] signature block
 signature  = "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ]
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
-param      = name ":" type
+param      = name ":" ( type | "[" type "]" )
 type       = "i64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]"
 block      = "{" statement* "}"
 
@@ -68,6 +68,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | `bool` | `true` and `false` |
 | `str` | Immutable UTF-8 text |
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
+| `[T]` | Only for a parameter: an array of `T` of [any length](#arrays-of-any-length) |
 | The name of a structure | [Structures](#structures) with one value for each field |
 
 There are no implicit conversions. A function without `->` returns nothing, and its call cannot be used as a value.
@@ -112,6 +113,31 @@ print(steps.len)
 An index below 0 or not below the length stops the program. If the index is a literal, the program is rejected.
 
 An array is a value like any other. After `let b = a`, a change to `b` does not affect `a`. A parameter without `mut` cannot be changed, so an implementation can pass an array to a function without copying it. A function can change an array that is [lent](#lending) to it. `==`, `!=` and `print` do not take arrays.
+
+### Arrays of any length
+
+A parameter can leave the length open. It then accepts every array with elements of that type:
+
+```rust
+fn sum(a: [i64]) -> i64 {
+    let mut total = 0
+    let mut i = 0
+    while i < a.len {
+        total = total + a[i]
+        i = i + 1
+    }
+    return total
+}
+
+fn main() {
+    print(sum([1, 2, 3]))
+    print(sum([100 of 2]))
+}
+```
+
+This prints `6` and `200`. In the function, `a.len` is the length of the array that was passed. Elements can be read, and changed if the parameter has `mut`. The parameter can be passed on to another `[T]`, but not to a parameter with a fixed length.
+
+It can be used only during the call. It cannot be assigned, stored in a variable, structure or array, or returned, and no other type can contain `[T]`. A literal index below 0 is rejected. Any other wrong index stops the program.
 
 ## Structures
 
@@ -176,7 +202,7 @@ fn main() {
 }
 ```
 
-This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
+This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly, except that a parameter `[T]` takes every length. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
 
 If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. An `i64`, `u8`, `bool` or `str` read from the variable is allowed.
 
@@ -245,7 +271,7 @@ C gets the address of the first element, without a copy. As with functions in Me
 extern "input.h" fn read_input(mut bytes: [4096 of u8], room: i64) -> i64
 ```
 
-The length is not passed along, so give it to the function if it needs it. Nothing checks that C stays inside the array, or that it forgets the address after the call.
+The declaration can leave the length open, as in `mut bytes: [u8]`. The length is not passed along, so give it to the function if it needs it. Nothing checks that C stays inside the array, or that it forgets the address after the call.
 
 This compares the program with the header. It cannot tell whether the library was built from the same one, and it does not check the types of extra arguments for a function with `...`.
 
@@ -321,6 +347,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0308 | A lent variable is used by another argument of the same call |
 | E0309 | A type that cannot be passed to C or returned from it |
 | E0310 | A literal does not fit in `u8` |
+| E0311 | An [array of any length](#arrays-of-any-length) is used for something other than a parameter, or kept |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
 

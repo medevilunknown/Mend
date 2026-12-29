@@ -154,11 +154,14 @@ class _Block:
             known, left, right = self.conditions[item.args[0]]
             self.conditions[dst] = NEGATED[known], left, right
         elif op == 'index':
-            length = split_array(target(self.types[item.args[0]]))[0]
+            # The length of an array that can have any is at most the largest number.
+            length = (split_array(target(self.types[item.args[0]])) or (None,))[0]
             low, high = self.range(item.args[1])
-            if 0 <= low and high < length:
+            if length and 0 <= low and high < length:
                 self.unneeded.add(dst)
-            return self.narrow(item.args[1], 0, length - 1)
+            return self.narrow(item.args[1], 0, (length or HIGH) - 1)
+        elif op == 'length':
+            self.ranges[dst] = 0, HIGH
         elif op == 'narrow':
             low, high = self.range(item.args[0])
             if 0 <= low and high <= 255:

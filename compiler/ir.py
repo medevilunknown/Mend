@@ -12,6 +12,8 @@ part     of the element or field with a constant number
 read     the i64, u8, bool or str that a register refers to, and write one
 fill     writes one value to every element. An array or structure is given by reference
 copy     writes the array or structure of the second reference to the first
+view     adds the length to a reference to an array, for a parameter that takes any length
+length   is what a view added
 
 A call that gives an array or structure takes the place for it as an extra last argument.
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
@@ -24,7 +26,7 @@ from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
 from .source import Source, Span
-from .layout import SCALARS, is_composite, split_array, target
+from .layout import SCALARS, any_length, element_of, is_composite, split_array, target
 
 # The name of a slot for a value that has none in the source.
 UNNAMED = '[]'
@@ -141,6 +143,9 @@ class _Validator:
             for target in block.terminator.targets:
                 if not 0 <= target < len(f.blocks):
                     self.fail(n, f'unknown block b{target}')
+        for slot in f.slots[f.params:]:
+            if any_length(slot.ty):
+                raise InvalidIR(f'{f.name}: only a parameter can have the type {slot.ty}')
         available = self.available()
         for n, block in enumerate(f.blocks):
             defined = set(available[n])
@@ -222,11 +227,17 @@ class _Validator:
             if not is_composite(self.function.result):
                 self.fail(n, f'result place in a function that returns {self.function.result}')
             wanted, result = [], '&' + self.function.result
-        elif op in ('index', 'fill'):
-            array = split_array(self.referred(n, op, args))
-            if not array:
+        elif op in ('index', 'fill', 'view'):
+            ty = self.referred(n, op, args)
+            element = element_of(ty) if op == 'index' else (split_array(ty) or (0, None))[1]
+            if not element:
                 self.fail(n, f'{op} needs a reference to an array, found {args[0]}')
-            wanted, result = ([args[0], 'i64'], '&' + array[1]) if op == 'index' else ([args[0], passed(array[1])], None)
+            wanted, result = {'index': ([args[0], 'i64'], '&' + element), 'fill': ([args[0], passed(element)], None),
+                              'view': (args[:1], f'&[{element}]')}[op]
+        elif op == 'length':
+            if not any_length(self.referred(n, op, args)):
+                self.fail(n, f'length of {args[0]}')
+            wanted, result = args[:1], 'i64'
         elif op == 'part':
             wanted, result = args[:1], '&' + self.part(n, self.referred(n, op, args), item.imm)
         elif op in ('read', 'write'):
@@ -235,7 +246,8 @@ class _Validator:
                 self.fail(n, f'{op} of {ty}')
             wanted, result = ([args[0]], ty) if op == 'read' else ([args[0], ty], None)
         elif op == 'copy':
-            if not is_composite(self.referred(n, op, args)):
+            ty = self.referred(n, op, args)
+            if not is_composite(ty) or any_length(ty):
                 self.fail(n, f'copy of {target(args[0])}')
             wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:

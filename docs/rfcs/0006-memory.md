@@ -1,8 +1,8 @@
 # RFC 0006 · Memory that is asked for
 
-Status: Draft · Date: 2026-12-28
+Status: Draft · Date: 2026-12-28 · Decisions: 2026-12-28
 
-Nothing here is implemented, and the examples have not been compiled. It covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
+**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length). Nothing else here is implemented, and the other examples have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
 
 ## Problem
 
@@ -198,7 +198,7 @@ C cannot take an array for good, and cannot return one. Memory that a C library 
 - **Readers** learn two words, `new` and `move`, and that `[i64]` owns in a `let`, a field or a result, and only looks in a parameter.
 - **Existing programs** cannot use `new` and `move` as names any more.
 - **Memory:** an owner takes 16 bytes for address and length, plus what the allocator of the system adds.
-- **Time:** filling every new array. `new [n of 0]` can ask the system for zeros. `sum` for every length cannot use a known length to drop index checks, but `ranges.py` already understands `i < a.len`. Neither is measured.
+- **Time:** filling every new array. `new [n of 0]` can ask the system for zeros. `sum` for every length cannot use a known length to drop index checks, and Anvil keeps every index check on such an array: `ranges.py` understands `i < a.len` only if the length is known. Neither is measured.
 - **What cannot be written:** a function that returns a view of a part, an iterator that holds its array, a structure that refers to another one, a list, a tree, a graph with pointers. Programs use indexes into one array instead. That is a real limit, and we do not know how much it hurts.
 
 ## How we would check it
@@ -221,16 +221,16 @@ A mistake here is a memory error, which Mend promises not to have. So the compil
 
 ## Open questions
 
-1. **Should `move` be written?** The compiler knows it anyway, and could give away `a` in `let b = a`. Written, a reader sees where a name ends. *Proposed: written, like `mut`.* A [usability session](../../usability) could compare them.
-2. **Is one type for owning and looking confusing?** `[i64]` in a parameter only looks. A second spelling would be clearer and is one more thing to learn. *Proposed: one type.*
-3. **What happens when there is no memory?** Stopping is simple, and wrong for a server or an editor. A result that can be missing needs a type that Mend does not have. *Proposed: stop for now, add a second way later.* On Linux the program may not find out: in its [default mode](https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html) the kernel refuses only requests that are obviously too large. It can then stop the program later, when the memory is used.
+1. **Should `move` be written?** The compiler knows it anyway, and could give away `a` in `let b = a`. Written, a reader sees where a name ends. **Decided: written, like `mut`.** A [usability session](../../usability) could compare them.
+2. **Is one type for owning and looking confusing?** `[i64]` in a parameter only looks. A second spelling would be clearer and is one more thing to learn. **Decided: one type.**
+3. **What happens when there is no memory?** Stopping is simple, and wrong for a server or an editor. A result that can be missing needs a type that Mend does not have. **Decided: stop for now, add a second way later.** On Linux the program may not find out: in its [default mode](https://www.kernel.org/doc/html/latest/mm/overcommit-accounting.html) the kernel refuses only requests that are obviously too large. It can then stop the program later, when the memory is used.
 4. **Parts of an array.** `sum(a[2..5])` would fit the same rules, since a part is an address and a length too. It should follow soon, but not in the first step.
 5. **Lists of lists and trees.** They need a way to free many arrays without filling the stack. Which program needs them first?
 6. **Text.** A `str` is a constant. Is text that grows a structure like `Text`, or part of the language? That needs its own proposal.
 
 ## Order of work
 
-1. Parameters of type `[T]` for arrays that exist today, with and without `mut`. No heap yet. *Finished when* one sort works for two lengths.
+1. Parameters of type `[T]` for arrays that exist today, with and without `mut`. No heap yet. *Finished when* one sort works for two lengths. **Done.**
 2. The fixed output buffer, and the test that counts what `print` allocates.
 3. `new`, one owner, `move` and freeing, with the first three checks above.
 4. `alloc` and `free` as effects, `@assume` for both, and `--test-claims` for `no alloc`. *Finished when* the compiler rejects `update` above and accepts the fixed version, and a count of real allocations agrees.

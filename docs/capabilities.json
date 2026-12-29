@@ -1,6 +1,6 @@
 {
  "schema": "mend-capabilities/0",
- "updated": "2026-12-28",
+ "updated": "2026-12-30",
  "statuses": [
   "PROPOSED",
   "RESEARCH",
@@ -44,7 +44,7 @@
   },
   {
    "id": "language.arrays",
-   "description": "Arrays with a fixed length and checked indexes",
+   "description": "Arrays with a fixed length and checked indexes, and parameters for arrays of any length",
    "category": "language",
    "repository": "ANVIL",
    "status": "BENCHMARKED",
@@ -59,15 +59,17 @@
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0002-arrays-and-structures.md",
-    "bench/workloads/sieve.mend"
+    "bench/workloads/sieve.mend",
+    "docs/rfcs/0006-memory.md"
    ],
    "limitations": [
-    "The length is part of the type"
+    "Only a parameter can leave the length open"
    ],
    "remaining": [
-    "Slices, which need rules for references"
+    "Passing a part of an array",
+    "Arrays whose length is chosen while the program runs"
    ],
-   "next_action": "Design references together with ownership"
+   "next_action": "Build the next steps of RFC 0006"
   },
   {
    "id": "language.structures",
@@ -152,24 +154,25 @@
    "description": "Heap allocation, ownership and borrowing",
    "category": "language",
    "repository": "ANVIL",
-   "status": "PROPOSED",
+   "status": "RFC",
    "depends_on": [
     "language.structures"
    ],
-   "specification": "PROPOSED",
+   "specification": "RFC",
    "implementation": null,
    "tests": null,
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "RFC",
    "evidence": [
+    "docs/rfcs/0006-memory.md",
     "docs/ROADMAP.md",
     "docs/BLOOD-STUDY.md"
    ],
    "limitations": [],
    "remaining": [
-    "Everything"
+    "Everything except parameters for arrays of any length"
    ],
-   "next_action": "Write an RFC before any code"
+   "next_action": "Give print a fixed buffer, the second step of RFC 0006"
   },
   {
    "id": "language.modules",

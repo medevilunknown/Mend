@@ -13,12 +13,13 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Ownership and heap allocation,** with allocation as an effect. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
+4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Its first step is done. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
 5. **Modules and packages,** with the effects of public functions written down.
 6. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **Functions for every length.** A parameter `[i64]` takes an array of any length without a copy, so one sort works for every table.
 - **Bytes.** `u8` with written conversions, as in [RFC 0005](rfcs/0005-bytes.md). Arrays of bytes go to C without a copy, and [`wc`](../apps/wc) uses them.
 - **A first application.** [`wc`](../apps/wc) counts lines, words and bytes, and is compared with the same program in four languages. Another program uses [zlib](../apps/zlib).
 - **Calls to C.** Numbers and arrays of `i64` can be passed, and declarations are compared with the header. A promise that depends on a C function needs a claim, and a test build catches a false `@assume(no io)`.

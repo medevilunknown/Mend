@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ranges
-from .layout import innermost, is_composite, measure, measure_struct, split_array, target
+from .layout import any_length, element_of, innermost, is_composite, measure, measure_struct, split_array, target
 
 TYPES = {'i64': 'int64_t', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
@@ -244,6 +244,10 @@ def _print(ty):
 
 def _c_type(ty):
     """The C type of a value, or of a reference to one."""
+    if any_length(target(ty)):
+        # An address and a length. Other names have a number in this place.
+        name = _c_type(any_length(target(ty)))
+        return 'anvil_any_' + (name[len('anvil_'):] if name.startswith('anvil_') else name)
     if target(ty):
         return _c_type(target(ty)) + ' *'
     # Every length comes before the name of the innermost type, so two types never share a name. A structure and a
@@ -269,7 +273,10 @@ def _definitions(module, structs):
         if not is_composite(ty) or ty in found:
             return
         array = split_array(ty)
-        if array:
+        if any_length(ty):
+            define(any_length(ty))
+            found[ty] = _declare('&' + any_length(ty), 'item') + '; int64_t size;'
+        elif array:
             define(array[1])
             found[ty] = f'{_declare(array[1], "item")}[{array[0]}];'
         else:
@@ -282,7 +289,7 @@ def _definitions(module, structs):
             define(ty)
     for ty in (ty for e in module.externs for ty in e.params):
         define(target(ty) or ty)
-    return [f'typedef struct {{ {body} }} {_c_type(ty)};' for ty, body in found.items()]
+    return ['typedef struct { %s } %s;' % (body, _c_type('&' + ty if any_length(ty) else ty)) for ty, body in found.items()]
 
 
 def _sizes(structs):
@@ -371,9 +378,11 @@ def _foreign(externs, source, watched):
     for e in externs:
         # Errors of the C compiler name the line of the declaration.
         line = f'#line {source.position(e.span.start)[0]} "Mend source"'
+        # An array of any length arrives as the address of its first element.
+        plain = ['&' + any_length(target(ty)) if any_length(target(ty)) else ty for ty in e.params]
         params = ', '.join('const ' * (target(ty) is not None and not lent) + _declare(ty, f'a{n}')
-                           for n, (ty, lent) in enumerate(zip(e.params, e.lends))) or 'void'
-        args = ', '.join(f'a{n}' + '->item' * (target(ty) is not None) for n, ty in enumerate(e.params))
+                           for n, (ty, lent) in enumerate(zip(plain, e.lends))) or 'void'
+        args = ', '.join(f'a{n}' + '->item' * (split_array(target(ty)) is not None) for n, ty in enumerate(plain))
         checks = (f'_Static_assert(!ANVIL_OPEN({e.name}, {args}), "{e.name} is declared without its parameters. '
                   f'If it has none, the header has to say {e.name}(void)"); ')
         if e.result == 'bool':
@@ -386,7 +395,7 @@ def _foreign(externs, source, watched):
             lines.append(f'static int64_t anvil_calls_{e.name};')
         lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
         if any(ty != 'bool' for ty in e.params):
-            args = ', '.join('true' if ty == 'bool' else f'&{GIVEN[(ty, True) if ty in TYPES else (split_array(target(ty))[1], False)]}' for ty in e.params)
+            args = ', '.join('true' if ty == 'bool' else f'&{GIVEN[(ty, True) if ty in TYPES else (element_of(target(ty)), False)]}' for ty in e.params)
             given = ''.join(f'{TYPES[ty]} {name} = 0; ' for (ty, _), name in GIVEN.items() if name in args)
             probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({args}); }}']
     lines += [BOOLS, *probes] if probes else []
@@ -454,11 +463,16 @@ def _instruction(item, f, types, source, structs, unneeded):
     elif item.op == 'address':
         value = f's{item.imm}' if item.imm < f.params else f'&s{item.imm}'
     elif item.op == 'index':
-        length, _ = split_array(target(types[item.args[0]]))
+        array = split_array(target(types[item.args[0]]))
+        items, length = (args[0] + '->item', array[0]) if array else (args[0] + '.item', args[0] + '.size')
         if item.dst in unneeded:
-            value = f'&{args[0]}->item[{args[1]}]'
+            value = f'&{items}[{args[1]}]'
         else:
-            value = '&%s->item[anvil_index(%s, %d, %d, %d)]' % (*args, length, *source.position(item.span.start))
+            value = '&%s[anvil_index(%s, %s, %d, %d)]' % (items, args[1], length, *source.position(item.span.start))
+    elif item.op == 'view':
+        value = f'({_c_type(item.ty)}){{{args[0]}->item, {split_array(target(types[item.args[0]]))[0]}}}'
+    elif item.op == 'length':
+        value = args[0] + '.size'
     elif item.op == 'part':
         ty = target(types[item.args[0]])
         value = f'&{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
@@ -471,6 +485,7 @@ def _instruction(item, f, types, source, structs, unneeded):
     elif item.op == 'call':
         value = f'mend_{item.imm}({", ".join(args)})'
     elif item.op == 'foreign':
+        args = [arg + '.item' * (any_length(target(types[a])) is not None) for arg, a in zip(args, item.args)]
         value = f'anvil_c_{item.imm}({", ".join(args)})'
     elif item.op == 'widen':
         value = args[0]
