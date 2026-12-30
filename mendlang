@@ -20,7 +20,7 @@ ACTIONS = {
     'run': 'compile and run. Everything after the file goes to the program',
     'test': 'run every function marked with @test, in one or more files',
     'build': 'write an executable to build/',
-    'add': 'copy a package into the program, or update it: add NAME FOLDER',
+    'add': 'copy a package into the program, or update it: add NAME, then a folder or the address of a Git repository',
     'packages': 'check that the packages are as they were added. Takes no file',
     'serve': 'answer an editor, which starts this itself. Takes no file',
 }

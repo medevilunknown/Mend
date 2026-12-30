@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. Three of four steps are done: [`mendlang add`](SPEC.md#packages) copies a folder into a program and stops an update that can do more, and two programs use the package [`csv`](../shared). Copying from Git repositories is left.
+2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. Its four steps are done: [`mendlang add`](SPEC.md#packages) copies a package from a folder or a Git repository into a program and stops an update that can do more, and two programs use the package [`csv`](../shared). Nobody else has made or used a package yet.
 
 **Later**
 

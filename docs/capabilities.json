@@ -218,7 +218,7 @@
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_files.py"
    ],
    "limitations": [
-    "Packages come only from folders on the same computer"
+    "There is no list of packages to search, and nothing shows who wrote a package"
    ],
    "remaining": [
     "Fields that are private to a file"
