@@ -38,51 +38,6 @@ fn power_of_two(n: i64) -> f64 {
     return result
 }
 
-// The square root, rounded correctly: no f64 is closer.
-fn root(x: f64) -> f64 {
-    if x < 0.0 { return not_a_number() }
-    if x == 0.0 || x != x || x == infinity() { return x }
-    // Find a number from 1 to 4 whose root is the same except for a power of two.
-    let mut near = x
-    let mut scale = 1.0
-    if near < 2.2250738585072014e-308 {
-        near = near * power_of_two(108)
-        scale = power_of_two(-54)
-    }
-    let mut n = 256
-    while n > 0 {
-        let step = power_of_two(2 * n)
-        if near >= step {
-            near = near / step
-            scale = scale * power_of_two(n)
-        } else if near * step < 4.0 {
-            near = near * step
-            scale = scale / power_of_two(n)
-        }
-        n = n / 2
-    }
-    // Newton's method doubles the number of correct digits in each round.
-    let mut y = 0.6 + 0.4 * near
-    let mut round = 0
-    while round < 5 {
-        y = (y + near / y) / 2.0
-        round = round + 1
-    }
-    // The last digit can be wrong by one. What is missing, near - y * y, is found without rounding.
-    let last = power_of_two(-52)
-    let product = y * y
-    let high = 134217729.0 * y - (134217729.0 * y - y)
-    let low = y - high
-    let lost = ((high * high - product) + 2.0 * high * low) + low * low
-    let missing = (near - product) - lost
-    if missing > y * last {
-        y = y + last
-    } else if missing <= -(y * last) {
-        y = y - last
-    }
-    return y * scale
-}
-
 // e to the power of x, minus 1, for an x from -0.35 to 0.35. The rest is a small correction of x.
 fn exp_near_zero(x: f64, rest: f64) -> f64 {
     // The sum of x^n / (1 * 2 * ... * n), from the smallest part to the largest.

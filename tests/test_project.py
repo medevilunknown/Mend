@@ -45,6 +45,7 @@ class Editor(unittest.TestCase):
 
         for word in KEYWORDS:
             self.assertRegex(scope(word), r'^(keyword|constant\.language|support\.function)', word)
+        self.assertEqual(scope('sqrt(2.0)'), 'support.function.builtin.mend')
         for name in SCALARS:
             self.assertEqual(scope(': ' + name), 'support.type.mend')
             self.assertEqual(scope(f'[8 of {name}]'), 'support.type.mend')

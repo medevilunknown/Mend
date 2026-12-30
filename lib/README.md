@@ -1,6 +1,6 @@
 # Functions for fractions
 
-[`numbers.mend`](numbers.mend) has the functions that a program with fractions usually needs. They are written in Mend and use only `+`, `-`, `*` and `/`, which give the same result on every computer. So these functions do too.
+[`numbers.mend`](numbers.mend) has the functions that a program with fractions usually needs. They are written in Mend and use only `+`, `-`, `*` and `/`, which, like `sqrt(x)` in the language itself, give the same result on every computer. So these functions do too.
 
 Mend has no modules yet. Put the file in front of your program:
 
@@ -12,7 +12,6 @@ python3 compiler/anvil.py run build/program.mend
 
 | Function | Result |
 | --- | --- |
-| `root(x)` | The square root |
 | `exp(x)`, `ln(x)` | e to the power of `x`, and the logarithm to the base e |
 | `tanh(x)` | From -1 to 1, steepest at 0 |
 | `sum(list)` | The sum, with the digits that each step rounds away added at the end |
@@ -29,7 +28,7 @@ One step is the distance between a fraction and the next one that `f64` has. No 
 
 | Function | Allowed | Largest found with 9,000 other inputs |
 | --- | ---: | ---: |
-| `root` | 0.5 steps | 0.50 |
+| `sqrt`, in the language | 0.5 steps | 0.50 |
 | `exp` | 1 step | 0.79 |
 | `ln` | 1 step | 0.74 |
 | `tanh` | 3 steps | 2.67 |
@@ -42,14 +41,14 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 
 | Function | Mend, clang | C, clang | Mend, gcc | C, gcc |
 | --- | ---: | ---: | ---: | ---: |
-| `root` | 55.8 | under 0.1 | 59.4 | under 0.1 |
-| `exp` | 14.9 | 1.4 | 20.1 | 1.4 |
-| `ln` | 49.8 | 1.7 | 55.2 | 1.8 |
-| `tanh` | 17.6 | 2.9 | 18.2 | 3.2 |
+| `sqrt` | under 0.1 | under 0.1 | under 0.1 | under 0.1 |
+| `exp` | 14.9 | 1.4 | 20.0 | 1.5 |
+| `ln` | 49.6 | 1.7 | 55.5 | 1.9 |
+| `tanh` | 17.4 | 2.9 | 18.2 | 3.2 |
 | `multiply` | 0.15 | 0.15 | 0.99 | 0.16 |
 
-Mend's functions are 6 to 31 times slower than C's, and `root` far more than that. Processors have an instruction for the square root, and Mend cannot use it yet. Mend also has no way to read the exponent of a fraction, so `root` and `ln` search for it. If speed matters more than equal digits, call C with `extern "math.h"`.
+`sqrt` is one instruction of the processor. In this test it runs while the addition around it waits, so its own time does not show. The functions written in Mend are 6 to 30 times slower than C's. Mend has no way to read the exponent of a fraction, so `ln` searches for it. If speed matters more than equal digits, call C with `extern "math.h"`.
 
-`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv).
+`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
 
 [A program that learns to classify points](../apps/classify) uses most of these functions.

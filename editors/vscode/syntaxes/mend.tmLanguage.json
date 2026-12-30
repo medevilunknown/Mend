@@ -51,7 +51,7 @@
     {"name": "keyword.operator.new.mend", "match": "\\b(new|move)\\b"},
     {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct)\\b"},
     {"name": "support.type.mend", "match": "\\b(i64|f64|u8)(?=\\()"},
-    {"name": "support.function.builtin.mend", "match": "\\bprint\\b"},
+    {"name": "support.function.builtin.mend", "match": "\\b(print|sqrt(?=\\())\\b"},
     {"name": "constant.language.boolean.mend", "match": "\\b(true|false)\\b"},
     {"name": "constant.numeric.float.mend", "match": "\\b(0|[1-9][0-9]*)\\.[0-9]+([eE][-+]?[0-9]+)?\\b"},
     {"name": "constant.numeric.decimal.mend", "match": "\\b(0|[1-9][0-9]*)\\b"},

@@ -562,6 +562,11 @@ def _literal(value):
     return '(anvil_str){"%s", %d}' % (''.join(f'\\{b:03o}' for b in data), len(data))
 
 
+def needs_math(module):
+    """Whether the program calls sqrt. Linux has it in a library of its own, m."""
+    return any(i.op == 'fsqrt' for f in module.functions for b in f.blocks for i in b.instructions)
+
+
 def emit(module, test_claims=False, keep_checks=False):
     """With test_claims, the program stops when a C function writes output or allocates memory although it is assumed not to.
     With keep_checks, it also has the checks that can never fail."""
@@ -587,6 +592,8 @@ def emit(module, test_claims=False, keep_checks=False):
         parts = [POSIX, *parts, WATCH] + [COUNT] * counts
     if any('f64' in made.values() for made in types.values()):
         parts.append(FLOATS)
+    if needs_math(module):
+        parts.append('#include <math.h>')
     definitions = _definitions(module, structs)
     if definitions:
         parts.append('\n'.join(definitions))
@@ -756,6 +763,8 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = f'anvil_c_{item.imm}({", ".join(args)})'
     elif item.op == 'round':
         value = f'(double){args[0]}'
+    elif item.op == 'fsqrt':
+        value = f'sqrt({args[0]})'
     elif item.op == 'fneg':
         value = f'-{args[0]}'
     elif item.op in FRACTIONS:

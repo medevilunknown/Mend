@@ -29,7 +29,7 @@ move     moves the structure of the second reference to the first, which is empt
 A call that gives a structure or an array with a fixed length takes the place for it as an extra last argument.
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
 round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
-fadd, fsub, fmul, fdiv and fneg work on f64 and never stop the program.
+fadd, fsub, fmul, fdiv, fneg and fsqrt work on f64 and never stop the program.
 foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
@@ -319,7 +319,7 @@ class _Validator:
             wanted, result = ['i64'], 'f64'
         elif op == 'truncate':
             wanted, result = ['f64'], 'i64'
-        elif op == 'fneg':
+        elif op in ('fneg', 'fsqrt'):
             wanted, result = ['f64'], 'f64'
         elif op == 'neg':
             wanted, result = ['i64'], 'i64'

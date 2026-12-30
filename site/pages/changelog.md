@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 39](https://github.com/medevilunknown/ANVIL/pull/39)
+
+- [`sqrt(x)`](/mend/docs/#fractions) is part of the language. It uses the instruction of the processor and gives the same digits on every computer. No function can be called `sqrt` any more, so a program that took it from C has to remove that line
+
 **Anvil** · [pull request 38](https://github.com/medevilunknown/ANVIL/pull/38)
 
 - [Structures that own arrays](/mend/docs/#structures-that-own-arrays): a field can be an array of any length, as in `struct Text { bytes: [u8], used: i64 }`. The structure is given away and freed as a whole, and a new array for the field frees the old one. This is the last step of the [memory proposal](/research/memory/)
@@ -17,7 +21,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
-- [Functions for fractions](https://github.com/medevilunknown/Mend/tree/main/lib), written in Mend: square root, `exp`, `ln`, `tanh`, softmax and tables. They give the same digits on every computer and are much slower than those of C
+- [Functions for fractions](https://github.com/medevilunknown/Mend/tree/main/lib), written in Mend: `exp`, `ln`, `tanh`, softmax and tables. They give the same digits on every computer and are much slower than those of C
 - [`classify`](https://github.com/medevilunknown/Mend/tree/main/apps/classify) uses them to train a small network, compared with automatic differentiation in Python
 - [`sort`](https://github.com/medevilunknown/Mend/tree/main/apps/sort) sorts the lines of an input of any size, compared with C, Rust and Python
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Processor time of the functions in numbers.mend and of the same work in C, in nanoseconds for one call.
+"""Processor time of sqrt, of the functions in numbers.mend, and of the same work in C, in nanoseconds for one call.
 
     python3 lib/measure.py [--cc clang] [--runs 7] [--save FILE]
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CALLS = 10_000_000
 SIZE, TIMES = 200, 60
 # Function, smallest and largest input, name in C.
-CASES = [('nothing', 0.5, 20.0, 'nothing'), ('root', 0.5, 1000.0, 'sqrt'), ('exp', -20.0, 20.0, 'exp'), ('ln', 0.5, 1000.0, 'log'), ('tanh', -3.0, 3.0, 'tanh')]
+CASES = [('nothing', 0.5, 20.0, 'nothing'), ('sqrt', 0.5, 1000.0, 'sqrt'), ('exp', -20.0, 20.0, 'exp'), ('ln', 0.5, 1000.0, 'log'), ('tanh', -3.0, 3.0, 'tanh')]
 
 MEND = '''
 fn nothing(x: f64) -> f64 {{ return x }}

@@ -25,7 +25,7 @@ fn make_points(count: i64, mut seed: [1 of i64]) -> Points {
         places.values[i * 3] = x
         places.values[i * 3 + 1] = y
         places.values[i * 3 + 2] = 1.0
-        let distance = root(x * x + y * y)
+        let distance = sqrt(x * x + y * y)
         if distance > 0.5 { ring[i] = 1 }
         if distance > 0.8 { ring[i] = 2 }
         i = i + 1

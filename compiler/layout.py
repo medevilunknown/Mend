@@ -17,6 +17,8 @@ SCALARS = {'i64': (8, 8), 'f64': (8, 8), 'u8': (1, 1), 'bool': (1, 1), 'str': (1
 UNIT = 'unit'
 # A call with the name of one of these types makes it from a number of another, as in u8(n) and i64(b).
 CONVERSIONS = {'i64': ('u8', 'f64'), 'f64': ('i64',), 'u8': ('i64',)}
+# The only function that is part of the language. It takes and gives an f64.
+SQUARE_ROOT = 'sqrt'
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
 # An array of any length is an address and a length. Its elements are elsewhere.

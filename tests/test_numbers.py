@@ -1,4 +1,4 @@
-"""lib/numbers.mend against exact arithmetic, and with different compilers against itself."""
+"""lib/numbers.mend and sqrt against exact arithmetic, and with different compilers against itself."""
 import decimal
 import math
 import os
@@ -59,7 +59,7 @@ ALL = [abs(x) for x in (struct.unpack('<d', RANDOM.getrandbits(64).to_bytes(8, '
 NEAR_ONE = [1 + RANDOM.uniform(-1, 1) * 10 ** -RANDOM.uniform(0, 15) for _ in range(500)]
 SMALL = [RANDOM.choice((-1, 1)) * 10 ** -RANDOM.uniform(0, 20) for _ in range(500)]
 CASES = {
-    'root': [*ALL, *NEAR_ONE, *range(300), 5e-324, 1e-323, 2.2250738585072014e-308, sys.float_info.max, 4 - 2 ** -51, 1 - 2 ** -53,
+    'sqrt': [*ALL, *NEAR_ONE, *range(300), 5e-324, 1e-323, 2.2250738585072014e-308, sys.float_info.max, 4 - 2 ** -51, 1 - 2 ** -53,
              # Squares, and their neighbours, are the closest to a wrong last digit.
              *(math.nextafter(n * n, to) for n in (3.0, 94906265.0, 67108865.0) for to in (0, n * n, math.inf))],
     'exp': [*(RANDOM.uniform(-745, 709.7) for _ in range(1200)), *(RANDOM.uniform(-1, 1) for _ in range(600)), *SMALL, 0.0, 709.782712893384, -745.1332191019411,
@@ -67,9 +67,9 @@ CASES = {
     'ln': [*ALL, *NEAR_ONE, *(RANDOM.uniform(0.5, 3) for _ in range(500)), 5e-324, sys.float_info.max, 1.4142135623730951, 0.7071067811865476],
     'tanh': [*(RANDOM.uniform(-20, 20) for _ in range(500)), *(RANDOM.uniform(-1, 1) for _ in range(1000)), *SMALL, 0.35, -0.35, 0.0],
 }
-EXACT = {'root': decimal.Decimal.sqrt, 'exp': decimal.Decimal.exp, 'ln': decimal.Decimal.ln, 'tanh': exact_tanh}
+EXACT = {'sqrt': decimal.Decimal.sqrt, 'exp': decimal.Decimal.exp, 'ln': decimal.Decimal.ln, 'tanh': exact_tanh}
 # The largest distance allowed. One half is the best that is possible.
-MOST = {'root': '0.5', 'exp': '1', 'ln': '1', 'tanh': '3'}
+MOST = {'sqrt': '0.5', 'exp': '1', 'ln': '1', 'tanh': '3'}
 
 
 class Numbers(unittest.TestCase):
@@ -81,7 +81,7 @@ class Numbers(unittest.TestCase):
                 self.assertEqual(len(found), len(values))
                 worst = max((distance(y, EXACT[name](decimal.Decimal(float(x)))), x) for x, y in zip(values, found))
                 self.assertLessEqual(worst[0], decimal.Decimal(MOST[name]), worst[1])
-        self.assertEqual(numbers(each('root', CASES['root'])), [math.sqrt(x) for x in CASES['root']])
+        self.assertEqual(numbers(each('sqrt', CASES['sqrt'])), [math.sqrt(x) for x in CASES['sqrt']])
 
     def test_same_digits_everywhere(self):
         """Without optimization, with it, and in the interpreter."""
@@ -99,7 +99,7 @@ class Numbers(unittest.TestCase):
 
     def test_edges(self):
         inf, nan = '(1.0 / 0.0)', '(0.0 / 0.0)'
-        cases = {f'root({inf})': 'inf', f'root({nan})': 'nan', 'root(-1.0)': 'nan', 'root(-0.0)': '-0.0',
+        cases = {f'sqrt({inf})': 'inf', f'sqrt({nan})': 'nan', 'sqrt(-1.0)': 'nan', 'sqrt(-0.0)': '-0.0',
                  f'exp({inf})': 'inf', f'exp(-{inf})': '0.0', f'exp({nan})': 'nan', 'exp(710.0)': 'inf', 'exp(-746.0)': '0.0',
                  f'ln({inf})': 'inf', f'ln({nan})': 'nan', 'ln(0.0)': '-inf', 'ln(-1.0)': 'nan', 'ln(1.0)': '0.0',
                  f'tanh({inf})': '1.0', f'tanh(-{inf})': '-1.0', f'tanh({nan})': 'nan', 'exp(0.0)': '1.0'}
