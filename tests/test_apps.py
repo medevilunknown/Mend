@@ -1,6 +1,7 @@
 """Build the applications in apps/ and compare them with what they should print."""
 import os
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -122,6 +123,89 @@ class Sort(unittest.TestCase):
             checked = anvil('check', path)
         self.assertEqual(checked.returncode, 1)
         self.assertIn(b'after denies alloc', checked.stderr)
+
+
+class Summary(unittest.TestCase):
+    folder = APPS / 'summary'
+    parts = (ROOT / 'lib/numbers.mend', ROOT / 'lib/text.mend', APPS / 'summary/summary.mend')
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.source = Path(tmp.name) / 'summary.mend'
+        cls.source.write_text(''.join(part.read_text() for part in cls.parts))
+        shutil.copy(cls.folder / 'input.h', tmp.name)
+        built = anvil('build', cls.source, '--with', cls.folder / 'input.c', cwd=tmp.name)
+        if built.returncode:
+            raise AssertionError(built.stderr.decode())
+        c = Path(tmp.name) / 'c'
+        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/summary.c'), str(cls.folder / 'input.c'), '-o', str(c), '-lm'], check=True)
+        cls.mend = [str(Path(tmp.name) / 'build/summary')]
+        cls.programs = {'Mend': cls.mend, 'C': [str(c)]}
+        if shutil.which('rustc'):
+            rust = Path(tmp.name) / 'rust'
+            subprocess.run(['rustc', '--edition=2021', '-O', str(cls.folder / 'others/summary.rs'), '-o', str(rust)], check=True)
+            cls.programs['Rust'] = [str(rust)]
+        cls.programs['Python'] = [sys.executable, str(cls.folder / 'others/summary.py')]
+
+    def summary(self, data):
+        done = subprocess.run(self.mend, input=data, capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (0, b''))
+        return done.stdout
+
+    def test_a_small_table(self):
+        head = b'column,numbers,empty,other,sum,average,smallest,largest\n'
+        self.assertEqual(self.summary(b''), head)
+        self.assertEqual(self.summary(b'\xef\xbb\xbf"na,me",age,x\r\nBob,30,0.5\r\n"Al ""x""\nb",41,-2\r\n\r\nZ,\r\nY,"7",1e400'),
+                         head + b'"na,me",0,0,4,,,,\nage,3,1,0,78,26,7,41\nx,2,1,1,-1.5,-0.75,-2,0.5\n')
+        # Plain addition would give 0.
+        self.assertEqual(self.summary(b'a\n1e100\n1\n-1e100\n'), head + b'a,3,0,0,1,0.3333333333333333,-1e+100,1e+100\n')
+
+    def test_agrees_with_the_csv_module_of_python(self):
+        rng = random.Random(1)
+        inputs = [b'a', b'a\n', b'\n\na,b\n1\n', b'a\n""\n', b'a,\n,\n', b'"a\r\nb","c""d"\r\n1,2\r\n', b'a\n 5\t\n+.5\n5.\n.\n1 2\n',
+                  b'a\n1e308\n1e308\n', b'a\n-0\n', b'a\nx"y\n', b'\xff,\xc3\xa9\n1,2\n', b'\xef\xbb\xbf\n1\n',
+                  # Cells and lines across the end of a block, and cells and headers that make memory grow.
+                  b'a,b\n' + b'x' * 65530 + b',12345678\n', b'a\n"' + b'""' * 70000 + b'"\n7\n',
+                  ','.join(map(str, range(1000))).encode() + b'\n' + b','.join([b'2.5'] * 999) + b'\n']
+        cells = ['', ' ', '1', '-2.5', '1e3', 'x', '"3"', '""', '"a,b"', '"say ""hi"""', '"two\nlines"', '"\r\n"', 'nan', '0x1', '1.7976931348623157e308']
+        for _ in range(150):
+            columns, end = rng.randint(1, 5), rng.choice(('\n', '\r\n'))
+            lines = [','.join(rng.choice(cells) if rng.random() < .6 else repr(rng.uniform(-9, 9) * 10 ** rng.randint(-9, 18))
+                              for _ in range(columns if line == 0 else rng.randint(1, columns))) for line in range(rng.randint(1, 40))]
+            inputs.append((end.join(lines) + rng.choice(('', end))).encode())
+        for data in inputs:
+            results = {name: subprocess.run(command, input=data, capture_output=True) for name, command in self.programs.items()}
+            for name, done in results.items():
+                with self.subTest(name, data=data[:60], size=len(data)):
+                    self.assertEqual((done.returncode, done.stderr), (0, b''))
+                    self.assertEqual(done.stdout, results['Python'].stdout)
+
+    def test_a_broken_table_is_an_error(self):
+        for data, message in ((b'a,b\n1,2\n\n1,2,3\n', b'line 4: more cells than the first line has'),
+                              (b'a\n"x"y\n', b'line 2: text after a closing quote'),
+                              (b'a\n"x"\ry\n', b'line 2: text after a closing quote'),
+                              (b'a\n"x\ny\n\n', b'line 2: a quote that is never closed')):
+            for name, command in self.programs.items():
+                if name != 'Python':  # its module accepts some of these
+                    with self.subTest(name, data=data):
+                        done = subprocess.run(command, input=data, capture_output=True)
+                        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, b'', b'summary: ' + message + b'\n'))
+
+    def test_the_claims_hold_and_printing_a_cell_is_refused(self):
+        done = anvil('run', self.source, '--with', self.folder / 'input.c', '--test-claims', input=b'a\n1\n')
+        self.assertEqual((done.returncode, done.stdout.splitlines()[1]), (0, b'a,1,0,0,1,1,1,1'), done.stderr.decode())
+        self.assertIn(b'no alloc held in 2 calls', done.stderr)
+        source = self.source.read_text()
+        changed = source.replace('    let x = number.value\n', '    let x = number.value\n    print(x)\n')
+        self.assertNotEqual(changed, source)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'summary.mend'
+            path.write_text(changed)
+            checked = anvil('check', path)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn(b'add_cell denies io', checked.stderr)
 
 
 class Zlib(unittest.TestCase):

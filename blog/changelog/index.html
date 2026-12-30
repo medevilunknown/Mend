@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Mend</strong></p>
+<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps/summary"><code>summary</code></a> reads a CSV file of any size and prints the count, sum, average, smallest and largest number of each column, compared with C, Rust and Python</li><li><a href="https://github.com/medevilunknown/Mend/tree/main/lib#text">Text that grows</a>, written in Mend, with numbers to text and back. Reading gives the nearest fraction, for any number of digits</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/40">pull request 40</a></p>
 <ul><li>After <code>i &lt; list.len</code>, <code>list[i]</code> needs no index check, for arrays of any length. Conditions with <code>&amp;&amp;</code> and <code>||</code> count too. Checks that can fail stay</li><li>One test before a loop can replace the checks inside it. With that, <a href="https://github.com/medevilunknown/Mend/tree/main/apps/sort"><code>sort</code></a> takes about 1.25 times as long as C with clang instead of 1.4, and multiplying tables with gcc takes less than half the time</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/39">pull request 39</a></p>

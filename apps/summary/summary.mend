@@ -1,0 +1,259 @@
+// Reads a table as CSV and writes one line about each column: how many cells hold a number, are empty or hold
+// something else, and the sum, average, smallest and largest number. Needs numbers.mend and text.mend in front of it.
+
+@assume(no io, no alloc, no recursion)
+extern "input.h" fn read_input(mut bytes: [u8], size: i64) -> i64
+
+extern "input.h" fn write_output(bytes: [u8], size: i64)
+
+// Stops the program.
+@assume(no alloc, no recursion)
+extern "input.h" fn refuse(reason: i64, line: i64)
+
+// The names stand one after the other. name_end says where each of them ends.
+struct Table {
+    names: Text, name_end: [i64], columns: i64,
+    numbers: [i64], empty: [i64], others: [i64],
+    total: [f64], lost: [f64], smallest: [f64], largest: [f64],
+}
+
+fn empty_table() -> Table {
+    return Table(names: empty_text(), name_end: new [16 of 0], columns: 0,
+        numbers: new [0 of 0], empty: new [0 of 0], others: new [0 of 0],
+        total: new [0 of 0.0], lost: new [0 of 0.0], smallest: new [0 of 0.0], largest: new [0 of 0.0])
+}
+
+fn add_column(mut table: Table, name: Text) {
+    if table.columns == table.name_end.len {
+        let mut larger = new [2 * table.columns of 0]
+        let mut i = 0
+        while i < table.columns {
+            larger[i] = table.name_end[i]
+            i = i + 1
+        }
+        table.name_end = move larger
+    }
+    add_bytes(mut table.names, name.bytes, 0, name.used)
+    table.name_end[table.columns] = table.names.used
+    table.columns = table.columns + 1
+}
+
+// The first line is complete, so the number of columns is known.
+fn end_header(mut table: Table) {
+    let n = table.columns
+    table.numbers = new [n of 0]
+    table.empty = new [n of 0]
+    table.others = new [n of 0]
+    table.total = new [n of 0.0]
+    table.lost = new [n of 0.0]
+    table.smallest = new [n of infinity()]
+    table.largest = new [n of -infinity()]
+}
+
+@deny(io, alloc, free, recursion, copy)
+fn only_blanks(text: Text) -> bool {
+    let mut i = 0
+    while i < text.used {
+        if !is_blank(text.bytes[i]) { return false }
+        i = i + 1
+    }
+    return true
+}
+
+@deny(io, alloc, free, recursion)
+fn add_cell(mut table: Table, column: i64, cell: Text) {
+    if only_blanks(cell) {
+        table.empty[column] = table.empty[column] + 1
+        return
+    }
+    let number = read_number(cell.bytes, 0, cell.used)
+    if !number.good {
+        table.others[column] = table.others[column] + 1
+        return
+    }
+    let x = number.value
+    table.numbers[column] = table.numbers[column] + 1
+    if x < table.smallest[column] { table.smallest[column] = x }
+    if x > table.largest[column] { table.largest[column] = x }
+    // As sum in numbers.mend: what each step rounds away is kept.
+    let total = table.total[column]
+    let next = total + x
+    if size(total) >= size(x) {
+        table.lost[column] = table.lost[column] + ((total - next) + x)
+    } else {
+        table.lost[column] = table.lost[column] + ((x - next) + total)
+    }
+    table.total[column] = next
+}
+
+// Where the reader is between two bytes.
+struct Place {
+    // 0 at the start of a cell, 1 inside one, 2 inside quotes, 3 after a quote inside quotes, 4 after that and a CR.
+    state: i64,
+    header: bool, column: i64, line: i64, quote_line: i64,
+}
+
+fn end_cell(mut place: Place, mut table: Table, mut cell: Text) {
+    if place.header {
+        add_column(mut table, cell)
+    } else {
+        if place.column >= table.columns { refuse(0, place.line) }
+        add_cell(mut table, place.column, cell)
+    }
+    place.column = place.column + 1
+    place.state = 0
+    cell.used = 0
+}
+
+// Ends the last cell of a line, and the line.
+fn end_line(mut place: Place, mut table: Table, mut cell: Text) {
+    // The line may end with a CR and a line feed.
+    if place.state == 1 && cell.used > 0 && cell.bytes[cell.used - 1] == u8(13) {
+        cell.used = cell.used - 1
+        if cell.used == 0 { place.state = 0 }
+    }
+    // A line with nothing in it is left out.
+    if place.state == 0 && place.column == 0 { return }
+    end_cell(mut place, mut table, mut cell)
+    if place.header {
+        end_header(mut table)
+        place.header = false
+    } else {
+        while place.column < table.columns {
+            table.empty[place.column] = table.empty[place.column] + 1
+            place.column = place.column + 1
+        }
+    }
+    place.column = 0
+}
+
+// Some programs write these three bytes in front of a table, to say that it is UTF-8.
+fn drop_mark(mut cell: Text) {
+    if cell.used == 3 && cell.bytes[0] == u8(239) && cell.bytes[1] == u8(187) && cell.bytes[2] == u8(191) { cell.used = 0 }
+}
+
+@deny(recursion)
+fn read_part(bytes: [u8], count: i64, mut place: Place, mut table: Table, mut cell: Text) {
+    let quote = u8(34)
+    let mut i = 0
+    while i < count {
+        let byte = bytes[i]
+        if place.state == 2 {
+            if byte == quote { place.state = 3 } else { add_byte(mut cell, byte) }
+        } else if place.state == 3 && byte == quote {
+            // Two quotes inside quotes stand for one.
+            add_byte(mut cell, byte)
+            place.state = 2
+        } else if byte == u8(10) {
+            end_line(mut place, mut table, mut cell)
+        } else if byte == u8(44) && place.state != 4 {
+            end_cell(mut place, mut table, mut cell)
+        } else if place.state >= 3 {
+            if place.state == 4 || byte != u8(13) { refuse(1, place.line) }
+            place.state = 4
+        } else if byte == quote && place.state == 0 {
+            place.state = 2
+            place.quote_line = place.line
+        } else {
+            add_byte(mut cell, byte)
+            place.state = 1
+            if place.header && place.column == 0 && cell.used == 3 {
+                drop_mark(mut cell)
+                if cell.used == 0 { place.state = 0 }
+            }
+        }
+        if byte == u8(10) { place.line = place.line + 1 }
+        i = i + 1
+    }
+}
+
+fn read_table() -> Table {
+    let mut table = empty_table()
+    let mut cell = empty_text()
+    let mut place = Place(state: 0, header: true, column: 0, line: 1, quote_line: 0)
+    let mut bytes = new [65536 of u8(0)]
+    let mut count = read_input(mut bytes, bytes.len)
+    while count > 0 {
+        read_part(bytes, count, mut place, mut table, mut cell)
+        count = read_input(mut bytes, bytes.len)
+    }
+    if place.state == 2 { refuse(2, place.quote_line) }
+    // The last line may have no line feed.
+    end_line(mut place, mut table, mut cell)
+    return table
+}
+
+// A name with a comma, a quote or the end of a line in it needs quotes.
+fn add_name(mut out: Text, names: Text, from: i64, end: i64) {
+    let quote = u8(34)
+    let mut quoted = false
+    let mut i = from
+    while i < end {
+        let byte = names.bytes[i]
+        if byte == quote || byte == u8(44) || byte == u8(10) || byte == u8(13) { quoted = true }
+        i = i + 1
+    }
+    if !quoted {
+        add_bytes(mut out, names.bytes, from, end)
+        return
+    }
+    add_byte(mut out, quote)
+    i = from
+    while i < end {
+        if names.bytes[i] == quote { add_byte(mut out, quote) }
+        add_byte(mut out, names.bytes[i])
+        i = i + 1
+    }
+    add_byte(mut out, quote)
+}
+
+@deny(io, recursion)
+fn report(table: Table) -> Text {
+    let comma = u8(44)
+    let mut out = empty_text()
+    let mut from = 0
+    let mut i = 0
+    while i < table.columns {
+        add_name(mut out, table.names, from, table.name_end[i])
+        from = table.name_end[i]
+        add_byte(mut out, comma)
+        add_integer(mut out, table.numbers[i])
+        add_byte(mut out, comma)
+        add_integer(mut out, table.empty[i])
+        add_byte(mut out, comma)
+        add_integer(mut out, table.others[i])
+        if table.numbers[i] == 0 {
+            // There is no average of nothing.
+            add_bytes(mut out, [comma, comma, comma, comma], 0, 4)
+        } else {
+            let mut total = table.total[i]
+            // An infinite total has no lost digits.
+            if size(total) < infinity() { total = total + table.lost[i] }
+            add_byte(mut out, comma)
+            add_fraction(mut out, total)
+            add_byte(mut out, comma)
+            add_fraction(mut out, total / f64(table.numbers[i]))
+            add_byte(mut out, comma)
+            add_fraction(mut out, table.smallest[i])
+            add_byte(mut out, comma)
+            add_fraction(mut out, table.largest[i])
+        }
+        add_byte(mut out, u8(10))
+        i = i + 1
+    }
+    return out
+}
+
+fn main() {
+    let table = read_table()
+    // column,numbers,empty,other,sum,average,smallest,largest
+    let head = [
+        u8(99), u8(111), u8(108), u8(117), u8(109), u8(110), u8(44), u8(110), u8(117), u8(109), u8(98), u8(101), u8(114), u8(115), u8(44),
+        u8(101), u8(109), u8(112), u8(116), u8(121), u8(44), u8(111), u8(116), u8(104), u8(101), u8(114), u8(44), u8(115), u8(117), u8(109), u8(44),
+        u8(97), u8(118), u8(101), u8(114), u8(97), u8(103), u8(101), u8(44), u8(115), u8(109), u8(97), u8(108), u8(108), u8(101), u8(115), u8(116), u8(44),
+        u8(108), u8(97), u8(114), u8(103), u8(101), u8(115), u8(116), u8(10),
+    ]
+    write_output(head, head.len)
+    let out = report(table)
+    write_output(out.bytes, out.used)
+}

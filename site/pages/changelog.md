@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Mend**
+
+- [`summary`](https://github.com/medevilunknown/Mend/tree/main/apps/summary) reads a CSV file of any size and prints the count, sum, average, smallest and largest number of each column, compared with C, Rust and Python
+- [Text that grows](https://github.com/medevilunknown/Mend/tree/main/lib#text), written in Mend, with numbers to text and back. Reading gives the nearest fraction, for any number of digits
+
 **Anvil** · [pull request 40](https://github.com/medevilunknown/ANVIL/pull/40)
 
 - After `i < list.len`, `list[i]` needs no index check, for arrays of any length. Conditions with `&&` and `||` count too. Checks that can fail stay
