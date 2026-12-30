@@ -70,6 +70,8 @@ Our [draft proposal](/research/resource-contracts/) therefore checks promises be
 
 Eight tiny functions cannot show how often this would complain about good code in a real project. A path to `malloc` may sit behind a condition that is never true, and the tool would still object. The prototype reads C, and nothing in Mend enforces this today. Mend cannot even allocate yet.
 
+*Update, 30 December:* it can now, and `@deny(alloc)` rejects a Mend version of `update` with [the way to the allocation](/mend/docs/#contracts). The answer to the question at the end is `@assume(no alloc)`: the promise is then reported as trusted, not verified.
+
 ## Run it
 
 You need Python 3.9 or newer and clang, on macOS or Linux. We used Apple clang 21 on an M2.

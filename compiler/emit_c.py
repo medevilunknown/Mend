@@ -93,6 +93,8 @@ FLOAT_BOOLS = '''\
 GIVEN = {('i64', True): 'i64_given_to_a_C_bool', ('u8', True): 'u8_given_to_a_C_bool', ('f64', True): 'f64_given_to_a_C_bool',
          ('i64', False): 'array_given_to_a_C_bool', ('u8', False): 'bytes_given_to_a_C_bool',
          ('f64', False): 'fractions_given_to_a_C_bool', ('bool', True): 'bool_given'}
+# The claims that --test-claims can test, in the order of the parameters of anvil_enter.
+TESTED = ('io', 'alloc')
 # For --test-claims. glibc shows the functions of POSIX only if asked.
 POSIX = '''\
 #ifndef _DEFAULT_SOURCE
@@ -102,9 +104,13 @@ WATCH = '''\
 #include <errno.h>
 #include <sys/stat.h>
 #include <unistd.h>
-/* A call that is assumed to have no output gets a file instead of the output, and the file has to stay empty. */
+/* A call that is assumed to have no output gets a file instead of the output, and the file has to stay empty.
+   During a call that is assumed not to allocate, the number of allocations has to stay the same. */
 static int anvil_out, anvil_err, anvil_box, anvil_line, anvil_column;
 static const char *anvil_callee;
+static bool anvil_no_io, anvil_no_alloc;
+static _Atomic int64_t anvil_made;
+static int64_t anvil_before;
 
 static void anvil_report(void);
 
@@ -126,31 +132,99 @@ static inline void anvil_at(int line, int column) {
   anvil_column = column;
 }
 
-static void anvil_enter(const char *callee) {
-  fflush(stdout);
-  fflush(stderr);
+static void anvil_enter(const char *callee, bool no_io, bool no_alloc) {
   anvil_callee = callee;
-  if (dup2(anvil_box, 1) < 0 || dup2(anvil_box, 2) < 0) anvil_unwatched();
+  anvil_no_io = no_io;
+  anvil_no_alloc = no_alloc;
+  if (no_io) {
+    fflush(stdout);
+    fflush(stderr);
+    if (dup2(anvil_box, 1) < 0 || dup2(anvil_box, 2) < 0) anvil_unwatched();
+  }
+  anvil_before = anvil_made;
+}
+
+static void anvil_broken(const char *did, const char *effect) {
+  fflush(stdout);
+  fprintf(stderr, "trap: %s %s, but the program assumes no %s at %d:%d\\n", anvil_callee, did, effect, anvil_line, anvil_column);
+  fflush(NULL);
+  _exit(101);
 }
 
 static void anvil_leave(void) {
   int error = errno;
-  struct stat box;
-  fflush(stdout);
-  fflush(stderr);
-  if (dup2(anvil_out, 1) < 0 || dup2(anvil_err, 2) < 0 || fstat(anvil_box, &box)) anvil_unwatched();
-  if (box.st_size) {
-    fprintf(stderr, "trap: %s wrote output, but the program assumes no io at %d:%d\\n", anvil_callee, anvil_line, anvil_column);
-    fflush(NULL);
-    _exit(101);
+  bool allocated = anvil_made != anvil_before;
+  if (anvil_no_io) {
+    struct stat box;
+    fflush(stdout);
+    fflush(stderr);
+    if (dup2(anvil_out, 1) < 0 || dup2(anvil_err, 2) < 0 || fstat(anvil_box, &box)) anvil_unwatched();
+    if (box.st_size) anvil_broken("wrote output", "io");
   }
+  if (anvil_no_alloc && allocated) anvil_broken("allocated memory", "alloc");
   anvil_callee = NULL;
   errno = error;
 }
 
-static void anvil_held(const char *name, int64_t calls) {
-  if (calls) fprintf(stderr, "claims: %s: no io held in %" PRId64 " call%s\\n", name, calls, calls == 1 ? "" : "s");
-  else fprintf(stderr, "claims: %s: no io was not tested, because no call was made\\n", name);
+static void anvil_held(const char *name, const char *effect, int64_t calls) {
+  if (calls) fprintf(stderr, "claims: %s: no %s held in %" PRId64 " call%s\\n", name, effect, calls, calls == 1 ? "" : "s");
+  else fprintf(stderr, "claims: %s: no %s was not tested, because no call was made\\n", name, effect);
+}'''
+# If a function is assumed not to allocate.
+COUNT = '''\
+/* Counts every allocation of the program, also those that the C library and other libraries make. */
+#if defined(__APPLE__)
+static const bool anvil_counts = true;
+extern void (*malloc_logger)(uint32_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uint32_t);
+
+static void anvil_seen(uint32_t type, uintptr_t zone, uintptr_t a, uintptr_t b, uintptr_t result, uint32_t skip) {
+  (void)zone, (void)a, (void)b, (void)result, (void)skip;
+  if (type & 2) anvil_made++;
+}
+#elif defined(__GLIBC__)
+static const bool anvil_counts = true;
+void *__libc_malloc(size_t);
+void *__libc_calloc(size_t, size_t);
+void *__libc_realloc(void *, size_t);
+void *__libc_memalign(size_t, size_t);
+void *__libc_valloc(size_t);
+void *__libc_pvalloc(size_t);
+void __libc_free(void *);
+void *memalign(size_t, size_t);
+void *valloc(size_t);
+void *pvalloc(size_t);
+void *malloc(size_t size) { anvil_made++; return __libc_malloc(size); }
+void *calloc(size_t count, size_t size) { anvil_made++; return __libc_calloc(count, size); }
+void *realloc(void *old, size_t size) { anvil_made++; return __libc_realloc(old, size); }
+void *memalign(size_t align, size_t size) { anvil_made++; return __libc_memalign(align, size); }
+void *aligned_alloc(size_t align, size_t size) { anvil_made++; return __libc_memalign(align, size); }
+void *valloc(size_t size) { anvil_made++; return __libc_valloc(size); }
+void *pvalloc(size_t size) { anvil_made++; return __libc_pvalloc(size); }
+void free(void *item) { __libc_free(item); }
+int posix_memalign(void **item, size_t align, size_t size) {
+  if (align < sizeof(void *) || (align & (align - 1))) return EINVAL;
+  int error = errno;
+  void *made = memalign(align, size);
+  errno = error;
+  if (!made) return ENOMEM;
+  *item = made;
+  return 0;
+}
+#else
+static const bool anvil_counts = false;
+#endif
+
+static void anvil_count(void) {
+#if defined(__APPLE__)
+  malloc_logger = anvil_seen;
+#endif
+  /* One allocation of its own, to see that counting works. */
+  void *volatile own = malloc(1);
+  free(own);
+  if (anvil_counts && !anvil_made) {
+    fputs("anvil: cannot count the allocations of C functions\\n", stderr);
+    _exit(1);
+  }
 }'''
 TRAP = '''\
 static _Noreturn void anvil_trap(const char *reason, int line, int column) {
@@ -474,9 +548,10 @@ def _literal(value):
 
 
 def emit(module, test_claims=False, keep_checks=False):
-    """With test_claims, the program stops when a C function that is assumed to have no output writes some.
+    """With test_claims, the program stops when a C function writes output or allocates memory although it is assumed not to.
     With keep_checks, it also has the checks that can never fail."""
-    watched = {e.name for e in module.externs if test_claims and 'io' in e.assumes}
+    watched = {e.name for e in module.externs if test_claims and set(TESTED) & set(e.assumes)}
+    counts = test_claims and any('alloc' in e.assumes for e in module.externs)
     types = {f.name: {i.dst: i.ty for b in f.blocks for i in b.instructions if i.dst is not None}
              for f in module.functions}
     unneeded = {f.name: set() if keep_checks else ranges.unneeded(f) for f in module.functions}
@@ -494,7 +569,7 @@ def emit(module, test_claims=False, keep_checks=False):
     prints = any(i.op == 'print' for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER] + [LIMITS] * checked + [OUTPUT] * prints + [STRING]
     if watched:
-        parts = [POSIX, *parts, WATCH]
+        parts = [POSIX, *parts, WATCH] + [COUNT] * counts
     if any('f64' in made.values() for made in types.values()):
         parts.append(FLOATS)
     definitions = _definitions(module, structs)
@@ -516,6 +591,7 @@ def emit(module, test_claims=False, keep_checks=False):
               for f in module.functions]
     start = '  anvil_output();\n' if prints else ''
     start += '  anvil_watch();\n' if watched else ''
+    start += '  anvil_count();\n' if counts else ''
     start += '  anvil_start();\n' if checked else ''
     if arrays['main'] >= LARGE:
         main = next(f for f in module.functions if f.name == 'main')
@@ -544,7 +620,8 @@ def _foreign(externs, source, watched):
         call = f'{"return " if e.result else "(void)"}({e.name})({args});'
         if e.name in watched:
             kept, back = (f'{TYPES[e.result]} result = ', ' return result;') if e.result else ('(void)', '')
-            call = f'anvil_calls_{e.name}++; anvil_enter("{e.name}"); {kept}({e.name})({args}); anvil_leave();{back}'
+            claims = ', '.join(str(effect in e.assumes).lower() for effect in TESTED)
+            call = f'anvil_calls_{e.name}++; anvil_enter("{e.name}", {claims}); {kept}({e.name})({args}); anvil_leave();{back}'
             lines.append(f'static int64_t anvil_calls_{e.name};')
         lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
         if any(ty != 'bool' for ty in e.params):
@@ -564,9 +641,11 @@ def _foreign(externs, source, watched):
 def _report(externs):
     """Write to standard error which claims were tested. Also runs if a C function ends the program."""
     lines = ['static void anvil_report(void) {', '  if (anvil_callee) anvil_leave();', '  fflush(stdout);']
-    for e in externs:
-        lines += [f'  anvil_held("{e.name}", anvil_calls_{e.name});' if effect == 'io' else
-                  f'  fputs("claims: {e.name}: no {effect} cannot be tested\\n", stderr);' for effect in e.assumes]
+    for e, effect in ((e, effect) for e in externs for effect in e.assumes):
+        held = f'anvil_held("{e.name}", "{effect}", anvil_calls_{e.name});'
+        untested = f'fputs("claims: {e.name}: no {effect} cannot be tested%s\\n", stderr);'
+        lines.append('  ' + (held if effect == 'io' else untested % '' if effect != 'alloc' else
+                             f'if (anvil_counts) {held} else {untested % " on this system"}'))
     return '\n'.join(lines + ['}'])
 
 

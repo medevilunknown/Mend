@@ -61,6 +61,8 @@ Read it from top to bottom and you have the whole way from the promise to the ca
 
 *Update, 28 December:* there is a fourth, [`copy`](/one-line.html).
 
+*Update, 30 December:* `alloc` and `free` rule out making and freeing [arrays whose length is chosen while the program runs](/mend/docs/#memory-and-owners).
+
 You can list several: `@deny(io, recursion)`.
 
 ## How it knows

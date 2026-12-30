@@ -44,4 +44,4 @@ Starting from 27, it takes 111 steps to reach 1. On the right, each instruction 
 
 ## Where things stand
 
-Mend can express small programs today. It has arrays of a fixed size and structures, but no modules or heap allocation, so its [contracts](/promises.html) cover printing, checked arithmetic, recursion and copies, but not allocation. The [roadmap](/roadmap/) says what comes next.
+Mend can express small programs today. It has arrays, structures and memory that the compiler frees, but no modules, lists or text operations. Its [contracts](/promises.html) cover printing, checked arithmetic, recursion, copies and allocation, but not waiting. The [roadmap](/roadmap/) says what comes next.

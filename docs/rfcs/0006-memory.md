@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-28 · Decisions: 2026-12-28
 
-**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length), `print` allocates nothing since `03d8815`, and [`new`, one owner and `move`](../SPEC.md#memory-and-owners) work since `93135b2`. Arrays inside structures and the promise are not implemented, and the examples about them have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
+**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length), `print` allocates nothing since `03d8815`, [`new`, one owner and `move`](../SPEC.md#memory-and-owners) work since `93135b2`, and [`@deny(alloc)`](../SPEC.md#contracts) works since `0574cb7`. Arrays inside structures are not implemented, and the examples about them have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
 
 ## Problem
 
@@ -210,7 +210,7 @@ A mistake here is a memory error, which Mend promises not to have. So the compil
 1. **On the IR.** The place of each `free` is written into the IR. A separate step then follows every path and requires that each array is freed exactly once and not used afterwards.
 2. **While running.** The interpreter marks freed arrays, stops at any use, and compares the number of `new` and `free` when `main` returns.
 3. **In native code.** Generated programs run with [AddressSanitizer](https://clang.llvm.org/docs/AddressSanitizer.html), which finds the same mistakes in C.
-4. **The promise.** The library from experiment 002 counts the allocations of real runs. A function that denies `alloc` and allocates is a bug in Anvil.
+4. **The promise.** The allocator of the system reports the allocations of real runs, as in experiment 002, and the C compiler reports which functions are running. A function that denies `alloc` and allocates is a bug in Anvil.
 
 ## Alternatives
 
@@ -235,5 +235,5 @@ A mistake here is a memory error, which Mend promises not to have. So the compil
 1. Parameters of type `[T]` for arrays that exist today, with and without `mut`. No heap yet. *Finished when* one sort works for two lengths. **Done.**
 2. The fixed output buffer, and the test that counts what `print` allocates. **Done.**
 3. `new`, one owner, `move` and freeing, with the first three checks above. **Done.** Two rules were added while building it. `move` is also rejected after `&&` and `||`, because that part does not always run. And the C compiler can remove an array that nothing uses, so a program that asks for too much memory does not always stop.
-4. `alloc` and `free` as effects, `@assume` for both, and `--test-claims` for `no alloc`. *Finished when* the compiler rejects `update` above and accepts the fixed version, and a count of real allocations agrees.
+4. `alloc` and `free` as effects, `@assume` for both, and `--test-claims` for `no alloc`. **Done.** The compiler rejects `update` above with the error shown and accepts the fixed version, and [a count of real allocations](https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py) agrees. It showed one thing: clang can move the `free` of a caller into a function that it puts inside the caller. The promise is about the program, not about the exact moment.
 5. Fields of type `[T]`, and one application that reads input of any size.

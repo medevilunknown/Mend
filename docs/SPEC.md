@@ -307,6 +307,8 @@ A function has an effect if its own code causes it, or if it calls a function th
 | `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values. Not on [fractions](#fractions) |
 | `recursion` | A call that can lead back to the function that makes it |
 | `copy` | Copying an array or a structure that exists already, see below |
+| `alloc` | `new`, also if the array has no elements or the C compiler removes it later |
+| `free` | Freeing an array, because [its owner](#memory-and-owners) ends or gets another one |
 
 Conditions are not evaluated. A `print` behind `if false` counts, and so does one that no run ever reaches. A function without an effect therefore never has it in any run.
 
@@ -319,7 +321,18 @@ These have the effect `copy`, if the value is an array or a structure:
 - Copying an array of any length with `new a`, also if its elements are numbers
 - Assigning a new value that reads or lends the variable it is assigned to: `a = f(a)`, `a = f(mut a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
 
-Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied, if that is known before the program runs. Making an array with `new` and freeing it have no effect of their own yet.
+Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied, if that is known before the program runs.
+
+`alloc` is about the heap. Only `new` has it: `print`, arrays with a fixed length, structures and calls take no memory from it. What the system allocates before `main` does not count. `free` belongs to the function in which the owner ends, so a function that takes an array with `move` and keeps it has the effect, and one that returns the array does not. The error names the owner:
+
+```rust
+@deny(alloc)
+fn last(move a: [i64]) -> i64 {
+    return a[a.len - 1]
+}
+```
+
+This is accepted. With `@deny(alloc, free)` it is rejected, because `last` frees `a`. An implementation may do the work of a caller a little earlier or later, as long as the program behaves the same.
 
 `arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8` or `i64` when it is converted, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
@@ -365,7 +378,7 @@ extern "stdlib.h" fn labs(n: i64) -> i64
 
 If a function denies an effect and can reach a C function without a claim about that effect, the program is rejected. With a claim from each of them it is accepted, and the contract is *trusted*. It is *verified* only if no C function can be reached. `@assume` is not allowed before a function in Mend, and `@deny` is not allowed before a C function.
 
-An implementation can offer a build that tests claims. Anvil does with `--test-claims`: the program stops when a C function with `@assume(no io)` writes to standard output or standard error, and a report lists what was tested. That can show that a claim is false, but not that it is true, so the contract stays trusted.
+An implementation can offer a build that tests claims. Anvil does with `--test-claims`: the program stops when a C function with `@assume(no io)` writes to standard output or standard error, or one with `@assume(no alloc)` asks the C library for memory, and a report lists what was tested. That can show that a claim is false, but not that it is true, so the contract stays trusted.
 
 ## Evaluation
 

@@ -9,6 +9,9 @@ recursion   can reach a function that leads back to itself, so the depth of
             its calls has no limit known here
 copy        copies an array or a structure that exists already, also with new. Making a
             value, passing it to a function, giving it away and reading a part are not copies
+alloc       makes an array with new, also if it has no elements. Nothing else asks the
+            system for memory: print has a fixed buffer, and the stack is not counted
+free        frees an array, because the variable that owns it ends or gets another one
 
 unknown     calls C, which can do anything, and the program does not claim that it
             has none of the effects above. This cannot be denied
@@ -26,7 +29,7 @@ from . import ir
 from .layout import measure, measure_all, target
 from .source import Diagnostic
 
-EFFECTS = ('io', 'arithmetic', 'recursion', 'copy')
+EFFECTS = ('io', 'arithmetic', 'recursion', 'copy', 'alloc', 'free')
 UNKNOWN = 'unknown'
 SIGNS = {'neg': '-', 'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'rem': '%'}
 
@@ -40,6 +43,7 @@ class Step:
     copies: bool = False
     bytes: Optional[int] = None     # the size of a copy, unless it is known only while the program runs
     rebuilt: bool = False           # a copy only because the new value uses the one it replaces
+    ends: Optional[str] = None      # the variable that owned what is freed, or ir.UNNAMED
 
 
 def path(step):
@@ -54,17 +58,22 @@ def summarize(module):
     circle = _circles(graph.calls, graph.callers)
     sizes = measure_all({s.name: [field.ty for field in s.fields] for s in module.structs})
     copies = {at: copy for f in module.functions for at, copy in _copies(f, sizes).items()}
+    ends = {id(i): (False, None, False, f.slots[i.imm].name)
+            for f in module.functions for b in f.blocks for i in b.instructions if i.op == 'free'}
+    details = {'copy': copies, 'free': ends}
     open_ended = {e.name for e in module.externs if set(EFFECTS) - set(e.assumes)}
     causes = {
         'io': lambda name, item: item.op == 'print',
         'arithmetic': lambda name, item: item.op in SIGNS,
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
         'copy': lambda name, item: id(item) in copies,
+        'alloc': lambda name, item: item.op in ('new', 'clone'),
+        'free': lambda name, item: item.op == 'free',
         UNKNOWN: lambda name, item: item.op == 'foreign' and item.imm in open_ended,
     }
     found = {f.name: {} for f in module.functions}
     for effect, cause in causes.items():
-        for name, step in graph.nearest(cause, copies if effect == 'copy' else {}).items():
+        for name, step in graph.nearest(cause, details.get(effect, {})).items():
             found[name][effect] = step
     return found
 
@@ -95,13 +104,13 @@ class _Calls:
             for item in calls:
                 self.callers[item.imm].append(name)
 
-    def nearest(self, cause, copies={}):
+    def nearest(self, cause, details={}):
         """The functions that can reach an instruction with this cause, each with the first step of a shortest path."""
         found, nearest = {}, {}
         for name, items in self.items.items():
             item = next((i for i in items if cause(name, i)), None)
             if item:
-                nearest[name] = Step(name, item, None, *copies.get(id(item), ()))
+                nearest[name] = Step(name, item, None, *details.get(id(item), ()))
         # Extend to the callers, one call further each time, so the first path found is a shortest one.
         while nearest:
             found.update(nearest)
@@ -171,6 +180,10 @@ def _reason(step):
     if step.copies:
         why = ', because the new value uses the old one' if step.rebuilt else ''
         return f'{step.function} copies {step.bytes} bytes{why}'
+    if step.ends:
+        return f'{step.function} frees ' + ('an array without a name' if step.ends == ir.UNNAMED else step.ends)
+    if item.op in ('new', 'clone'):
+        return f'{step.function} makes a new array'
     if item.op == 'foreign':
         return f'{step.function} calls {item.imm}, a C function'
     if item.op != 'call':
@@ -212,6 +225,10 @@ def to_text(module):
         what = item.imm if item.op in ('call', 'foreign') else SIGNS.get(item.op, item.op)
         if step.copies:
             what = 'copy of any length' if step.bytes is None else f'copy of {step.bytes} bytes'
+        elif step.ends:
+            what = 'free' if step.ends == ir.UNNAMED else f'free of {step.ends}'
+        elif item.op == 'clone':
+            what = 'new'
         text = '%s at %d:%d' % (what, *module.source.position(item.span.start))
         return text if item.op != 'call' or step.next else f'{text}, which leads back to {step.function}'
 

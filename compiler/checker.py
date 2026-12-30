@@ -96,7 +96,7 @@ class Checker:
         seen = set()
         for effect in effects:
             if effect.name not in EFFECTS:
-                self.fail('E0206', effect.span, f'unknown effect {effect.name}, expected io, arithmetic, recursion or copy')
+                self.fail('E0206', effect.span, f'unknown effect {effect.name}, expected io, arithmetic, recursion, copy, alloc or free')
             elif effect.name in seen:
                 self.fail('E0206', effect.span, f'{effect.name} is {verb} twice')
             seen.add(effect.name)
