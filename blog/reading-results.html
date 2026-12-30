@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What can five loops tell us? · Mend and Anvil</title>
+<meta name="description" content="How to check a reported median and the limits of a safety example.">
+<meta property="og:title" content="What can five loops tell us?">
+<meta property="og:description" content="How to check a reported median and the limits of a safety example.">
+<meta property="og:type" content="article">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="article">
+<p class="label">013 · Benchmarks</p>
+<h1>What can five loops tell us?</h1>
+<p class="byline">Mend project · <time datetime="2026-12-30">30 December 2026</time> · 1 min read</p>
+<p>The <a href="/scorecard/">scorecard</a> shows 101.5 ms for Mend particles and 64.9 ms for plain C. Change the comparison to checked C and its median becomes 102.8 ms. All three measurements came from the same laptop. Which C program would your application need?</p>
+<p>From the Mend root, check the recorded tables and the ownership example with this command.</p>
+<pre tabindex="0" data-language="sh"><code>python3 -m unittest discover -s tests -p test_evidence.py</code></pre>
+<p>All four tests should pass. One checks the sieve memory and executable sizes against the raw samples. The runner test checks warm-ups and missing toolchains. One recomputes the CPU medians from the <a href="/scorecard/#run-it-yourself">recorded runs</a>. The other checks that the compiler rejects a specific use after a move and accepts its corrected version. It uses the pinned compiler from Mend revision 7dd0b26.</p>
+<p>The test cannot tell whether an algorithm was a better choice. If one implementation gets a better algorithm, try the same change in the others. Measure checking an edit separately from building an executable and running it. Keep slow runs visible.</p>
+<p>An ownership example gives us a regression test. It cannot establish memory safety across every control flow path or a foreign call.</p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>

@@ -4,7 +4,7 @@ Five small programs and four common mistakes, tried on one laptop on 28 December
 
 | Question | Short answer |
 | --- | --- |
-| Is Mend fast? | About as fast as C and Rust with the same checks. Mostly slower than C without them, by up to 3 times in one case |
+| Is Mend fast? | On this M2, particles took 101.5 ms in Mend, 102.8 ms in checked C and 64.9 ms in plain C |
 | Is it faster than Python? | 27 to 136 times here, in loops written the same way. Python programs often hand such loops to a library written in C |
 | Does it catch mistakes? | It stopped at all four, and named the line. So did Rust with overflow checks turned on, except for one line number |
 | Can you use it for real work? | No. All four others have more, and C, Rust and Python far more |
@@ -12,6 +12,7 @@ Five small programs and four common mistakes, tried on one laptop on 28 December
 ## Speed
 
 Median CPU time in milliseconds. Lower is better. Ten runs each, three for Python.
+The historical harness warmed native binaries once and skipped the Python warm-up despite the shared metadata field. New runs warm every variant once. Each timed sample starts a new process.
 
 | Program | Mend | C, checked | C | Rust, checked | Rust | Python |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +24,7 @@ Median CPU time in milliseconds. Lower is better. Ten runs each, three for Pytho
 
 *Checked* means that the program stops when a number gets too big or an index is outside an array, as Mend always does. Rust's default release build checks the index but not the number.
 
-**Mend did not beat C on the sieve.** Clang rearranges the inner loop of the C version in a way that happens to be slower here. We compiled the same programs with gcc 15 as well, and there they tie:
+**The sieve result depends on the compiler.** Clang gave Mend a lower median. With GCC 15 the medians were much closer.
 
 | gcc 15.2 | Mend | C, checked | C |
 | --- | ---: | ---: | ---: |
@@ -33,9 +34,9 @@ Median CPU time in milliseconds. Lower is better. Ten runs each, three for Pytho
 | sieve | 49.1 | 48.9 | 50.3 |
 | particles | 99.8 | 99.3 | 48.0 |
 
-The same table has Mend's worst result: `fib` takes three times as long as plain C. Most of that is the price of the checks, which keep gcc from optimizing the calls. Another 7% is Mend's own, compared with checked C.
+The same table has Mend's worst result: `fib` takes three times as long as plain C. Checked C took 360.1 ms. These measurements alone cannot establish the cause.
 
-**Checks cost the most in `particles`.** It moves 1,000 structures 100,000 times, each [changed in place](SPEC.md#lending). Mend is level with C and Rust that do the same checks. Without them, C takes 36% less time with clang and 52% less with gcc. Nearly every step here is an addition that could overflow, and very little else happens. [Fewer checks](ROADMAP.md) is the milestone for this.
+**Particles** moves 1,000 structures 100,000 times, each [changed in place](SPEC.md#lending). The plain C median was 36% lower with Clang and 52% lower with GCC than the corresponding Mend median.
 
 ## Memory and size
 
@@ -68,7 +69,7 @@ In C, all four have no defined result, so another compiler or computer can do so
 | Standard library | [Functions for fractions](../lib) only | Small | Large | Very large | Yes, with [SQL, HTTP and UI libraries](https://github.com/anomalyco/blood/blob/v0.0.25/README.md) next to it |
 | Packages | **None** | No official tool | Cargo | pip | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/packages.md) |
 | Memory that grows while running | In part: [arrays](SPEC.md#memory-and-owners) with one owner, a variable or a structure, not inside other arrays | By hand | Ownership | Garbage collected | [Ownership](https://github.com/anomalyco/blood/blob/v0.0.25/docs/features/ownership-spec.md) |
-| Memory safe | Yes, outside C functions. But it has no references that can be kept, where many of the hard problems are, and its rules for owners are new | No | Yes, outside `unsafe` | Yes, outside C extensions | Aims to be. It [lists gaps](https://github.com/anomalyco/blood/blob/v0.0.25/.github/SECURITY.md) |
+| Memory safe | Experimental ownership checks include E0313. C calls require trust. Overall safety remains unproven. | No | Yes, outside `unsafe` | Yes, outside C extensions | Aims to be. It [lists gaps](https://github.com/anomalyco/blood/blob/v0.0.25/.github/SECURITY.md) |
 | A function can promise to never print, checked through every call | Yes, `@deny(io)` | No | No | No | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/effects.md), a function must list what it uses |
 | The same for never recursing | Yes, `@deny(recursion)` | No | No | No | We did not find it |
 | The same for never copying an array or structure | Yes, `@deny(copy)` | No | No, but copies of large types are mostly written out as `clone()` | No. It shares them instead | No, but copies are [mostly written out](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md) as `clone()` |
@@ -81,14 +82,29 @@ The rows for C, Rust and Python describe the languages as commonly shipped, with
 
 ## Where Mend stands
 
-Mend's lead is narrow. It runs as fast as checked C, names the line for all four mistakes, and has `@deny`. We found no other language here with all three, but each has things that Mend lacks, and most rows above are a tie or a loss for Mend. The [roadmap](ROADMAP.md) starts with the losses that keep Mend from real programs, and the [goals](GOALS.md) say what it has to prove.
+These runs measure whole implementations. They cannot isolate the effect of the language from the algorithm, compiler or libraries. For example, GCC took 386.5 ms for Mend fib and 124.4 ms for plain C. Neither this gap nor a win predicts performance on an application.
+
+## Safety evidence
+
+This program should fail during checking with E0313. Remove the last print and the program should pass.
+
+```mend-part
+fn take(move a: [i64]) { print(a[0]) }
+fn main() {
+    let a = new [3 of 7]
+    take(move a)
+    print(a[0])
+}
+```
+
+This tests a single use after a move. Other paths require separate tests. Foreign code can retain a pointer or exceed a buffer. An external claim is a trust assumption. Passing tests cannot establish that every accepted program is safe.
 
 ## Limits
 
 - One Apple M2 laptop that was not idle, with Apple clang 21.0, gcc 15.2, Rust 1.100 and Python 3.12.
 - Five small loops. Nothing here tests text, files, many threads or a large program.
 - The programs are translations of each other, not the best way to write them in each language. C uses `-O2` and Rust `opt-level=2`. Cargo's release builds use 3, which we did not try.
-- Blood publishes no speed comparison of its own at the moment. We have not run it, so it has no number here.
+- We did not benchmark Blood. Its column describes the linked version only.
 - We make Mend. Check us.
 
 ## Run it yourself

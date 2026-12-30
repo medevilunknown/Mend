@@ -11,3 +11,6 @@ For benchmarks keep original CSVs intact. Document host, command, inputs, correc
 ## Public engineering journal
 
 For substantial changes in either project, follow docs/JOURNAL.md. Maintain the Vercel site in blog/ and prepare a reproducible article for readers. Verify deployment status separately from Git pushes. Pages in blog/ that load /assets/site.css are generated. Edit site/ or docs/, then run python3 site/build.py.
+
+## Evidence for public claims
+For each comparison include the revision, inputs, output checks, build flags, safety differences, warm-ups, sample counts, raw runs and limitations. Separate incremental checks, rebuilds, linking and runtime. Include losses and failures. If an algorithm changes, try it in both languages before attributing gains to the compiler. Label unavailable comparisons. Pair safety claims with rejecting and accepting examples, scope, trust boundaries and known gaps. Extend tests/test_evidence.py when adding comparison tables.

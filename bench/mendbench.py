@@ -99,6 +99,10 @@ def main():
     if any(p.exists() for p in outputs):
         cli.error('results exist, choose a new name')
     variants = [v for v in VARIANTS if v not in args.without and (shutil.which('rustc') or not v.startswith('rust'))]
+    if not variants or min(args.runs, args.python_runs) < 1:
+        cli.error('choose at least one available variant and positive run counts')
+    if len(set(args.only)) != len(args.only):
+        cli.error('duplicate workloads would repeat sample identifiers')
     limits = {v: args.python_runs if v == 'python' else args.runs for v in variants}
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -106,8 +110,7 @@ def main():
             expected = WORKLOADS[workload]
             built = {v: build(workload, v, Path(tmp), args.anvil, args.cc) for v in variants}
             for variant in variants:
-                if variant != 'python':
-                    run(built[variant], expected)  # the first launch includes operating system checks
+                run(built[variant], expected)  # one unmeasured launch for every variant
             for index in range(max(limits.values())):
                 shift = index % len(variants)
                 for variant in variants[shift:] + variants[:shift]:
@@ -130,6 +133,8 @@ def main():
             csv.writer(out).writerows([('workload', 'run', 'variant', *METRICS), *rows])
         outputs[1].write_text(json.dumps({
             'schema': 'mend-bench/0', 'date': time.strftime('%Y-%m-%d'), 'runs': args.runs, 'runs_by_variant': limits,
+            'workloads': args.only, 'excluded': args.without,
+            'unavailable_variants': [v for v in VARIANTS if v not in variants and v not in args.without],
             'flags': FLAGS, 'rust_flags': RUST, 'warm_up_runs': 1, 'load_average': os.getloadavg(), 'revision': first_line(['git', 'rev-parse', 'HEAD'], HERE),
             'host': {'system': platform.system(), 'release': platform.release(),
                      'machine': platform.machine(), 'cpu': cpu_name(), 'cpus': os.cpu_count()},
