@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 40](https://github.com/medevilunknown/ANVIL/pull/40)
+
+- After `i < list.len`, `list[i]` needs no index check, for arrays of any length. Conditions with `&&` and `||` count too. Checks that can fail stay
+- One test before a loop can replace the checks inside it. With that, [`sort`](https://github.com/medevilunknown/Mend/tree/main/apps/sort) takes about 1.25 times as long as C with clang instead of 1.4, and multiplying tables with gcc takes less than half the time
+
 **Anvil** · [pull request 39](https://github.com/medevilunknown/ANVIL/pull/39)
 
 - [`sqrt(x)`](/mend/docs/#fractions) is part of the language. It uses the instruction of the processor and gives the same digits on every computer. No function can be called `sqrt` any more, so a program that took it from C has to remove that line

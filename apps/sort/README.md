@@ -36,18 +36,20 @@ The [C version](others/sort.c) takes the same steps. It enlarges its memory with
 
 | Program | Compiler | Time | Peak memory |
 | --- | --- | ---: | ---: |
-| Rust, library sort | rustc 1.100 | 71 ms | 47.8 MB |
-| C | clang 21 | 132 ms | 43.6 MB |
-| C | gcc 15.2 | 139 ms | 43.6 MB |
-| **Mend** | clang 21 | 183 ms | 55.4 MB |
-| **Mend** | gcc 15.2 | 194 ms | 53.7 MB |
-| Python, library sort | 3.12.8 | 222 ms | 143.3 MB |
+| Rust, library sort | rustc 1.100 | 72 ms | 47.7 MB |
+| C | clang 21 | 135 ms | 43.6 MB |
+| C | gcc 15.2 | 140 ms | 43.6 MB |
+| **Mend** | clang 21 | 168 ms | 55.4 MB |
+| **Mend** | gcc 15.2 | 181 ms | 53.8 MB |
+| Python, library sort | 3.12.8 | 227 ms | 144.9 MB |
 
-**Mend takes 1.4 times as long as C with the same steps, and needs about a quarter more memory.** Rust's library has a better sort and takes less than half as long as Mend.
+**Mend takes 1.2 to 1.3 times as long as C with the same steps, and needs about a quarter more memory.** Rust's library has a better sort and takes less than half as long as Mend.
 
-With the overflow and index checks taken out by hand, Mend takes 135 ms with clang and 150 ms with gcc. So the checks are nearly all of the difference with clang, and most of it with gcc. Anvil keeps every index check on an array whose length is not known before the program runs.
+With the overflow and index checks taken out by hand, Mend takes 141 ms with clang and 155 ms with gcc. So the checks are most of the difference with clang, and more than half of it with gcc.
 
-Every run: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv). To repeat it, about 15 seconds for each compiler:
+It was 183 and 194 ms before two changes. Anvil learned that a number below the length of an array needs no index check. And `after` now tests the ends of both lines once, so its loop needs no checks. What is left are mostly places that are read from another array, which nothing in the program limits.
+
+Every run: [clang](results-m2-clang-relations.csv), [gcc](results-m2-gcc-relations.csv). Before the changes: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv). To repeat it, about 15 seconds for each compiler:
 
 ```sh
 cd apps/sort

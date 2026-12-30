@@ -202,7 +202,7 @@ C cannot take an array for good, and cannot return one. Memory that a C library 
 - **Readers** learn two words, `new` and `move`, and that `[i64]` owns in a `let`, a field or a result, and only looks in a parameter.
 - **Existing programs** cannot use `new` and `move` as names any more.
 - **Memory:** an owner takes 16 bytes for address and length, plus what the allocator of the system adds.
-- **Time:** filling every new array. `new [n of 0]` can ask the system for zeros. `sum` for every length cannot use a known length to drop index checks, and Anvil keeps every index check on such an array: `ranges.py` understands `i < a.len` only if the length is known. Neither is measured.
+- **Time:** filling every new array. `new [n of 0]` can ask the system for zeros. `sum` for every length cannot use a known length to drop index checks, and Anvil keeps every index check on such an array: `ranges.py` understands `i < a.len` only if the length is known. Neither is measured. *Since then:* it understands it for every length.
 - **What cannot be written:** a function that returns a view of a part, an iterator that holds its array, a structure that refers to another one, a list, a tree, a graph with pointers. Programs use indexes into one array instead. That is a real limit, and we do not know how much it hurts.
 
 ## How we would check it

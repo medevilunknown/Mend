@@ -68,6 +68,9 @@ fn after(bytes: [u8], start: [i64], a: i64, b: i64) -> bool {
     let mut j = start[b]
     let i_end = start[a + 1] - 1
     let j_end = start[b + 1] - 1
+    // Lines are always inside the array. Testing that here means that the loop needs no index checks.
+    // If it were wrong, the index after the last one would stop the program.
+    if i < 0 || j < 0 || i_end > bytes.len || j_end > bytes.len { return bytes[bytes.len] == u8(0) }
     while i < i_end && j < j_end {
         if bytes[i] != bytes[j] { return bytes[i] > bytes[j] }
         i = i + 1

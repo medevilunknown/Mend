@@ -1,0 +1,56 @@
+language,run,cpu_ms,peak_mb,system,machine,version
+"Mend, checks removed",1,138.83,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,1,132.32,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,1,70.66,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,1,223.55,145.0,Darwin,arm64,3.12.8
+Mend,1,170.72,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,2,135.42,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,2,71.50,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,2,228.01,145.1,Darwin,arm64,3.12.8
+Mend,2,172.98,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",2,141.78,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,3,75.67,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,3,234.89,145.3,Darwin,arm64,3.12.8
+Mend,3,167.78,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",3,165.12,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,3,134.49,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Python,4,231.39,143.9,Darwin,arm64,3.12.8
+Mend,4,165.85,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",4,142.98,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,4,134.38,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,4,71.50,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Mend,5,176.76,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",5,139.45,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,5,132.40,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,5,72.60,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,5,226.52,143.8,Darwin,arm64,3.12.8
+"Mend, checks removed",6,141.07,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,6,134.22,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,6,71.40,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,6,225.66,145.0,Darwin,arm64,3.12.8
+Mend,6,165.11,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,7,135.34,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,7,70.79,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,7,223.94,144.9,Darwin,arm64,3.12.8
+Mend,7,173.59,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",7,138.92,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,8,72.17,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,8,225.71,144.8,Darwin,arm64,3.12.8
+Mend,8,165.23,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",8,139.77,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,8,135.32,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Python,9,221.77,145.1,Darwin,arm64,3.12.8
+Mend,9,180.55,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",9,139.26,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,9,134.56,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,9,71.24,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Mend,10,163.69,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+"Mend, checks removed",10,146.65,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,10,148.30,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,10,76.16,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,10,229.24,144.5,Darwin,arm64,3.12.8
+"Mend, checks removed",11,144.38,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+C,11,134.04,43.6,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)
+Rust,11,71.60,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,11,231.87,144.9,Darwin,arm64,3.12.8
+Mend,11,164.53,55.4,Darwin,arm64,Apple clang version 21.0.0 (clang-2100.1.1.101)

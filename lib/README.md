@@ -42,13 +42,15 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 | Function | Mend, clang | C, clang | Mend, gcc | C, gcc |
 | --- | ---: | ---: | ---: | ---: |
 | `sqrt` | under 0.1 | under 0.1 | under 0.1 | under 0.1 |
-| `exp` | 14.9 | 1.4 | 20.0 | 1.5 |
-| `ln` | 49.6 | 1.7 | 55.5 | 1.9 |
-| `tanh` | 17.4 | 2.9 | 18.2 | 3.2 |
-| `multiply` | 0.15 | 0.15 | 0.99 | 0.16 |
+| `exp` | 14.8 | 1.4 | 19.7 | 1.4 |
+| `ln` | 49.7 | 1.7 | 55.0 | 1.8 |
+| `tanh` | 17.6 | 2.9 | 18.1 | 3.2 |
+| `multiply` | 0.15 | 0.15 | 0.44 | 0.16 |
 
-`sqrt` is one instruction of the processor. In this test it runs while the addition around it waits, so its own time does not show. The functions written in Mend are 6 to 30 times slower than C's. Mend has no way to read the exponent of a fraction, so `ln` searches for it. If speed matters more than equal digits, call C with `extern "math.h"`.
+`sqrt` is one instruction of the processor. In this test it runs while the addition around it waits, so its own time does not show. The functions written in Mend are 6 to 31 times slower than C's. Mend has no way to read the exponent of a fraction, so `ln` searches for it. If speed matters more than equal digits, call C with `extern "math.h"`.
 
-`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
+`multiply` tests once before its innermost loop that both rows are inside their tables. So Anvil leaves the index checks in the loop out. With gcc that took it from 0.99 to 0.44 ns.
+
+`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-relations.csv), [gcc](results-m2-gcc-relations.csv). Before the test in `multiply`: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
 
 [A program that learns to classify points](../apps/classify) uses most of these functions.

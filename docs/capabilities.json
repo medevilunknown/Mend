@@ -153,7 +153,7 @@
    ],
    "limitations": [
     "No f32",
-    "The functions in lib/numbers.mend are 6 to 30 times slower than those of C",
+    "The functions in lib/numbers.mend are 6 to 31 times slower than those of C",
     "Slopes for training are written by hand"
    ],
    "remaining": [
@@ -445,26 +445,32 @@
    "description": "Passes that remove checks which are proven unnecessary",
    "category": "compiler",
    "repository": "ANVIL",
-   "status": "PROPOSED",
+   "status": "TESTED",
    "depends_on": [
     "compiler.ir"
    ],
-   "specification": "PROPOSED",
-   "implementation": null,
-   "tests": null,
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/ROADMAP.md",
-    "docs/SCORECARD.md"
+    "compiler/ranges.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_ranges.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/docs/DECISIONS.md",
+    "apps/sort/README.md",
+    "lib/README.md"
    ],
    "limitations": [
-    "The C compiler does all optimizing today"
+    "Looks at one function at a time",
+    "Knows nothing about numbers in structures, or read from arrays",
+    "The C compiler does all other optimizing"
    ],
    "remaining": [
-    "Everything"
+    "What a function tells its caller about its arguments",
+    "Indexes such as row * columns + column"
    ],
-   "next_action": "Start with loop counters that cannot overflow"
+   "next_action": "Let a function that tests its arguments tell its caller what holds"
   },
   {
    "id": "compiler.backends",
