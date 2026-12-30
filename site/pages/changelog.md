@@ -9,6 +9,7 @@ kind: document
 Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
+- [How we check benchmark tables and a safety example](/reading-results.html).
 
 **Anvil** · [pull request 49](https://github.com/medevilunknown/ANVIL/pull/49)
 
