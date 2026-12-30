@@ -24,7 +24,7 @@ You need Python 3.9 or newer and a C11 compiler, on macOS or Linux. A copy of th
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend
+./mendlang run examples/main.mend
 ```
 
 ```text
@@ -46,7 +46,7 @@ fn main() {
 }
 ```
 
-This prints `21`. Save it as `gcd.mend` and use `./mend run gcd.mend`, or `./mend build gcd.mend` for an executable. [One link](site/pages/install.md#use-it-from-any-folder) makes `mend` work in every folder. For errors and colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
+This prints `21`. Save it as `gcd.mend` and use `./mendlang run gcd.mend`, or `./mendlang build gcd.mend` for an executable. [One link](site/pages/install.md#use-it-from-any-folder) makes `mend` work in every folder. For errors and colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
 
 A function can also promise what it will never do, and the compiler checks everything it calls:
 
@@ -69,7 +69,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, and a [small library](lib) | Packages |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
-| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mend test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
+| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mendlang test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
 | Native executables on macOS and Linux | Windows support |
 | [VS Code](editors/vscode) shows errors while you type, suggests names, and shows what a name is and where it comes from. Other editors can use the same [language server](editors/README.md) | Renaming and formatting |
 

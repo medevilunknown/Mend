@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MEND = ROOT / 'mend'
+MEND = ROOT / 'mendlang'
 CC = os.environ.get('CC', 'cc')
 ECHO = '''fn main(arguments: [str]) {
     let mut i = 0
@@ -94,13 +94,13 @@ class Command(unittest.TestCase):
     def test_mistakes_get_one_line(self):
         self.write('hello.mend', 'fn main() { }\n')
         self.write('notes.txt', '')
-        cases = [(['run', 'gone.mend'], 1, 'mend: gone.mend: No such file or directory'),
-                 (['run', 'notes.txt'], 1, 'mend: notes.txt: expected a .mend file'),
-                 (['run', '--cc', 'no-such-compiler', 'hello.mend'], 1, 'mend: cannot find the C compiler no-such-compiler'),
-                 (['check', '--lib', 'm', 'hello.mend'], 1, 'mend: --with and --lib are only for run, build and test'),
-                 (['build', 'hello.mend', '--cc', CC], 2, 'mend: only run and test take something after the file. Options stand before it'),
-                 (['test', 'hello.mend', '--cc', CC], 2, 'mend: options stand before the first file'),
-                 (['test', 'hello.mend'], 1, 'mend: hello.mend has no tests')]
+        cases = [(['run', 'gone.mend'], 1, 'mendlang: gone.mend: No such file or directory'),
+                 (['run', 'notes.txt'], 1, 'mendlang: notes.txt: expected a .mend file'),
+                 (['run', '--cc', 'no-such-compiler', 'hello.mend'], 1, 'mendlang: cannot find the C compiler no-such-compiler'),
+                 (['check', '--lib', 'm', 'hello.mend'], 1, 'mendlang: --with and --lib are only for run, build and test'),
+                 (['build', 'hello.mend', '--cc', CC], 2, 'mendlang: only run and test take something after the file. Options stand before it'),
+                 (['test', 'hello.mend', '--cc', CC], 2, 'mendlang: options stand before the first file'),
+                 (['test', 'hello.mend'], 1, 'mendlang: hello.mend has no tests')]
         for words, status, message in cases:
             with self.subTest(words):
                 done = self.mend(*words)
@@ -173,7 +173,7 @@ class Command(unittest.TestCase):
         status, output, errors = self.mend('test', 'broken.mend', 'empty.mend', 'good.mend')
         self.assertEqual((status, output), (1, good))
         self.assertIn('broken.mend:1:22: error[E0200]', errors)
-        self.assertIn('mend: empty.mend has no tests\n', errors)
+        self.assertIn('mendlang: empty.mend has no tests\n', errors)
 
     def test_a_slow_test(self):
         self.write('slow.mend', '@test fn forever() { while true { } }\n')
@@ -208,7 +208,7 @@ class Command(unittest.TestCase):
                     os.killpg(process.pid, signal.SIGKILL)
 
     def test_the_first_command_of_the_readme(self):
-        first = re.compile(r'\n(\./mend run [^\n]*)\n```\n\n```text\n([^`]*)```')
+        first = re.compile(r'\n(\./mendlang run [^\n]*)\n```\n\n```text\n([^`]*)```')
         for name in ('README.md', 'site/pages/install.md'):
             with self.subTest(name):
                 line, output = first.search((ROOT / name).read_text(encoding='utf8')).groups()

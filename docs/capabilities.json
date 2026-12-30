@@ -626,7 +626,7 @@
    "documentation": "IMPLEMENTED",
    "evidence": [
     "docs/rfcs/0010-command-and-tests.md",
-    "mend",
+    "mendlang",
     "tests/test_command.py",
     "lib/README.md",
     "apps/summary/summary.mend"

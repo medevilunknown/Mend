@@ -3,14 +3,14 @@
 [VS Code](vscode) has an extension. Every other editor that speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) can start the same server:
 
 ```sh
-mend serve
+mendlang serve
 ```
 
-It reads messages from standard input and writes answers to standard output, so the editor starts it, not you. For example in Neovim 0.11 or later, with `mend` on your `PATH`. This one is not tested:
+It reads messages from standard input and writes answers to standard output, so the editor starts it, not you. For example in Neovim 0.11 or later, with `mendlang` on your `PATH`. This one is not tested:
 
 ```lua
 vim.filetype.add({ extension = { mend = 'mend' } })
-vim.lsp.config('mend', { cmd = { 'mend', 'serve' }, filetypes = { 'mend' }, root_markers = { '.git' } })
+vim.lsp.config('mend', { cmd = { 'mendlang', 'serve' }, filetypes = { 'mend' }, root_markers = { '.git' } })
 vim.lsp.enable('mend')
 ```
 
@@ -18,7 +18,7 @@ vim.lsp.enable('mend')
 
 | | |
 | --- | --- |
-| Errors | Everything `mend check` finds, after every change. An error in an imported file appears in that file |
+| Errors | Everything `mendlang check` finds, after every change. An error in an imported file appears in that file |
 | Hover | The type of a variable or field. For a function: its declaration, the comment above it and its effects |
 | Go to definition | Across files, and into the [library](../lib) |
 | Completion | The names that can be used at the cursor: variables, functions, fields after a point, types, and what a file or the library has for an `import` |

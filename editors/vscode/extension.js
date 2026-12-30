@@ -1,4 +1,4 @@
-// Starts mend serve and passes on what it says: errors while typing, hover, go to definition, suggestions and the outline.
+// Starts mendlang serve and passes on what it says: errors while typing, hover, go to definition, suggestions and the outline.
 // The server speaks the Language Server Protocol. This is the part of it that Mend uses, without other packages.
 'use strict'
 const vscode = require('vscode')
@@ -108,13 +108,13 @@ class Server {
 }
 
 function start() {
-    server = new Server(vscode.workspace.getConfiguration('mend').get('command') || 'mend')
+    server = new Server(vscode.workspace.getConfiguration('mend').get('command') || 'mendlang')
 }
 
 async function cannotStart(command, error) {
     log.appendLine(String(error))
     const pressed = await vscode.window.showWarningMessage(
-        `Mend shows no errors, because ${command} cannot be started. Write the full path of the file mend in the setting mend.command.`, 'Open settings')
+        `Mend shows no errors, because ${command} cannot be started. Write the full path of the file mendlang in the setting mend.command.`, 'Open settings')
     if (pressed) vscode.commands.executeCommand('workbench.action.openSettings', 'mend.command')
 }
 

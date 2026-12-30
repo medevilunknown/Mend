@@ -42,7 +42,7 @@ The steps come from the project's first milestone. "Yes" means that it was tried
 2. **Calling C with text.** Arrays of numbers and bytes work. Text, smaller numbers and functions that change a number of the caller need a small adapter in C.
 3. **Proof that people can use it.** The [usability tasks](../usability) are ready, and no session has been held.
 4. **One machine.** Every measurement is from one Apple M2 that was not idle.
-5. **Tools.** No language server, so an editor shows no errors while typing. (Added later: `mend serve`.)
+5. **Tools.** No language server, so an editor shows no errors while typing. (Added later: `mendlang serve`.)
 
 ## Found and fixed during the audit
 

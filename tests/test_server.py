@@ -1,4 +1,4 @@
-"""The language server, started as mend serve and spoken to as an editor does."""
+"""The language server, started as mendlang serve and spoken to as an editor does."""
 import json
 import queue
 import subprocess
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MEND = ROOT / 'mend'
+MEND = ROOT / 'mendlang'
 # Longer than any answer takes, also on a busy computer.
 PATIENCE = 60
 

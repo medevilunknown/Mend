@@ -24,7 +24,7 @@ class Rules(unittest.TestCase):
     def test_what_holds_for_every_input(self):
         """The tests in the applications themselves."""
         files = [str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary')]
-        done = subprocess.run([str(ROOT / 'mend'), 'test', '--cc', CC, *files], capture_output=True, text=True)
+        done = subprocess.run([str(ROOT / 'mendlang'), 'test', '--cc', CC, *files], capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout[-2000:])
         for passed in ('2 passed', '3 passed', '4 passed'):
             self.assertIn(passed, done.stdout)

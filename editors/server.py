@@ -1,6 +1,6 @@
 """A language server: errors while typing, and what a name is and where it comes from.
 
-mend serve starts it. It speaks the Language Server Protocol over standard input and output, and uses the
+mendlang serve starts it. It speaks the Language Server Protocol over standard input and output, and uses the
 compiler as it is. Every open file is checked as a program of its own, together with what it imports. Text that
 is not saved yet counts, also in files that others import.
 """
@@ -653,7 +653,7 @@ def receive(stream, inbox):
                 inbox.put(error)
     except (ValueError, TypeError):
         # Without its length, nothing says where the next message starts.
-        print('mend: a message without a correct Content-Length', file=sys.stderr)
+        print('mendlang: a message without a correct Content-Length', file=sys.stderr)
     finally:
         inbox.put(None)
 

@@ -21,7 +21,7 @@
 <p>You can follow along in the <a href="/playground/">playground</a> without installing anything. To build native programs, <a href="/mend/install/">install Mend</a> first. In short:</p>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend</code></pre>
+./mendlang run examples/main.mend</code></pre>
 <h2 id="print-something">Print something</h2>
 <p>Every program starts in <code>main</code>. Put this in <code>hello.mend</code>:</p>
 <pre tabindex="0" data-language="mend"><code><i class="key">fn</i> main() {
@@ -174,12 +174,12 @@ area.mend:3:5: note: area prints
 }</code></pre>
 <pre tabindex="0" data-language="output"><code>60</code></pre>
 <p>Save it as <code>area.mend</code> and run the test:</p>
-<pre tabindex="0" data-language="sh"><code>./mend test area.mend</code></pre>
+<pre tabindex="0" data-language="sh"><code>./mendlang test area.mend</code></pre>
 <pre tabindex="0" data-language="text"><code>area.mend  area_of_a_square  passed
 
 1 passed</code></pre>
 <p>If you change <code>25</code> to <code>26</code>, the test fails and shows both numbers: <code>trap: expected 25 == 26 at 9:5</code>. <code>run</code> and <code>build</code> leave tests out of the program.</p>
-<p>A test can also have parameters, such as <code>fn area_has_a_sign(width: i64)</code>. Then <code>mend test</code> runs it with 1,000 values of its own and shows the <a href="/mend/docs/#tests-that-search-for-a-mistake">smallest case that fails</a>.</p>
+<p>A test can also have parameters, such as <code>fn area_has_a_sign(width: i64)</code>. Then <code>mendlang test</code> runs it with 1,000 values of its own and shows the <a href="/mend/docs/#tests-that-search-for-a-mistake">smallest case that fails</a>.</p>
 <h2 id="next">Next</h2>
 <p>Ask the compiler what it sees:</p>
 <pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py effects examples/primes.mend

@@ -17,7 +17,7 @@ class Extension(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name).resolve()
 
-    def play(self, scenario, command=ROOT / 'mend'):
+    def play(self, scenario, command=ROOT / 'mendlang'):
         done = subprocess.run(['node', str(ROOT / 'tests/editor.js'), scenario, str(command), str(self.folder)],
                               capture_output=True, text=True, timeout=120)
         self.assertEqual((done.returncode, done.stderr), (0, ''))
@@ -60,7 +60,7 @@ class Extension(unittest.TestCase):
         fragile.write_text(f'''#!/usr/bin/env python3
 import os, subprocess, sys
 mark = __file__ + '.stopped'
-server = subprocess.Popen([{str(ROOT / "mend")!r}, "serve"], stdin=subprocess.PIPE)
+server = subprocess.Popen([{str(ROOT / "mendlang")!r}, "serve"], stdin=subprocess.PIPE)
 while True:
     data = os.read(0, 65536)
     if not data or b"stop" in data and not os.path.exists(mark):

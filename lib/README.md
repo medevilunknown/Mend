@@ -50,7 +50,7 @@ One step is the distance between a fraction and the next one that `f64` has. No 
 
 `tanh(-x)` is exactly `-tanh(x)`. Because its last digits are not exact, `tanh` can be one step lower for the next larger input.
 
-Other rules hold for all values, such as "a fraction is read as it was written" or "chances add up to 1". They stand as tests at the end of both files, and `mend test lib/numbers.mend lib/text.mend` tries each with 1,000 chosen values. When they were written, on 30 December 2026, they found three mistakes that the older tests had missed:
+Other rules hold for all values, such as "a fraction is read as it was written" or "chances add up to 1". They stand as tests at the end of both files, and `mendlang test lib/numbers.mend lib/text.mend` tries each with 1,000 chosen values. When they were written, on 30 December 2026, they found three mistakes that the older tests had missed:
 
 | Rule | Broken by | Before |
 | --- | --- | --- |

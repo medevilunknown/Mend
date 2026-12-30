@@ -297,7 +297,7 @@ fn main(arguments: [str]) {
     write(mut out, lines.bytes, 0, lines.used)
 }
 
-// What is true for every input. mend test looks for some that break it.
+// What is true for every input. mendlang test looks for some that break it.
 
 // Reads a table in two parts, the first one with so many bytes.
 fn table_of(bytes: [u8], count: i64, first: i64) -> Table {

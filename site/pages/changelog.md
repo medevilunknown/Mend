@@ -8,6 +8,13 @@ kind: document
 
 Neither project has a release yet. Dates refer to changes on the main branch.
 
+## 31 December 2026
+
+**Mend**
+
+- The command is called `mendlang` now, so that nobody mixes it up with the security scanner `mend` of Mend.io. The language and its files are still Mend and `.mend`. If you made a link to the command, [make it again](/mend/install/#use-it-from-any-folder), and install version 0.4.0 of the VS Code extension
+- The [proposal for packages](/research/packages/) is decided
+
 ## 30 December 2026
 
 **Mend**

@@ -462,7 +462,7 @@ pub fn add_fraction(mut text: Text, x: f64) {
     }
 }
 
-// What is true for all values. mend test lib/text.mend looks for some that break it.
+// What is true for all values. mendlang test lib/text.mend looks for some that break it.
 
 @test fn a_fraction_is_read_as_it_was_written(x: f64) {
     let mut text = empty_text()

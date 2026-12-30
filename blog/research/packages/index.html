@@ -19,7 +19,7 @@
 <main id="content" class="document">
 <h1 id="rfc-0011-packages">RFC 0011 · Packages</h1>
 <p>Status: Draft, nothing is built · Date: 2026-12-30</p>
-<p>The six <a href="#open-questions">open questions</a> are decided. The examples use the new name of the command, <code>mendlang</code>.</p>
+<p>The six <a href="#open-questions">open questions</a> are decided. The command has its new name, <code>mendlang</code>.</p>
 <h2 id="problem">Problem</h2>
 <p>A program can use the library that comes with Mend, and its own files. Using Mend code that somebody else wrote means copying it by hand. We tried that with a folder <code>csv</code> of two files, where <code>rows.mend</code> has <code>import is_comma from &quot;bytes.mend&quot;</code>:</p>
 <ul><li><strong>Copied code breaks.</strong> <code>mendlang check csv/rows.mend</code> accepts it. Copied into the folder of a program, it is rejected, because paths start at the folder of the program:

@@ -2,7 +2,7 @@
 
 Status: Draft, nothing is built · Date: 2026-12-30
 
-The six [open questions](#open-questions) are decided. The examples use the new name of the command, `mendlang`.
+The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
 
 ## Problem
 

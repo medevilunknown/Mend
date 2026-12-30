@@ -11,7 +11,7 @@ You can follow along in the [playground](/playground/) without installing anythi
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend
+./mendlang run examples/main.mend
 ```
 
 ## Print something
@@ -265,7 +265,7 @@ fn main() {
 Save it as `area.mend` and run the test:
 
 ```sh
-./mend test area.mend
+./mendlang test area.mend
 ```
 
 ```text
@@ -276,7 +276,7 @@ area.mend  area_of_a_square  passed
 
 If you change `25` to `26`, the test fails and shows both numbers: `trap: expected 25 == 26 at 9:5`. `run` and `build` leave tests out of the program.
 
-A test can also have parameters, such as `fn area_has_a_sign(width: i64)`. Then `mend test` runs it with 1,000 values of its own and shows the [smallest case that fails](/mend/docs/#tests-that-search-for-a-mistake).
+A test can also have parameters, such as `fn area_has_a_sign(width: i64)`. Then `mendlang test` runs it with 1,000 values of its own and shows the [smallest case that fails](/mend/docs/#tests-that-search-for-a-mistake).
 
 ## Next
 
