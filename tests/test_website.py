@@ -141,6 +141,16 @@ class Website(unittest.TestCase):
         self.assertEqual({e['effect'] for f in json.loads(graph)['functions'] for e in f['effects']}, {'io', 'call C'})
         self.assertIn('size denies io, but labs has no @assume(no io)', execute(text.split('\n', 1)[1], 'output')[0])
 
+    def test_playground_says_that_it_has_one_file(self):
+        execute = self.playground()
+        note = 'The playground has only one file, so it cannot import others. Use anvil run'
+        for view in ('output', 'map', 'c'):
+            shown, failed, said, _ = execute('import half from "lib/half.mend"\nfn main() { print(half(9)) }', view)
+            self.assertEqual((failed, said), (True, note))
+            self.assertIn('playground.mend:1:18: error[E0500]', shown)
+        # A path that is wrong everywhere is an ordinary error.
+        self.assertEqual(execute('import half from "../half.mend" fn main() { }', 'output')[2], 'Rejected by the compiler')
+
     def test_playground_rejects_a_broken_promise_until_it_is_fixed(self):
         execute = self.playground()
         text = (ROOT / 'site/examples/broken-promise.mend').read_text(encoding='utf8')

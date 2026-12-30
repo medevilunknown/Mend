@@ -92,6 +92,18 @@ class Editor(unittest.TestCase):
         self.assertFalse(re.match(extern['match'], 'extern(3)'))
         self.assertNotIn('extern', KEYWORDS)
 
+    def test_grammar_covers_imports(self):
+        grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())
+        rule = next(p for p in grammar['patterns'] if re.match(p.get('begin', '$^'), 'import a from "a.mend"'))
+        for text in ('from "a.mend"', '"a.mend"', 'fn main', 'pub fn', '@deny(io)', 'import b'):
+            # An unfinished import must not swallow what follows.
+            self.assertTrue(re.match(rule['end'], text), text)
+        self.assertFalse(re.match(rule['end'], 'from, to from "a.mend"'))
+        names = [next(p['name'] for p in rule['patterns'] if re.match(p['match'], text)) for text in ('as b', 'as, b', 'Row', 'half')]
+        self.assertEqual(names, ['keyword.control.as.mend', 'entity.name.function.mend', 'entity.name.type.mend', 'entity.name.function.mend'])
+        # The words are not reserved.
+        self.assertFalse({'from', 'as'} & KEYWORDS)
+
     def test_manifest_files_exist(self):
         manifest = json.loads((self.folder / 'package.json').read_text())['contributes']
         language = manifest['languages'][0]
@@ -169,7 +181,7 @@ class Missing(unittest.TestCase):
         ('docs/SPEC.md', 'comparing, joining and building strings', 'fn main() { print("a" + "b") }'),
         ('docs/SPEC.md', 'comparing, joining and building strings', 'fn main() { print("a" == "b") }'),
         ('docs/SPEC.md', 'generics', 'fn same<T>(a: T) -> T { return a } fn main() { }'),
-        ('docs/SPEC.md', 'imports', 'import "other.mend" fn main() { }'),
+        ('docs/SPEC.md', 'imports of a library by its name', 'import sum from numbers fn main() { }'),
         ('docs/SPEC.md', 'arrays of any length inside other arrays', 'struct A { x: [i64] } fn f(a: [A]) { } fn main() { }'),
         ('docs/SPEC.md', 'concurrency', 'fn f() { } fn main() { spawn f() }'),
         ('docs/SPEC.md', 'text, structures', 'extern "a.h" fn f(s: str) fn main() { }'),
@@ -177,7 +189,8 @@ class Missing(unittest.TestCase):
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
-    PRESENT = [('docs/SPEC.md', '### The bytes of a string', 'fn main() { print("a".bytes[0]) print("a".bytes.len) }'),
+    PRESENT = [('docs/SPEC.md', '## Modules', 'pub struct A { x: i64 } pub fn f() -> A { return A(x: 1) } fn main() { }'),
+               ('docs/SPEC.md', '### The bytes of a string', 'fn main() { print("a".bytes[0]) print("a".bytes.len) }'),
                ('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
                ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
                ('docs/SPEC.md', '### Memory and owners', 'fn f(move a: [i64]) { } fn main() { let a = new [3 of 0] f(move a) }'),

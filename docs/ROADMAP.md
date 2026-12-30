@@ -13,12 +13,12 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Modules and packages,** with the effects of public functions written down. [RFC 0008](rfcs/0008-modules.md) describes the modules, and the first of its four steps is done.
+4. **Modules and packages,** with the effects of public functions written down. [RFC 0008](rfcs/0008-modules.md) describes the modules. `import` and `pub` work, which are the first two of its four steps. Next is importing the library by its name.
 5. **A larger program** that needs text, files and a heap.
 
 **Done**
 
-- **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now. Modules, files and enumerations still are missing.
+- **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now. Files and enumerations still are missing.
 - **Functions for fractions.** [A library in Mend](../lib) with `exp`, `ln`, `tanh`, softmax and tables, next to `sqrt` in the language. It is checked against 60-digit arithmetic, and [`classify`](../apps/classify) trains a small network with it.
 - **Ownership and heap allocation.** All steps of [RFC 0006](rfcs/0006-memory.md). A structure can own arrays, `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program, and [`sort`](../apps/sort) reads input of any size.
 - **Arrays made while the program runs.** `new [n of 0]` has one owner, `move` gives it away, and the compiler frees it. A second check follows every path and rejects a wrong or missing free.

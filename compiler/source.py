@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import bisect
+import os
+from pathlib import Path
 from typing import NamedTuple
 
 
@@ -57,7 +59,8 @@ class Diagnostic(ValueError):
 
 
 class File(NamedTuple):
-    name: str
+    name: str    # from the folder of the first file, as in an import
+    path: str    # for the terminal and for tools, which can open it
     start: int   # offset of its first character
     before: int  # lines in the files before it
 
@@ -68,16 +71,29 @@ class Source:
     Offsets count through all files, so a span is enough to know the file. The first file has the main function.
     """
 
-    def __init__(self, name, data):
-        self.name, self.text, self.files, self.lines, self.starts = name, '', [], [], []
-        self.add(name, data)
+    def __init__(self, name, data, read=None):
+        """read gives the bytes of a file that is imported, or None. Without it, only files that were added can be."""
+        self.name, self.read = name, read
+        self.text, self.files, self.lines, self.starts = '', [], [], []
+        self.add(Path(name).name, data, name)
 
-    def add(self, name, data):
+    @classmethod
+    def open(cls, path):
+        """A program on disk. Other files are found from the folder of the first one."""
+        return cls(str(path), path.read_bytes(), lambda name: _read(path.parent, name))
+
+    def request(self, name):
+        """Add an imported file, unless it is here already or cannot be read."""
+        data = self.read(name) if self.read and all(file.name != name for file in self.files) else None
+        if data is not None:
+            self.add(name, data, str(Path(self.name).parent / name))
+
+    def add(self, name, data, path=None):
         """Put a file behind the others."""
         if self.files:
             self.text += '\n'
         start = len(self.text)
-        self.files.append(File(name, start, len(self.lines)))
+        self.files.append(File(name, path or name, start, len(self.lines)))
         self.starts.append(start)
         try:
             self.text += data.decode('utf8')
@@ -103,8 +119,11 @@ class Source:
         after = self.starts[number + 1:number + 2]
         return self.starts[number], after[0] - 1 if after else len(self.text)
 
+    def number(self, offset):
+        return bisect.bisect_right(self.starts, offset) - 1
+
     def file(self, offset):
-        return self.files[bisect.bisect_right(self.starts, offset) - 1]
+        return self.files[self.number(offset)]
 
     def flat(self, offset):
         """One-based line and column. Lines count through all files, columns count Unicode scalar values."""
@@ -126,7 +145,7 @@ class Source:
         file, (line, column) = self.file(span.start), self.position(span.start)
         first = self._bytes(file.start)
         found = {'line': line, 'column': column, 'span': [at - first for at in self.byte_span(span)]}
-        return {**found, 'file': file.name} if file.start else found
+        return {**found, 'file': file.path} if file.start else found
 
     def parts(self):
         """For output with spans that count through all files: where each one starts, in bytes."""
@@ -144,7 +163,7 @@ class Source:
         return [start, start + len(self.text[span.start:span.end].encode('utf8'))]
 
     def quote(self, span, message):
-        name, (line, column) = self.file(span.start).name, self.position(span.start)
+        name, (line, column) = self.file(span.start).path, self.position(span.start)
         begin = span.start - column + 1
         text = self.text[begin:].split('\n', 1)[0].rstrip('\r')
         width = max(1, min(span.end, begin + len(text)) - span.start)
@@ -153,3 +172,15 @@ class Source:
         gutter = f'{line:>3} | '
         return (f'{name}:{line}:{column}: {message}\n{gutter}{text}\n'
                 f'{" " * (len(gutter) - 2)}| {pad}{"^" * width}')
+
+
+def _read(folder, name):
+    """The bytes of a file, or None. Letters have to match exactly, also on systems that ignore their case."""
+    try:
+        for part in name.split('/'):
+            if part not in os.listdir(folder):
+                return None
+            folder = folder / part
+        return folder.read_bytes()
+    except OSError:
+        return None

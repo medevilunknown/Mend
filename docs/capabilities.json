@@ -197,29 +197,33 @@
   },
   {
    "id": "language.modules",
-   "description": "Modules and packages",
+   "description": "Programs of several files, with import and pub",
    "category": "language",
    "repository": "ANVIL",
-   "status": "PROPOSED",
+   "status": "TESTED",
    "depends_on": [
     "language.core"
    ],
-   "specification": "PROPOSED",
-   "implementation": null,
-   "tests": null,
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/ROADMAP.md",
-    "docs/rfcs/0008-modules.md"
+    "docs/SPEC.md",
+    "docs/rfcs/0008-modules.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/compiler/modules.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_files.py"
    ],
    "limitations": [
-    "A program is one file"
+    "The library cannot be imported by its name",
+    "No packages"
    ],
    "remaining": [
-    "Everything"
+    "The library, without cat",
+    "Leaving functions that nobody calls out of the C"
    ],
-   "next_action": "Build import and pub, the second step of RFC 0008"
+   "next_action": "Build the library import, the third step of RFC 0008"
   },
   {
    "id": "language.concurrency",
@@ -617,7 +621,7 @@
    "remaining": [
     "Everything"
    ],
-   "next_action": "Wait for modules"
+   "next_action": "Build the library import, the third step of RFC 0008"
   },
   {
    "id": "bench.languages",

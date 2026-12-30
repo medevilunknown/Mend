@@ -27,6 +27,7 @@ from typing import Optional
 
 from . import ir
 from .layout import measure, measure_all, target
+from .modules import declarations, reader
 from .source import Diagnostic
 
 EFFECTS = ('io', 'arithmetic', 'recursion', 'copy', 'alloc', 'free')
@@ -169,6 +170,7 @@ def enforce(program, module):
 
 
 def _broken(program, found, silent):
+    show = reader(program.source, [item.name for item in declarations(program)])
     denied, errors = {f.name: {effect.name for effect in f.deny} for f in program.functions}, []
     for function in program.functions:
         for effect in function.deny:
@@ -181,8 +183,8 @@ def _broken(program, found, silent):
                 message = f'{function.name} denies {effect.name}, but {last.item.imm} has no @assume(no {effect.name})'
             # A function on the way that denies it too has its own error, and this one follows from it.
             if first and not any(effect.name in denied[step.function] for step in path(first.next)):
-                errors.append(Diagnostic(program.source, code, effect.span, message,
-                                         [(step.item.span, _reason(step)) for step in path(first)]))
+                errors.append(Diagnostic(program.source, code, effect.span, show(message),
+                                         [(step.item.span, show(_reason(step))) for step in path(first)]))
     return errors
 
 
@@ -247,6 +249,7 @@ def to_text(module):
         text = f'{what} at {module.source.at(item.span.start)}'
         return text if item.op != 'call' or step.next else f'{text}, which leads back to {step.function}'
 
+    show = reader(module.source, [item.name for item in module.externs + module.structs + module.functions])
     lines, reached = [], foreign(module)
     for name, effects in summarize(module).items():
         lines.append(name)
@@ -255,7 +258,7 @@ def to_text(module):
         lines += [f'  {"trusted":<11} {e.name}: {", ".join(f"no {effect}" for effect in e.assumes)}' for e in trusted]
         if not effects and not trusted:
             lines.append('  none')
-    return '\n'.join(lines)
+    return show('\n'.join(lines))
 
 
 def _claims(externs):
@@ -293,6 +296,7 @@ def to_graph(program, module):
         answer = result(name, effect.name)
         return {'effect': effect.name, 'kept': answer in ('verified', 'trusted'), 'result': answer, **place(effect.span)}
 
+    show = reader(module.source, [item.name for item in declarations(program)])
     found, silent, reached = summarize(module), unclaimed(module), foreign(module)
     return {'schema': 'anvil-graph/0', 'file': module.source.name, 'functions': [{
         'name': tree.name, **place(tree.name_span), 'body': place(tree.span)['span'],
@@ -300,7 +304,7 @@ def to_graph(program, module):
         'result': function.result,
         'denies': [contract(tree.name, effect) for effect in tree.deny],
         'effects': [{'effect': effect, 'path': [
-            {'function': step.function, 'reason': _reason(step), 'bytes': step.bytes, **place(step.item.span)}
+            {'function': step.function, 'reason': show(_reason(step)), 'bytes': step.bytes, **place(step.item.span)}
             for step in path(first)]} for effect, first in found[tree.name].items()],
         'calls': calls(function), 'foreign': _claims(reached[tree.name]),
     } for tree, function in zip(program.functions, module.functions)],

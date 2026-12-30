@@ -10,9 +10,13 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 43](https://github.com/medevilunknown/ANVIL/pull/43)
+
+- A program can have [several files](/mend/docs/#modules). `import read_row from "rows.mend"` takes a function or structure that the other file marks with `pub`. Everything else stays private to its file. `import` and `pub` can no longer be used as names
+
 **Anvil** · [pull requests 41](https://github.com/medevilunknown/ANVIL/pull/41) and [42](https://github.com/medevilunknown/ANVIL/pull/42)
 
-- Errors and traps can name any file of a program. This is the first step of [modules](/research/modules/). There is no `import` yet, so nothing changes for a program of one file
+- Errors and traps can name any file of a program. Nothing changes for a program of one file
 - [`text.bytes`](/mend/docs/#the-bytes-of-a-string) looks at the bytes of a string, without a copy. They have a length, can be read one by one and can be passed to functions in Mend and C, but cannot change
 
 **Mend**

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import syntax as ast
+from . import modules, syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
 from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
@@ -44,7 +44,9 @@ def check(program):
 class Checker:
     def __init__(self, program):
         self.program = program
-        self.errors = []
+        # The names are unique from here on. Messages show them as they are written.
+        self.errors, self.unknown = modules.resolve(program)
+        self.show = modules.reader(program.source, [item.name for item in modules.declarations(program)])
         # Structures and functions. Holds None for a duplicate name, because a use may mean either one.
         self.names = {}
         # The size, alignment and depth of each structure.
@@ -61,7 +63,8 @@ class Checker:
         self.gone = {}
 
     def fail(self, code, span, message, *notes):
-        self.errors.append(Diagnostic(self.program.source, code, span, message, notes))
+        self.errors.append(Diagnostic(self.program.source, code, span, self.show(message),
+                                      [(at, self.show(text)) for at, text in notes]))
 
     def run(self):
         first = {}
@@ -78,6 +81,7 @@ class Checker:
             if earlier is not item:
                 self.fail('E0203', item.name_span, f'duplicate {kind} {item.name}',
                           (earlier.name_span, 'first defined here'))
+        self.names.update(dict.fromkeys(self.unknown))
         main = next((f for f in self.program.functions if f.name == 'main'), None)
         if main is None:
             end = self.program.span.end

@@ -42,7 +42,10 @@ def execute(text, view):
             return shown(), False, 'Finished with status 0', None
         return {'ir': ir.to_text, 'c': emit_c.emit, 'effects': effects.to_text}[view](module), False, 'Compiled', None
     except Diagnostic as error:
-        return error.render(), True, 'Rejected by the compiler', None
+        note = 'Rejected by the compiler'
+        if any(e.code == 'E0500' and e.message.startswith('cannot read ') for e in error.errors):
+            note = 'The playground has only one file, so it cannot import others. Use anvil run'
+        return error.render(), True, note, None
     except interpreter.Trap as trap:
         return shown() + str(trap), True, 'Stopped with status 101', None
     except interpreter.Foreign as call:

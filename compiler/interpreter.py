@@ -11,6 +11,7 @@ import sys
 import threading
 
 from . import syntax as ast
+from .modules import plain
 from .layout import CONVERSIONS, SQUARE_ROOT, any_length, owned_by
 
 MAX_CALLS = 1000
@@ -91,7 +92,7 @@ class Interpreter:
 
     def call(self, name, args):
         if name not in self.functions:
-            raise Foreign(f'{name} is a C function, which the interpreter cannot call')
+            raise Foreign(f'{plain(name)} is a C function, which the interpreter cannot call')
         function = self.functions[name]
         self.calls += 1
         if self.calls > MAX_CALLS:

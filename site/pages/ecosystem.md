@@ -12,7 +12,7 @@ Mend is new, and these numbers say so. We count them by hand and change this pag
 | --- | --- |
 | Projects outside our two repositories | None that we know of |
 | People outside the project who wrote a Mend program | None that we know of |
-| Packages | None. Mend has no modules yet |
+| Packages | None. A program can have [several files](/mend/docs/#modules) |
 | Compiler releases | None. You run it [from the source](/mend/install/) |
 | VS Code extension | [Built from the source](/mend/install/#4-colours-in-vs-code), not on the Marketplace |
 | Benchmarks | [Three small programs against C](/benchmarks/) |
@@ -37,4 +37,4 @@ Until then GitHub treats `.mend` files as plain text. We will apply when other p
 
 ## What can be built today
 
-A Mend program is one file. It can calculate with whole numbers and fractions, and work with lists of any length. For reading input it calls a few lines of C. So small command line tools are possible, such as one that [sorts lines](https://github.com/medevilunknown/Mend/tree/main/apps/sort) or [sums up a CSV file](https://github.com/medevilunknown/Mend/tree/main/apps/summary). Mend itself cannot open files or use the network, and it has no modules, so a web server or a game is out of reach. The [roadmap](/roadmap/) has the order in which that changes.
+A Mend program can have several files. It can calculate with whole numbers and fractions, and work with lists of any length. For reading input it calls a few lines of C. So small command line tools are possible, such as one that [sorts lines](https://github.com/medevilunknown/Mend/tree/main/apps/sort) or [sums up a CSV file](https://github.com/medevilunknown/Mend/tree/main/apps/summary). Mend itself cannot open files or use the network, so a web server or a game is out of reach. The [roadmap](/roadmap/) has the order in which that changes.

@@ -1,7 +1,7 @@
 """Emit portable C11 from validated IR."""
 from __future__ import annotations
 
-from . import ranges
+from . import modules, ranges
 from .ir import FRACTIONS
 from .layout import any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
 
@@ -491,7 +491,7 @@ def _c_type(ty):
     while split_array(ty):
         length, ty = split_array(ty)
         lengths += f'{length}_'
-    return ('anvil_' + lengths + (ty if ty in TYPES else 'mend_' + ty)) if lengths else TYPES.get(ty, 'mend_' + ty)
+    return ('anvil_' + lengths + (ty if ty in TYPES else 'mend_' + modules.in_c(ty))) if lengths else TYPES.get(ty, 'mend_' + modules.in_c(ty))
 
 
 def _declare(ty, name):
@@ -666,6 +666,7 @@ def _foreign(externs, source, watched):
     lines = [f'#include "{header}"' for header in dict.fromkeys(e.header for e in externs)] + [FOREIGN]
     probes, floats = [], []
     for e in externs:
+        own, called = modules.in_c(e.name), modules.plain(e.name)
         # Errors of the C compiler name the line of the declaration.
         name = _escaped(source.file(e.span.start).name, plain=True) if source.file(e.span.start).start else 'Mend source'
         line = f'#line {source.position(e.span.start)[0]} "{name}"'
@@ -674,27 +675,27 @@ def _foreign(externs, source, watched):
         params = ', '.join('const ' * (target(ty) is not None and not lent) + _declare(ty, f'a{n}')
                            for n, (ty, lent) in enumerate(zip(plain, e.lends))) or 'void'
         args = ', '.join(f'a{n}' + '->item' * (split_array(target(ty)) is not None) for n, ty in enumerate(plain))
-        checks = (f'_Static_assert(!ANVIL_OPEN({e.name}, {args}), "{e.name} is declared without its parameters. '
-                  f'If it has none, the header has to say {e.name}(void)"); ')
+        checks = (f'_Static_assert(!ANVIL_OPEN({called}, {args}), "{called} is declared without its parameters. '
+                  f'If it has none, the header has to say {called}(void)"); ')
         if e.result == 'bool':
-            checks += (f'_Static_assert(__builtin_types_compatible_p(__typeof__(({e.name})({args})), _Bool), '
-                       f'"{e.name} does not give a C bool. Declare an i64 and compare it"); ')
-        call = f'{"return " if e.result else "(void)"}({e.name})({args});'
+            checks += (f'_Static_assert(__builtin_types_compatible_p(__typeof__(({called})({args})), _Bool), '
+                       f'"{called} does not give a C bool. Declare an i64 and compare it"); ')
+        call = f'{"return " if e.result else "(void)"}({called})({args});'
         if e.name in watched:
             kept, back = (f'{TYPES[e.result]} result = ', ' return result;') if e.result else ('(void)', '')
             claims = ', '.join(str(effect in e.assumes).lower() for effect in TESTED)
-            call = f'anvil_calls_{e.name}++; anvil_enter("{e.name}", {claims}); {kept}({e.name})({args}); anvil_leave();{back}'
-            lines.append(f'static int64_t anvil_calls_{e.name};')
-        lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{e.name}({params}) {{ {checks}{call} }}']
+            call = f'anvil_calls_{own}++; anvil_enter("{called}", {claims}); {kept}({called})({args}); anvil_leave();{back}'
+            lines.append(f'static int64_t anvil_calls_{own};')
+        lines += [line, f'static inline {TYPES.get(e.result, "void")} anvil_c_{own}({params}) {{ {checks}{call} }}']
         if any(ty != 'bool' for ty in e.params):
             names = [GIVEN[(ty, True) if ty in TYPES else (element_of(target(ty)), False)] for ty in e.params]
             # A number for a double has no address that fits.
             args = ['&' * (ty != 'f64') + name for ty, name in zip(e.params, names)]
             given = ''.join(f'{TYPES[ty]} {name} = 0; ' for (ty, _), name in GIVEN.items() if name in names)
             plain = ', '.join('true' if ty == 'bool' else arg for ty, arg in zip(e.params, args))
-            probes += [line, f'static inline void anvil_i64_{e.name}(void) {{ {given}(void)({e.name})({plain}); }}']
+            probes += [line, f'static inline void anvil_i64_{own}(void) {{ {given}(void)({called})({plain}); }}']
             if 'f64' in e.params:
-                floats += [line, f'static inline void anvil_f64_{e.name}(void) {{ {given}(void)({e.name})({", ".join(args)}); }}']
+                floats += [line, f'static inline void anvil_f64_{own}(void) {{ {given}(void)({called})({", ".join(args)}); }}']
     lines += [BOOLS, *probes] if probes else []
     lines += [FLOAT_BOOLS, *floats] if floats else []
     return '\n'.join(lines + ['#line 1 "generated C"', '#pragma GCC diagnostic pop'])
@@ -704,8 +705,8 @@ def _report(externs):
     """Write to standard error which claims were tested. Also runs if a C function ends the program."""
     lines = ['static void anvil_report(void) {', '  if (anvil_callee) anvil_leave();', '  fflush(stdout);']
     for e, effect in ((e, effect) for e in externs for effect in e.assumes):
-        held = f'anvil_held("{e.name}", "{effect}", anvil_calls_{e.name});'
-        untested = f'fputs("claims: {e.name}: no {effect} cannot be tested%s\\n", stderr);'
+        held = f'anvil_held("{modules.plain(e.name)}", "{effect}", anvil_calls_{modules.in_c(e.name)});'
+        untested = f'fputs("claims: {modules.plain(e.name)}: no {effect} cannot be tested%s\\n", stderr);'
         lines.append('  ' + (held if effect == 'io' else untested % '' if effect != 'alloc' else
                              f'if (anvil_counts) {held} else {untested % " on this system"}'))
     return '\n'.join(lines + ['}'])
@@ -717,7 +718,7 @@ def _signature(f, arrays):
     if in_place(f.result):
         params.append(_declare('&' + f.result, 'result'))
     apart = 'ANVIL_APART ' if arrays[f.name] >= LARGE else ''
-    return f'static {apart}{result} mend_{f.name}({", ".join(params) or "void"})'
+    return f'static {apart}{result} mend_{modules.in_c(f.name)}({", ".join(params) or "void"})'
 
 
 def _function(f, types, source, deep, arrays, structs, watched, unneeded):
@@ -799,10 +800,10 @@ def _instruction(item, f, types, source, structs, unneeded):
     elif item.op in ('load', 'take'):
         value = f's{item.imm}'
     elif item.op == 'call':
-        value = f'mend_{item.imm}({", ".join(args)})'
+        value = f'mend_{modules.in_c(item.imm)}({", ".join(args)})'
     elif item.op == 'foreign':
         args = [arg + '.item' * (any_length(target(types[a])) is not None) for arg, a in zip(args, item.args)]
-        value = f'anvil_c_{item.imm}({", ".join(args)})'
+        value = f'anvil_c_{modules.in_c(item.imm)}({", ".join(args)})'
     elif item.op == 'round':
         value = f'(double){args[0]}'
     elif item.op == 'fsqrt':

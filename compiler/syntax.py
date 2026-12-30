@@ -225,7 +225,24 @@ class Param(Node):
 
 
 @dataclass(eq=False)
+class Imported(Node):
+    """One name of an import. With an alias, this file has another name for it."""
+    name: str
+    name_span: Span
+    alias: Optional[str]
+    alias_span: Optional[Span]
+
+
+@dataclass(eq=False)
+class Import(Node):
+    names: List[Imported]
+    path: str               # from the folder of the first file
+    path_span: Span
+
+
+@dataclass(eq=False)
 class Struct(Node):
+    public: bool            # other files can import it
     name: str
     name_span: Span
     fields: List[Param]
@@ -240,6 +257,7 @@ class Effect(Node):
 @dataclass(eq=False)
 class Function(Node):
     deny: List[Effect]      # the effects its contract rules out
+    public: bool            # other files can import it
     name: str
     name_span: Span
     params: List[Param]
@@ -260,10 +278,12 @@ class Extern(Node):
 
 @dataclass(eq=False)
 class Program(Node):
+    imports: List[Import]
     externs: List[Extern]
     structs: List[Struct]
     functions: List[Function]
     source: Source = derived()
+    references: Any = derived()  # every Type, Call and Make
 
 
 def children(node):
