@@ -10,11 +10,15 @@ from dataclasses import dataclass
 from . import modules, syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, FILE, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 # Functions of the compiler with one value: its type, and that of the result.
 BUILT_IN = {SQUARE_ROOT: ('f64', 'f64'), modules.STOP: ('u8', UNIT)}
+# Those with other parameters: the type of each and what is written before it, and the type of the result.
+SYSTEM = {**{name: ((), FILE) for name in modules.STANDARD},
+          modules.READ: (((FILE, 'mut'), ('[u8]', 'mut'), ('i64', '')), 'i64'),
+          modules.WRITE: (((FILE, 'mut'), ('[u8]', ''), ('i64', ''), ('i64', '')), UNIT)}
 
 
 @dataclass(eq=False)
@@ -25,7 +29,7 @@ class Binding:
     span: Span
     param: bool = False
     taken: bool = False
-    owning: bool = False    # its type is for an array of any length, or for a structure with one
+    owning: bool = False    # its type is for an array of any length, a File, or a structure with one
 
     @property
     def owner(self):
@@ -49,13 +53,13 @@ class Checker:
         self.program, self.library = program, library
         # The names are unique from here on. Messages show them as they are written.
         self.errors, self.unknown = modules.resolve(program)
-        self.show = modules.reader(program.source, [item.name for item in modules.declarations(program)])
+        self.show = modules.reader(program.source, modules.names(program))
         # Structures and functions. Holds None for a duplicate name, because a use may mean either one.
         self.names = {}
         # The size, alignment and depth of each structure.
         self.sizes = {}
-        # How many arrays each structure owns, for those that own any.
-        self.owned_arrays = {}
+        # How many arrays and files each type with a name owns, for those that own any, and which of them own only files.
+        self.owned_parts, self.only_files = {FILE: 1}, {FILE}
         self.scopes = []
         self.function = None
         # Reported once: unknown functions and structures in the program, unknown bindings in a function.
@@ -130,8 +134,8 @@ class Checker:
                       f'move takes an array of any length or a structure that owns one, found {param.type.ty}. Remove move')
 
     def owns(self, ty):
-        """Whether a value of the type owns an array of any length: it is one, or a structure with one inside."""
-        return any_length(ty) is not None or ty in self.owned_arrays
+        """Whether a value of the type owns an array of any length or a file: it is one, or a structure with one inside."""
+        return any_length(ty) is not None or ty in self.owned_parts
 
     def extern(self, function):
         """Check the declaration of a C function. The C compiler compares it with the header."""
@@ -184,7 +188,7 @@ class Checker:
                 if inner in open_structs:
                     self.fail('E0208', field.type.span, f'{inner} contains itself')
                     field.type.ty = struct.types[field.name] = None
-                elif is_composite(inner) and inner not in self.sizes:
+                elif is_composite(inner) and inner != FILE and inner not in self.sizes:
                     open_structs.add(inner)
                     stack.append((self.names[inner], iter(self.names[inner].fields)))
 
@@ -194,11 +198,13 @@ class Checker:
             if field.type.ty and not self.sized(field.type.ty, field.type.span):
                 field.type.ty = struct.types[field.name] = None
         types = [field.type.ty for field in struct.fields]
-        owned = sum(any_length(ty) is not None or self.owned_arrays.get(ty, 0) for ty in types)
+        owned = sum(any_length(ty) is not None or self.owned_parts.get(ty, 0) for ty in types)
         if owned > MOST_OWNED:
-            self.fail('E0306', struct.name_span, f'{struct.name} owns more than {MOST_OWNED} arrays')
+            self.fail('E0306', struct.name_span, f'{struct.name} owns more than {MOST_OWNED} arrays and files')
         elif owned:
-            self.owned_arrays[struct.name] = owned
+            self.owned_parts[struct.name] = owned
+            if all(ty in self.only_files for ty in types if self.owns(ty)):
+                self.only_files.add(struct.name)
         found = measure_struct([field.type.ty for field in struct.fields if field.type.ty], self.sizes)
         return found if self.within_limits(struct.name, found, struct.name_span) else (0, 1, 0)
 
@@ -220,7 +226,8 @@ class Checker:
         element = innermost(ty)
         if not self.owns(element):
             return False
-        self.fail('E0311', span, _inside_array(element))
+        self.fail('E0311', span, 'a File cannot be inside an array yet' if element == FILE else
+                  f'{element} owns a file, so it cannot be inside an array yet' if element in self.only_files else _inside_array(element))
         return True
 
     def sized(self, ty, span):
@@ -242,7 +249,7 @@ class Checker:
                 self.fail('E0311', node.span, _inside_array('[]'))
                 return None
             return array_of(node.length, self.named(node.element))
-        if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
+        if node.name in SCALARS or node.name == FILE or isinstance(self.names.get(node.name), ast.Struct):
             return node.name
         if self.names.get(node.name, node) is not None:
             self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, f64, u8, bool, str or a structure')
@@ -339,7 +346,7 @@ class Checker:
         elif returned:
             self.gone[node.binding.span] = node.name, node.span
         else:
-            self.fail('E0312', node.span, f'{node.name} owns its array, write move {node.name} to give it away'
+            self.fail('E0312', node.span, f'{node.name} owns its {"file" if ty in self.only_files else "array"}, write move {node.name} to give it away'
                       + f' or new {node.name} to copy it' * copy)
 
     def used(self, node):
@@ -377,7 +384,7 @@ class Checker:
         name, array = ast.root(place), _in_array(place)
         for marked in _marked(node) if name and name.binding else ():
             given = isinstance(marked, ast.Move)
-            lent = array and not given and name.binding.ty in self.owned_arrays
+            lent = array and not given and name.binding.ty in self.owned_parts
             if (given or lent) and ast.root(marked).binding is name.binding:
                 self.fail('E0308', marked.span, f'{name.name} is {"given away" if given else "lent"} here while a part of it is used',
                           (name.span, 'used here'))
@@ -556,6 +563,8 @@ class Checker:
                 self.fail('E0207', node.name_span, f'a str has no field {node.name}, only bytes')
             elif ty and not is_composite(ty):
                 self.fail('E0300', node.base.span, f'expected an array or a structure, found {ty}')
+            elif ty == FILE:
+                self.fail('E0207', node.name_span, 'a File has no fields')
             elif element_of(ty):
                 if node.name == 'len':
                     return 'i64'
@@ -611,10 +620,19 @@ class Checker:
     def call(self, node):
         if node.name in CONVERSIONS or node.name in BUILT_IN:
             return self.convert(node)
-        function = self.declared(node, 'function')
         found = len(node.args)
         params, modes = [None] * found, []
-        if isinstance(function, ast.Struct):
+        function = None if node.name == FILE or node.name in SYSTEM else self.declared(node, 'function')
+        result = self.outcome(function)
+        if node.name == FILE:
+            result = self.made(node)
+        elif node.name in SYSTEM:
+            wanted, result = SYSTEM[node.name]
+            if len(wanted) == found:
+                params, modes = [ty for ty, _ in wanted], [mode for _, mode in wanted]
+            else:
+                self.fail('E0301', node.name_span, f'{node.name} takes {len(wanted)} arguments, found {found}')
+        elif isinstance(function, ast.Struct):
             self.fail('E0301', node.name_span, f'{node.name} is a structure, write {_example(function)}',
                       (function.name_span, 'defined here'))
         elif function is None:
@@ -649,7 +667,12 @@ class Checker:
                 self.fail('E0307', arg.span, f'{node.name} does not {does}, remove {written}')
         if modes:
             self.alone(node.args)
-        return self.outcome(function)
+        return result
+
+    def made(self, node):
+        """Report that a program makes a File itself."""
+        self.fail('E0301', node.name_span, f'a File comes from {", ".join(map(modules.plain, modules.STANDARD[:-1]))} or {modules.plain(modules.STANDARD[-1])}')
+        return FILE
 
     def alone(self, args):
         """Check that nothing else in a call refers to a variable that an argument lends or gives away.
@@ -694,6 +717,15 @@ class Checker:
         return struct.types.get(node.name)
 
     def make(self, node):
+        if node.name == FILE or node.name in SYSTEM or node.name in BUILT_IN:
+            if node.name == FILE:
+                result = self.made(node)
+            else:
+                result = (SYSTEM.get(node.name) or BUILT_IN[node.name])[1]
+                self.fail('E0301', node.name_span, f'{node.name} is a function, its arguments have no names')
+            for init in node.fields:
+                self.expression(init.value)
+            return result
         struct = self.declared(node, 'structure')
         if isinstance(struct, (ast.Function, ast.Extern)):
             self.fail('E0301', node.name_span, f'{node.name} is a function, its arguments have no names',

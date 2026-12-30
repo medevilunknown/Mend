@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from . import modules, ranges
 from .ir import FRACTIONS
-from .layout import any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
+from .layout import FILE, MOST_READ, any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
 
-TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
+TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str', FILE: 'anvil_stream'}
+# What standard input, output and error are open for, by number: 1 to read, 2 to write.
+OPEN = (1, 2, 2)
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
 
 HEADER = '''\
@@ -231,6 +233,21 @@ static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   fflush(stdout);
   fprintf(stderr, "trap: %s at %d:%d\\n", reason, line, column);
   exit(101);
+}'''
+
+# If the program reads or writes files.
+SYSTEM = '''\
+#if !defined(__unix__) && !defined(__APPLE__)
+#error "files need a system with the functions of POSIX"
+#endif
+#include <errno.h>
+#include <string.h>
+#include <unistd.h>
+static _Noreturn void anvil_failed(const char *what, int line, int column) {
+  int error = errno;
+  fflush(stdout);
+  fprintf(stderr, "cannot %s: %s at %d:%d\\n", what, strerror(error), line, column);
+  exit(1);
 }'''
 
 # If main takes the arguments of the program.
@@ -497,6 +514,32 @@ static void anvil_print_bool(bool value) {
 static void anvil_print_str(anvil_str value) {
   if (fwrite(value.data, 1, value.size, stdout) != value.size || putchar('\\n') < 0) exit(1);
 }''',
+    'read_file': f'''\
+/* Gives 0 only at the end of the file, because there is always room for a byte. */
+static int64_t anvil_read_file(const anvil_stream *file, anvil_any_uint8_t bytes, int64_t from, int line, int column) {{
+  if (from < 0 || from >= bytes.size) anvil_trap("index out of range", line, column);
+  if (file->open != 1) anvil_trap("file is not open for reading", line, column);
+  int64_t room = bytes.size - from;
+  ssize_t count;
+  do count = read(file->number, bytes.item + from, (size_t)(room < {MOST_READ} ? room : {MOST_READ}));
+  while (count < 0 && errno == EINTR);
+  if (count < 0) anvil_failed("read", line, column);
+  return count;
+}}''',
+    'write_file': f'''\
+/* What was printed before comes first. */
+static void anvil_write_file(const anvil_stream *file, anvil_any_uint8_t bytes, int64_t from, int64_t to, int line, int column) {{
+  if (from < 0 || to < from || to > bytes.size) anvil_trap("index out of range", line, column);
+  if (file->open != 2) anvil_trap("file is not open for writing", line, column);
+  if (file->number == 1 && fflush(stdout) != 0) anvil_failed("write", line, column);
+  while (from < to) {{
+    int64_t left = to - from;
+    ssize_t count = write(file->number, bytes.item + from, (size_t)(left < {MOST_READ} ? left : {MOST_READ}));
+    if (count < 0 && errno == EINTR) continue;
+    if (count < 0) anvil_failed("write", line, column);
+    from += count;
+  }}
+}}''',
     'stop': '''\
 static _Noreturn void anvil_stop(uint8_t status) {
   exit(fflush(stdout) != 0 ? 1 : status);
@@ -549,7 +592,9 @@ def _definitions(module, structs):
         if not is_composite(ty) or ty in found:
             return
         array = split_array(ty)
-        if any_length(ty):
+        if ty == FILE:
+            found[ty] = 'int number, open;'
+        elif any_length(ty):
             define(any_length(ty))
             found[ty] = _declare('&' + any_length(ty), 'item') + '; int64_t size;'
         elif array:
@@ -565,7 +610,7 @@ def _definitions(module, structs):
             define(ty)
     for ty in (ty for e in module.externs for ty in e.params):
         define(target(ty) or ty)
-    if any(i.op == 'bytes' for f in module.functions for b in f.blocks for i in b.instructions):
+    if any(i.op in ('bytes', 'read_file', 'write_file') for f in module.functions for b in f.blocks for i in b.instructions):
         define('[u8]')
     return ['typedef struct { %s } %s;' % (body, _c_type(ty)) for ty, body in found.items()]
 
@@ -577,7 +622,7 @@ def _sizes(structs):
         stack.append(root)
         while stack:
             name = stack[-1]
-            inside = [ty for ty in (innermost(field.ty) for field in structs[name]) if in_place(ty) and ty not in sizes]
+            inside = [ty for ty in (innermost(field.ty) for field in structs[name]) if in_place(ty) and ty != FILE and ty not in sizes]
             if inside:
                 stack += inside
                 continue
@@ -593,7 +638,10 @@ def _array_bytes(f, sizes):
 
 
 def _free(value, ty, structs):
-    """Free all that a value owns. It is an array of any length, or the address of a structure."""
+    """Free all that a value owns. It is an array of any length, or the address of a structure or a File.
+
+    Every file is open from the start so far, and stays open when its owner ends.
+    """
     if any_length(ty):
         return f'free({value}.item)'
     calls = []
@@ -603,7 +651,8 @@ def _free(value, ty, structs):
             field = structs[inner][number]
             names.append('mend_' + field.name)
             inner = field.ty
-        calls.append(f'free({value}->{".".join(names)}.item)')
+        if inner != FILE:
+            calls.append(f'free({value}->{".".join(names)}.item)')
     return ';\n  '.join(calls)
 
 
@@ -680,9 +729,11 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new', 'read_file', 'write_file'}:
         parts += [] if watched else several
         parts.append(_named(TRAP, module.source))
+    if needed & {'read_file', 'write_file'}:
+        parts.append(_named(SYSTEM, module.source))
     if checked:
         parts.append(CALL)
     if any(size >= LARGE for size in arrays.values()):
@@ -783,7 +834,9 @@ def _function(f, types, source, deep, arrays, structs, watched, unneeded):
                 lines.append('  anvil_call(%d, %d, %d);' % (size, *source.flat(item.span.start)))
             if item.op == 'foreign' and item.imm in watched:
                 lines.append('  anvil_at(%d, %d);' % source.flat(item.span.start))
-            lines.append(f'  {_instruction(item, f, types, source, structs, unneeded)};')
+            code = _instruction(item, f, types, source, structs, unneeded)
+            if code:
+                lines.append(f'  {code};')
         end = block.terminator
         if end.kind == 'jump':
             lines.append(f'  goto b{end.targets[0]};')
@@ -811,6 +864,8 @@ def _instruction(item, f, types, source, structs, unneeded):
         return _free(value if any_length(f.slots[item.imm].ty) else f'(&{value})' if item.imm >= f.params else value, f.slots[item.imm].ty, structs)
     if item.op == 'drop':
         return _free(args[0], target(types[item.args[0]]), structs)
+    if item.op == 'standard':
+        return f'*{args[0]} = (anvil_stream){{{item.imm}, {OPEN[item.imm]}}}'
     if item.op == 'put':
         return f'{args[0]}->mend_{structs[target(types[item.args[0]])][item.imm].name} = {args[1]}'
     if item.op in ('new', 'clone'):

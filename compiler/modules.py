@@ -8,13 +8,16 @@ from __future__ import annotations
 import re
 
 from . import syntax as ast
-from .layout import CONVERSIONS, SCALARS, SQUARE_ROOT, UNIT
+from .layout import CONVERSIONS, FILE, SCALARS, SQUARE_ROOT, UNIT
 from .source import SYSTEM, Diagnostic
 
 _UNIQUE = re.compile(rf'([A-Za-z_0-9]+)@([0-9]+|{SYSTEM})')
 # What the module system has. Its unique names have the name of the module behind them.
 STOP = f'stop@{SYSTEM}'
-SYSTEM_NAMES = {'stop': STOP}
+READ, WRITE = f'read@{SYSTEM}', f'write@{SYSTEM}'
+# The functions that give a file which is open from the start, in the order of their numbers in the system.
+STANDARD = tuple(f'{name}@{SYSTEM}' for name in ('input', 'output', 'errors'))
+SYSTEM_NAMES = {name.split('@')[0]: name for name in (STOP, FILE, *STANDARD, READ, WRITE)}
 
 
 def unique(name, number):
@@ -41,12 +44,18 @@ def reader(source, names):
 
     def show(match):
         name, number = match.groups()
-        return f'{name} of {source.files[int(number)].name}' if name in several else name
+        return f'{name} of {SYSTEM if number == SYSTEM else source.files[int(number)].name}' if name in several else name
     return lambda text: _UNIQUE.sub(show, text)
 
 
 def declarations(program):
     return program.externs + program.structs + program.functions
+
+
+def names(program):
+    """Every name for a reader: what the files declare, and what they take from the module system."""
+    taken = [name.name for item in program.imports if item.path == SYSTEM for name in item.names]
+    return [item.name for item in declarations(program)] + [SYSTEM_NAMES[name] for name in taken if name in SYSTEM_NAMES]
 
 
 def resolve(program):
@@ -126,7 +135,7 @@ class _Resolver:
         target = self.numbers.get(path)
         item = None if target is None else self.wanted(target, path, name)
         found = self.built_in(name) if path == SYSTEM else item and unique(item.name, target)
-        if local in CONVERSIONS or isinstance(item, ast.Struct) and (local in SCALARS or local == UNIT):
+        if local in CONVERSIONS or (isinstance(item, ast.Struct) or found == FILE) and (local in SCALARS or local == UNIT):
             self.fail('E0203', span, f'{local} is a built-in type')
             return
         if local == SQUARE_ROOT:

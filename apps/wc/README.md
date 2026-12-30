@@ -3,7 +3,7 @@
 Counts the lines, words and bytes of its input, like the `wc` that comes with macOS and Linux. It is the first program in Mend that does something useful with data from outside.
 
 ```sh
-python3 compiler/anvil.py build apps/wc/wc.mend --with apps/wc/input.c
+python3 compiler/anvil.py build apps/wc/wc.mend
 ./build/wc < README.md
 ```
 
@@ -18,7 +18,7 @@ fn count(block: [65536 of u8], size: i64, mut total: Counts) {
 
 `count` cannot print, call itself or copy the 64 KB block. If someone adds a `print` to it, the program is rejected. In C, Rust, Go and Python nothing in the function's declaration says this.
 
-Mend cannot read files or input itself. [`input.c`](input.c) does that, and the program relies on a claim that it prints nothing. `--test-claims` checks that claim while the program runs.
+The program is all Mend. `read` is [part of the compiler](../../docs/SPEC.md#standard-input-and-output) and never writes outside the block. Until 30 December 2026 a C file did the reading, and the promise not to print depended on a claim about it. The times below were measured with that version. [Both versions take the same time](../README.md).
 
 ## Compared with other languages
 

@@ -3,7 +3,7 @@
 Sorts the lines of its input by their bytes, like `LC_ALL=C sort`. The input can have any size that fits in memory. It is the first Mend program that does not have to guess how much data will come.
 
 ```sh
-python3 compiler/anvil.py build apps/sort/sort.mend --with apps/sort/bytes.c
+python3 compiler/anvil.py build apps/sort/sort.mend
 ./build/sort < README.md
 ```
 
@@ -28,7 +28,7 @@ fn merge(bytes: [u8], start: [i64], from: [i64], mut to: [i64], width: i64) {
 
 `merge` and the comparison inside it never allocate, free, print or copy an array. If someone adds a `new` to the comparison, the program is rejected.
 
-[`bytes.c`](bytes.c) reads the input and writes the output, because Mend cannot do that itself. The program claims that reading prints nothing and allocates nothing. `--test-claims` checks both while it runs.
+The program is all Mend. `read` and `write` are [part of the compiler](../../docs/SPEC.md#standard-input-and-output) and never leave the array. Until 30 December 2026 a C file did this, and the promises depended on claims about it. It also trusted the size that it was given. The times below were measured with that version. [Both versions take the same time](../README.md).
 
 ## Compared with other languages
 

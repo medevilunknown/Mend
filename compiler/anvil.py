@@ -102,6 +102,25 @@ def native(module, args):
     return 0
 
 
+class Console(interpreter.Streams):
+    """The input and output of this process. Output that could not be written is not tried again."""
+    def __init__(self):
+        self.waiting = bytearray()
+
+    def read(self, size):
+        return os.read(0, size)
+
+    def write(self, data):
+        self.waiting += data
+        if len(self.waiting) >= 1 << 16 or os.isatty(1):
+            self.flush()
+
+    def flush(self):
+        data, self.waiting = memoryview(self.waiting), bytearray()
+        while data:
+            data = data[os.write(1, data):]
+
+
 def execute(args):
     if args.file.suffix != '.mend':
         raise ValueError(f'{args.file}: expected a .mend file')
@@ -118,10 +137,11 @@ def execute(args):
     if args.action == 'check':
         return 0
     if args.action == 'interpret':
+        console = Console()
         try:
-            return interpreter.run(program, sys.stdout.buffer.write, arguments=[os.fsencode(word) for word in args.arguments])
+            return interpreter.run(program, console.write, arguments=[os.fsencode(word) for word in args.arguments], streams=console)
         finally:
-            sys.stdout.flush()
+            console.flush()
     if args.public:
         text = effects.public_text(program, module)
         if not text:
@@ -172,7 +192,7 @@ def main():
     except Diagnostic as error:
         print(json.dumps(error.to_json()) if args.json else error.render(), file=sys.stderr)
         return 1
-    except interpreter.BadArgument as error:
+    except (interpreter.BadArgument, interpreter.Failed) as error:
         print(error, file=sys.stderr)
         return 1
     except interpreter.Trap as trap:

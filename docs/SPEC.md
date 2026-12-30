@@ -292,7 +292,7 @@ This prints `100` and `99`. Everything said above about the owner of an array ho
 - A function with a parameter `mut text: Text` can replace the arrays in it, and the whole structure. That is different from a parameter `mut bytes: [u8]`, where only the elements can change.
 - `text.bytes[i] = f(mut text)` and `text.bytes[f(mut text)]` are errors. The place is found first, and `f` could free it. `text.used = f(mut text)` is allowed.
 
-A structure owns at most 256 arrays, those of the structures inside it included. An array cannot have elements that own an array.
+A structure owns at most 256 arrays and [files](#standard-input-and-output), those of the structures inside it included. An array cannot have elements that own an array.
 
 ## Structures
 
@@ -436,7 +436,43 @@ fn main(arguments: [str]) {
 - A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
 - With Anvil, the arguments follow `--`, as in `anvil run hello.mend -- Asha "Rao Vikram"`.
 
-`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. So far it has one function. `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
+`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the function `stop`, and what is needed for [files](#standard-input-and-output). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
+
+### Standard input and output
+
+`print` writes one value and a line feed. To read, or to write bytes as they are, a program imports from `system`:
+
+```rust
+import input, output, read, write from system
+
+fn main() {
+    let mut from = input()
+    let mut to = output()
+    let mut block = [65536 of u8(0)]
+    let mut size = read(mut from, mut block, 0)
+    while size > 0 {
+        write(mut to, block, 0, size)
+        size = read(mut from, mut block, 0)
+    }
+}
+```
+
+This copies everything from standard input to standard output.
+
+| Name | Meaning |
+| --- | --- |
+| `File` | The type of a file. It has no fields, and cannot be compared or printed |
+| `input()`, `output()`, `errors()` | Standard input, standard output and standard error, each a `File` |
+| `read(mut file, mut bytes, from)` | Reads into an array of `u8`, starting at the index `from`. The result is how many bytes came. It is 0 only at the end of the input, and can be less than there is room for |
+| `write(mut file, bytes, from, to)` | Writes the bytes from the index `from` up to, but not including, `to` |
+
+- **Ranges.** `read` needs an index inside the array, so there is always room for a byte. `write` needs `0 <= from <= to <= bytes.len`. Anything else is a [trap](#evaluation) before a byte is read or written.
+- **Direction.** Writing to standard input is a trap, and so is reading from the other two.
+- **Order.** Before `write` sends anything to standard output, it sends what `print` has collected. `write` itself keeps nothing back.
+- **Failures.** If the system cannot read or write, the program writes the reason and the position to standard error and exits with status 1, as in `cannot read: Is a directory at 7:20`. The reason is in the words of the system.
+- **Owners.** A `File` has one [owner](#memory-and-owners), like an array made with `new`. `let b = a` is an error, and `move a` gives it away. A structure can have a `File` as a field and then owns it. An array cannot have one as an element, and C cannot get one. Standard input, output and error stay open when their owner ends.
+
+Files cannot be opened by name yet.
 
 ## Contracts
 
@@ -453,7 +489,7 @@ A function has an effect if its own code causes it, or if it calls a function th
 
 | Effect | Cause |
 | --- | --- |
-| `io` | `print`, or [`stop`](#arguments-and-exit-status) |
+| `io` | `print`, [`stop`](#arguments-and-exit-status), `input`, `output`, `errors`, `read`, `write`, or the end of the owner of a [file](#standard-input-and-output) |
 | `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values. Not on [fractions](#fractions) |
 | `recursion` | A call that can lead back to the function that makes it |
 | `copy` | Copying an array or a structure that exists already, see below |
@@ -543,6 +579,9 @@ These stop the program with a **trap**:
 | A result outside `i64`, including `-9223372036854775808 / -1` and its remainder | `integer overflow` |
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
+| `read` from or `write` to a [file](#standard-input-and-output) with a range outside the array | `index out of range` |
+| `read` from a file for writing | `file is not open for reading` |
+| `write` to a file for reading | `file is not open for writing` |
 | `new [n of x]` with `n` below 0 | `negative array length` |
 | `new` when the system refuses the memory | `not enough memory` |
 | `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
@@ -589,14 +628,14 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement |
 | E0305 | A literal index is outside the array |
-| E0306 | An array length is not from 1 to 16777216, a type is too large, or a structure owns too many arrays |
+| E0306 | An array length is not from 1 to 16777216, a type is too large, or a structure owns too many arrays and files |
 | E0307 | `mut` or `move` is missing, not allowed or used with a type that does not have it |
 | E0308 | A variable that is lent or given away is used in another part of the same call or assignment |
 | E0309 | A type that cannot be passed to C or returned from it |
 | E0310 | A literal does not fit in `u8` |
-| E0311 | An [array of any length](#arrays-of-any-length) that belongs to the caller is kept or replaced, or one is inside another array |
-| E0312 | An array, or a structure with one, that has an [owner](#memory-and-owners) gets a second one without `move` or `new` |
-| E0313 | A variable is used after its array was given away |
+| E0311 | An [array of any length](#arrays-of-any-length) that belongs to the caller is kept or replaced, or one is inside another array, or a file is |
+| E0312 | An array, a file, or a structure with one, that has an [owner](#memory-and-owners) gets a second one without `move` or `new` |
+| E0313 | A variable is used after its array or file was given away |
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |

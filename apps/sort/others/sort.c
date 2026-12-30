@@ -1,5 +1,5 @@
 /* The same steps as sort.mend. */
-#include "../bytes.h"
+#include "bytes.h"
 
 #include <stdbool.h>
 #include <stdio.h>

@@ -1,9 +1,5 @@
 // Sorts the lines of standard input by their bytes, like LC_ALL=C sort. The input can have any size.
-
-@assume(no io, no alloc)
-extern "bytes.h" fn read_input(mut bytes: [u8], from: i64, room: i64) -> i64
-
-extern "bytes.h" fn write_output(bytes: [u8], size: i64)
+import input, output, read, write from system
 
 // Only the first bytes are used. The others are room to grow.
 struct Text { bytes: [u8], used: i64 }
@@ -19,13 +15,14 @@ fn grow(mut text: Text) {
     text.bytes = move more
 }
 
-@deny(io)
+@deny(recursion)
 fn read_all() -> Text {
+    let mut file = input()
     let mut text = Text(bytes: new [65536 of u8(0)], used: 0)
     let mut size = 1
     while size > 0 {
         if text.used == text.bytes.len { grow(mut text) }
-        size = read_input(mut text.bytes, text.used, text.bytes.len - text.used)
+        size = read(mut file, mut text.bytes, text.used)
         text.used = text.used + size
     }
     return text
@@ -155,5 +152,6 @@ fn main() {
     end_last_line(mut text)
     let start = starts(text)
     let order = sorted(text.bytes, start)
-    write_output(in_order(text, start, order), text.used)
+    let mut out = output()
+    write(mut out, in_order(text, start, order), 0, text.used)
 }

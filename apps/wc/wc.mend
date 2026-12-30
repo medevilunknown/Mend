@@ -1,7 +1,5 @@
 // Counts the lines, words and bytes of standard input, like wc.
-
-@assume(no io)
-extern "input.h" fn read_input(mut bytes: [65536 of u8], room: i64) -> i64
+import input, read from system
 
 struct Counts {
     lines: i64,
@@ -33,10 +31,11 @@ fn count(block: [65536 of u8], size: i64, mut total: Counts) {
 fn main() {
     let mut block = [65536 of u8(0)]
     let mut total = Counts(lines: 0, words: 0, bytes: 0, in_word: false)
-    let mut size = read_input(mut block, block.len)
+    let mut file = input()
+    let mut size = read(mut file, mut block, 0)
     while size > 0 {
         count(block, size, mut total)
-        size = read_input(mut block, block.len)
+        size = read(mut file, mut block, 0)
     }
     print(total.lines)
     print(total.words)

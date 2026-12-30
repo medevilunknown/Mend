@@ -10,9 +10,18 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 48](https://github.com/medevilunknown/ANVIL/pull/48)
+
+- Programs [read standard input and write standard output](/mend/docs/#standard-input-and-output) without C code, with `import input, output, read, write from system`. The range is checked every time, and a file has one owner, like an array. `@deny(io)` now also rejects functions that read
+
+**Mend**
+
+- [`wc`, `sort` and `summary`](https://github.com/medevilunknown/Mend/tree/main/apps) have no C left, and take the same time as before
+- The [playground](/playground/) failed on programs with arguments or `stop`. It runs them now, without arguments and with an empty input
+
 **Anvil** · [pull request 47](https://github.com/medevilunknown/ANVIL/pull/47)
 
-- A program can see what was typed after its name, with [`fn main(arguments: [str])`](/mend/docs/#arguments-and-exit-status), and end with a status of its own, with `import stop from system`. `anvil run hello.mend -- Asha` passes arguments on. Opening files without C code is [proposed](/research/files-and-arguments/) and comes next
+- A program can see what was typed after its name, with [`fn main(arguments: [str])`](/mend/docs/#arguments-and-exit-status), and end with a status of its own, with `import stop from system`. `anvil run hello.mend -- Asha` passes arguments on. Files without C code are [proposed](/research/files-and-arguments/) and come next
 
 **Anvil** · [pull request 46](https://github.com/medevilunknown/ANVIL/pull/46)
 

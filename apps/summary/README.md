@@ -3,7 +3,7 @@
 Reads a table and prints one line about each column: how many cells hold a number, are empty or hold something else, and the sum, average, smallest and largest number.
 
 ```sh
-python3 compiler/anvil.py build apps/summary/summary.mend --with apps/summary/input.c
+python3 compiler/anvil.py build apps/summary/summary.mend
 ./build/summary < my-table.csv
 ```
 
@@ -45,7 +45,7 @@ It reads 64 KB at a time and keeps only the cell it is in and a few numbers for 
 fn add_cell(mut table: Table, column: i64, cell: Text) {
 ```
 
-Counting a cell never allocates or prints, including all of the number reading inside it. A `print` there is a compile error. [`input.c`](input.c) reads, writes and reports errors, because Mend cannot do that itself.
+Counting a cell never allocates or prints, including all of the number reading inside it. A `print` there is a compile error. Reading, writing and reporting errors is Mend too, with [`system`](../../docs/SPEC.md#standard-input-and-output). Until 30 December 2026 a C file did that, and the times below were measured with it. [Both versions take the same time](../README.md).
 
 ## Compared with other languages
 
@@ -73,10 +73,9 @@ CC=gcc-15 python3 run.py my-results.csv
 
 ## What Mend still lacks
 
-Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). These are still missing:
+Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). [Modules](../../docs/SPEC.md#modules), arguments and standard input followed, so three files no longer have to be joined by hand and no C is left. These are still missing:
 
-- **Modules.** Three files have to be joined by hand.
-- **Files, arguments and errors.** The program reads only its standard input, and stops with an error through C.
+- **Opening files.** The program reads only its standard input.
 - **Names for states.** The reader is in state 0 to 4, and a comment says what they mean. C and Rust have enumerations.
 
 ## Limits
