@@ -87,7 +87,7 @@ class Interpreter:
         self.unnamed = []       # made and not given to a variable or a function
 
     def trap(self, reason, node):
-        raise Trap('trap: %s at %d:%d' % (reason, *self.source.position(node.span.start)))
+        raise Trap(f'trap: {reason} at {self.source.at(node.span.start)}')
 
     def call(self, name, args):
         if name not in self.functions:

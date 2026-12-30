@@ -219,7 +219,7 @@
    "remaining": [
     "Everything"
    ],
-   "next_action": "Decide the open questions of RFC 0008"
+   "next_action": "Build import and pub, the second step of RFC 0008"
   },
   {
    "id": "language.concurrency",

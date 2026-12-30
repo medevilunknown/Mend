@@ -233,6 +233,20 @@ static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   exit(101);
 }'''
 
+FILES = '''\
+/* Line numbers count through all files of the program. */
+typedef struct { int before; const char *name; } anvil_place;
+static const anvil_place anvil_files[] = {
+%s
+};
+
+static const anvil_place *anvil_file(int line) {
+  const anvil_place *file = anvil_files + %d;
+  while (file->before >= line) file--;
+  return file;
+}'''
+PLAIN = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-./')
+
 CALL = '''\
 /* The stack grows down. A quarter of it stays free for calls that are not checked. */
 static uintptr_t anvil_stack_end;
@@ -559,9 +573,30 @@ def _literal(value):
         return hexadecimal(value)
     if isinstance(value, int):
         return 'INT64_MIN' if value == -2 ** 63 else f'INT64_C({value})'
-    data = value.encode('utf8')
-    # Fixed-width octal escapes keep input bytes out of C syntax.
-    return '(anvil_str){"%s", %d}' % (''.join(f'\\{b:03o}' for b in data), len(data))
+    return '(anvil_str){"%s", %d}' % (_escaped(value), len(value.encode('utf8')))
+
+
+def _escaped(text, plain=False):
+    """The inside of a C string. Fixed-width octal escapes keep input bytes out of C syntax.
+
+    With plain, letters, digits and the usual characters of paths stay readable.
+    """
+    return ''.join(chr(b) if plain and chr(b) in PLAIN else f'\\{b:03o}' for b in text.encode('utf8'))
+
+
+def _named(text, source):
+    """Code that prints a position. With several files, it also prints the name of the file."""
+    if len(source.files) == 1:
+        return text
+    text = text.replace('at %d:%d\\n', 'at %s%d:%d\\n')
+    for line, column in (('anvil_line', 'anvil_column'), ('line', 'column')):
+        text = text.replace(f', {line}, {column});\n  ', f', anvil_file({line})->name, {line} - anvil_file({line})->before, {column});\n  ')
+    return text
+
+
+def _files(source):
+    rows = [f'  {{{file.before}, "{_escaped(file.name, plain=True) + ":" if file.start else ""}"}},' for file in source.files]
+    return FILES % ('\n'.join(rows), len(rows) - 1)
 
 
 def needs_math(module):
@@ -590,8 +625,9 @@ def emit(module, test_claims=False, keep_checks=False):
         i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
     prints = any(i.op == 'print' for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER] + [LIMITS] * checked + [OUTPUT] * prints + [STRING]
+    several = [_files(module.source)] if len(module.source.files) > 1 else []
     if watched:
-        parts = [POSIX, *parts, WATCH] + [COUNT] * counts
+        parts = [POSIX, *parts] + several + [_named(WATCH, module.source)] + [COUNT] * counts
     if any('f64' in made.values() for made in types.values()):
         parts.append(FLOATS)
     if needs_math(module):
@@ -604,7 +640,8 @@ def emit(module, test_claims=False, keep_checks=False):
     if watched:
         parts.append(_report(module.externs))
     if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new'}:
-        parts.append(TRAP)
+        parts += [] if watched else several
+        parts.append(_named(TRAP, module.source))
     if checked:
         parts.append(CALL)
     if any(size >= LARGE for size in arrays.values()):
@@ -619,7 +656,7 @@ def emit(module, test_claims=False, keep_checks=False):
     start += '  anvil_start();\n' if checked else ''
     if arrays['main'] >= LARGE:
         main = next(f for f in module.functions if f.name == 'main')
-        start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.position(main.span.start))
+        start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.flat(main.span.start))
     parts.append('int main(void) {\n' + start + '  mend_main();\n  return fflush(stdout) != 0;\n}')
     return '\n\n'.join(parts) + '\n'
 
@@ -630,7 +667,8 @@ def _foreign(externs, source, watched):
     probes, floats = [], []
     for e in externs:
         # Errors of the C compiler name the line of the declaration.
-        line = f'#line {source.position(e.span.start)[0]} "Mend source"'
+        name = _escaped(source.file(e.span.start).name, plain=True) if source.file(e.span.start).start else 'Mend source'
+        line = f'#line {source.position(e.span.start)[0]} "{name}"'
         # An array of any length arrives as the address of its first element.
         plain = ['&' + any_length(target(ty)) if any_length(target(ty)) else ty for ty in e.params]
         params = ', '.join('const ' * (target(ty) is not None and not lent) + _declare(ty, f'a{n}')
@@ -695,9 +733,9 @@ def _function(f, types, source, deep, arrays, structs, watched, unneeded):
         for item in block.instructions:
             if item.op == 'call' and item.imm in deep:
                 size = arrays[f.name] + arrays[item.imm]
-                lines.append('  anvil_call(%d, %d, %d);' % (size, *source.position(item.span.start)))
+                lines.append('  anvil_call(%d, %d, %d);' % (size, *source.flat(item.span.start)))
             if item.op == 'foreign' and item.imm in watched:
-                lines.append('  anvil_at(%d, %d);' % source.position(item.span.start))
+                lines.append('  anvil_at(%d, %d);' % source.flat(item.span.start))
             lines.append(f'  {_instruction(item, f, types, source, structs, unneeded)};')
         end = block.terminator
         if end.kind == 'jump':
@@ -731,7 +769,7 @@ def _instruction(item, f, types, source, structs, unneeded):
     if item.op in ('new', 'clone'):
         element, made = any_length(item.ty), f'r{item.dst}'
         size, value = (args[0], '*' * is_composite(element) + args[1]) if item.op == 'new' else (args[0] + '.size', args[0] + '.item[i]')
-        line, column = source.position(item.span.start)
+        line, column = source.flat(item.span.start)
         return (f'{made} = ({_c_type(item.ty)}){{anvil_new({size}, sizeof *{made}.item, {line}, {column}), {size}}}; '
                 f'for (int64_t i = 0; i < {made}.size; i++) {made}.item[i] = {value}')
     if item.op == 'const':
@@ -744,7 +782,7 @@ def _instruction(item, f, types, source, structs, unneeded):
         if item.dst in unneeded:
             value = f'&{items}[{args[1]}]'
         else:
-            value = '&%s[anvil_index(%s, %s, %d, %d)]' % (items, args[1], length, *source.position(item.span.start))
+            value = '&%s[anvil_index(%s, %s, %d, %d)]' % (items, args[1], length, *source.flat(item.span.start))
     elif item.op == 'view':
         value = f'({_c_type(item.ty)}){{{args[0]}->item, {split_array(target(types[item.args[0]]))[0]}}}'
     elif item.op == 'bytes':
@@ -786,5 +824,5 @@ def _instruction(item, f, types, source, structs, unneeded):
     elif item.dst in unneeded:
         value = f'-{args[0]}' if item.op == 'neg' else f'{args[0]} {SYMBOLS[item.op]} {args[1]}'
     else:
-        value = f'anvil_{item.op}(%s, %d, %d)' % (', '.join(args), *source.position(item.span.start))
+        value = f'anvil_{item.op}(%s, %d, %d)' % (', '.join(args), *source.flat(item.span.start))
     return value if item.dst is None else f'r{item.dst} = {value}'

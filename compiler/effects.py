@@ -244,7 +244,7 @@ def to_text(module):
             what = 'free' if step.ends == ir.UNNAMED else f'free of {step.ends}'
         elif item.op == 'clone':
             what = 'new'
-        text = '%s at %d:%d' % (what, *module.source.position(item.span.start))
+        text = f'{what} at {module.source.at(item.span.start)}'
         return text if item.op != 'call' or step.next else f'{text}, which leads back to {step.function}'
 
     lines, reached = [], foreign(module)
@@ -264,7 +264,7 @@ def _claims(externs):
 
 def to_json(module):
     reached = foreign(module)
-    return {'schema': 'anvil-effects/0', 'functions': [{'name': name, 'effects': [{
+    return {'schema': 'anvil-effects/0', **module.source.parts(), 'functions': [{'name': name, 'effects': [{
         'effect': effect,
         'path': [{'function': step.function, 'op': step.item.op,
                   'callee': step.item.imm if step.item.op in ('call', 'foreign') else None,
@@ -274,9 +274,7 @@ def to_json(module):
 
 def to_graph(program, module):
     """The functions of a program for tools that draw it: calls, effects and contracts, broken ones included."""
-    def place(span):
-        line, column = module.source.position(span.start)
-        return {'line': line, 'column': column, 'span': module.source.byte_span(span)}
+    place = module.source.place
 
     def calls(function):
         sites = {}
@@ -297,7 +295,7 @@ def to_graph(program, module):
 
     found, silent, reached = summarize(module), unclaimed(module), foreign(module)
     return {'schema': 'anvil-graph/0', 'file': module.source.name, 'functions': [{
-        'name': tree.name, **place(tree.name_span), 'body': module.source.byte_span(tree.span),
+        'name': tree.name, **place(tree.name_span), 'body': place(tree.span)['span'],
         'params': [{'name': slot.name, 'type': slot.ty} for slot in function.slots[:function.params]],
         'result': function.result,
         'denies': [contract(tree.name, effect) for effect in tree.deny],
