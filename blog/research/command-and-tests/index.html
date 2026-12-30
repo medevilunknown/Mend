@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0010 · The mend command and tests · Mend and Anvil</title>
+<meta name="description" content="RFC 0010 · The mend command and tests, from the Mend repository.">
+<meta property="og:title" content="RFC 0010 · The mend command and tests">
+<meta property="og:description" content="RFC 0010 · The mend command and tests, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0010-the-mend-command-and-tests">RFC 0010 · The mend command and tests</h1>
+<p>Status: Draft · Date: 2026-12-30</p>
+<p>Nothing here is built yet. The <a href="#open-questions">first four questions</a> need a decision.</p>
+<h2 id="problem">Problem</h2>
+<p>Starting and testing a Mend program is harder than writing one:</p>
+<ul><li><strong>The command is long.</strong> <code>python3 compiler/anvil.py run examples/main.mend</code> only works in the folder of this repository. From anywhere else it needs the full path.</li><li><strong>A test needs its own <code>main</code>.</strong> It prints something, and another program has to compare that with what should have come. The tests of <a href="https://github.com/medevilunknown/Mend/blob/main/lib"><code>lib</code></a> are 341 lines of Python for that reason. Someone who only knows Mend cannot test a function.</li><li><strong>Private functions cannot be tested</strong> from another file, because only <code>pub</code> functions can be imported.</li><li><strong>Examples miss cases.</strong> This function looks right, and gives the right answer for <code>[1, 5, 3]</code>:</li></ul>
+<pre tabindex="0" data-language="mend"><code><i class="key">fn</i> largest(values: [<i class="type">i64</i>]) -&gt; <i class="type">i64</i> {
+    <i class="key">let</i> <i class="key">mut</i> best = <i class="num">0</i>
+    <i class="key">let</i> <i class="key">mut</i> i = <i class="num">0</i>
+    <i class="key">while</i> i &lt; values.len {
+        <i class="key">if</i> values[i] &gt; best { best = values[i] }
+        i = i + <i class="num">1</i>
+    }
+    <i class="key">return</i> best
+}</code></pre>
+<p>For <code>[-1]</code> it returns 0. The person who wrote it did not think of negative numbers, so there is probably no test with one either.</p>
+<h2 id="proposal">Proposal</h2>
+<h3 id="the-command">The command</h3>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code>mend check rows.mend</code></td><td>Reports errors and runs nothing. The file needs no <code>main</code></td></tr><tr><td><code>mend run rows.mend table.csv</code></td><td>Compiles and runs. Everything after the file goes to the program</td></tr><tr><td><code>mend build rows.mend</code></td><td>Writes an executable to <code>build/</code></td></tr><tr><td><code>mend test rows.mend</code></td><td>Runs the <a href="#a-test">tests</a></td></tr></tbody></table></div>
+<p>Options stand before the file, so the program's arguments need no <code>--</code>. The options for C code, <code>--cc</code>, <code>--with</code> and <code>--lib</code>, work as they do in Anvil. Everything else, such as <code>emit-c</code> and <code>effects</code>, stays in <code>anvil</code>, which does not change.</p>
+<p><code>mend</code> is a file in the main folder of this repository. It uses the included compiler and needs what the compiler needs: Python 3.9 and, except for <code>check</code>, a C compiler. It installs nothing. To use it from every folder, a person makes one link to it:</p>
+<pre tabindex="0" data-language="sh"><code>ln -s "$PWD/mend" ~/.local/bin/mend</code></pre>
+<h3 id="a-test">A test</h3>
+<p>A test is a function with <code>@test</code> in front. It can stand in any file, next to what it tests, and can use the private functions there:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">import</i> expect from system
+
+<i class="key">@test</i>
+<i class="key">fn</i> finds_the_largest() {
+    expect(largest([<i class="num">1</i>, <i class="num">5</i>, <i class="num">3</i>]) == <i class="num">5</i>)
+}</code></pre>
+<p><code>expect</code> takes a <code>bool</code>. If it is <code>false</code>, the program stops with a trap, like a wrong index. If the argument compares two numbers, truth values or bytes, the message has both:</p>
+<pre tabindex="0" data-language="text"><code>trap: expected 0 == -1 at 14:5</code></pre>
+<p><strong>A test passes</strong> if it returns. It fails if it traps, calls <code>stop</code>, or takes longer than ten seconds.</p>
+<ul><li>A test has no result, no <code>pub</code> and no <code>mut</code> or <code>move</code> parameter. It can have a contract, such as <code>@test @deny(alloc) fn</code>.</li><li>Only a test can call a test.</li><li><code>@test</code> is not a reserved word. Programs can still have a function named <code>test</code>.</li><li><code>check</code>, <code>run</code> and <code>build</code> check tests like all other code, but leave them out of the program. Anvil already does that with functions nobody calls.</li><li><code>expect</code> can be used outside tests too, and is never removed there. It has none of the effects.</li></ul>
+<h3 id="which-tests-run">Which tests run</h3>
+<p><code>mend test rows.mend</code> runs the tests in <code>rows.mend</code> and in every file that it imports by path, directly or not. The library is not included. To test a library file, name it. <code>main</code> does not run, and the file does not need one.</p>
+<p>This follows from <a href="/research/modules/#finding-a-file">how imports work</a>: paths start at the folder of the file given to the compiler. Without that file, a tool cannot know what a path means. A file that nothing imports is therefore not tested. The command can take several files.</p>
+<p>Each test starts with empty standard input, in the current folder. One that fails does not stop the others. What a test prints is shown only if it fails. The exit status is 0 if all passed, and 1 if one failed or there were none, so that a wrong name does not look like success.</p>
+<h3 id="tests-that-search-for-a-mistake">Tests that search for a mistake</h3>
+<p>A test can have parameters. Then <code>mend test</code> chooses the values:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">@test</i>
+<i class="key">fn</i> largest_is_inside(values: [<i class="type">i64</i>]) {
+    <i class="key">if</i> values.len == <i class="num">0</i> { <i class="key">return</i> }
+    expect(contains(values, largest(values)))
+}</code></pre>
+<p>The test says what has to be true for every array. It runs 1,000 times with different ones. For the function above, the report would be:</p>
+<pre tabindex="0" data-language="text"><code>rows.mend  finds_the_largest   passed
+rows.mend  largest_is_inside   failed
+  trap: expectation failed at 24:5
+  the smallest case found, from seed 1:
+
+    @test
+    fn largest_is_inside_again() {
+        largest_is_inside([-1])
+    }
+
+1 passed, 1 failed</code></pre>
+<ul><li><strong>Types.</strong> <code>i64</code>, <code>u8</code>, <code>f64</code>, <code>bool</code>, <code>str</code>, structures, and arrays of these, also of any length. A <code>File</code> is an error, because no value for it can be chosen.</li><li><strong>Values.</strong> Small ones and those at the edges come more often: 0, 1, -1, the smallest and largest <code>i64</code>, infinity, empty text and empty arrays. They are the same on every system.</li><li><strong>A smaller case.</strong> When a test fails, the command tries shorter arrays and numbers closer to zero, as long as the test still fails. That gives <code>[-1]</code> instead of forty large numbers. It is the smallest case found, which need not be the smallest there is.</li><li><strong>Repeating.</strong> The seed is always 1 unless <code>--seed</code> gives another, so a second run finds the same. The report is also a test. Pasted into the file, it checks this case from then on, whatever the seed. If a value cannot be written down in Mend, the report says so and gives the seed.</li><li><strong>More.</strong> <code>--runs 100000</code> searches longer.</li></ul>
+<p>The values for one test depend on the seed and the name of the test only. Adding a test does not change what the others get.</p>
+<p>A test that passes has not proven anything. It found no mistake in 1,000 tries, and the report says how many there were.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Case</th></tr></thead><tbody><tr><td>E0209</td><td><em>New.</em> A test has a result, <code>pub</code>, or a parameter for which no value can be chosen, or something that is not a test calls it</td></tr><tr><td>E0100</td><td><code>@</code> with another word than <code>deny</code>, <code>assume</code> or <code>test</code></td></tr><tr><td>E0502</td><td>A test is imported</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>To learn:</strong> four commands, <code>@test</code> and <code>expect</code>.</li><li><strong>To read:</strong> files with tests are longer.</li><li><strong>At run time:</strong> nothing, because tests are not in the program.</li><li><strong>When compiling:</strong> tests are checked each time. How much that costs has to be measured.</li><li><strong>When testing:</strong> one compilation for each file named. Today <code>run</code> takes about 0.4 seconds for a ten-line program on an M2 with clang, and nearly all of that is the C compiler. The goal is less than one second for a file with ten tests of 1,000 runs each, if the tests themselves are short.</li><li><strong>In the compiler:</strong> both compilers learn <code>@test</code>, <code>expect</code> and the new error. Choosing values, making them smaller and reporting is one program in Python at first, like the interpreter.</li><li><strong>In existing programs:</strong> nothing changes.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> Tests stay in Python. For comparing <code>exp</code> with 60-digit arithmetic that is still right, and those tests stay.</li><li><strong>Files for tests only.</strong> In Go, tests are functions whose names begin with <code>Test</code> in files that <a href="https://pkg.go.dev/testing#pkg-overview">end in <code>_test.go</code></a>. In Mend such a file could not reach private functions. Anyone who prefers separate files can still import into one.</li><li><strong>Tests with a sentence as a name.</strong> Zig has <a href="https://ziglang.org/documentation/master/#Zig-Test"><code>test &quot;name&quot; { }</code></a> at the top level of a file. It reads well, but needs a new word in the language and has no place for parameters. Rust marks functions <a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html#structuring-test-functions">with <code>#[test]</code></a>, and Mend already writes contracts with <code>@</code>.</li><li><strong>A library for choosing values.</strong> Without closures and generics, Mend cannot express one. The types of the parameters already say what is needed.</li><li><strong>Keep failing cases in files.</strong> Go's fuzzing <a href="https://go.dev/doc/security/fuzz/#failing-input">writes them to <code>testdata/fuzz</code></a>, and proptest <a href="https://proptest-rs.github.io/proptest/proptest/failure-persistence.html">recommends keeping its files of seeds</a> with the code. Hypothesis keeps a local database, and <a href="https://hypothesis.readthedocs.io/en/latest/tutorial/replaying-failures.html#prefer-example-over-the-database-for-correctness">recommends a written example</a> where a case must be checked every time. Mend would go straight to the written example. No folder appears that needs explaining.</li><li><strong>Test every file in a folder.</strong> Convenient, but paths in imports would need a second meaning, or a file that marks the project. Packages may bring one.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<p>The first four decide what people type and write.</p>
+<ol><li><strong>Is the command called <code>mend</code>?</strong> Mend.io, which sells security scanners, already has <a href="https://docs.mend.io/platform/latest/download-the-mend-cli">a command with this name</a>, and its instructions put it at <code>/usr/local/bin/mend</code>. Suggested: keep <code>mend</code>, since nothing is installed without the person making the link, and they can choose another name for it. That has to be decided again before Mend is offered through a package manager. The other choice is a name that is still free, such as <code>mendc</code>, if a search confirms that. This is about avoiding confusion and is not legal advice about the name.</li><li><strong>How is a test written?</strong> Suggested: <code>@test fn</code>, in any file. The other choice is <code>test &quot;a sentence&quot; { }</code>.</li><li><strong>How are values chosen?</strong> Suggested: from the types of the parameters. The other choice is to leave this out and only have tests with fixed values, which is much less work.</li><li><strong>Is the seed fixed?</strong> Suggested: yes, so that the same code gives the same result, also in automatic checks. The other choice is a new seed each time. That finds more over the weeks, but a change can then fail because of a mistake that was there before. <code>--seed</code> allows both.</li><li><strong>How does a test say that a trap is right?</strong> Mend promises to stop at a wrong index, and a library should be able to test that. Suggested: later, as <code>@test(trap)</code>, when a library needs it.</li><li><strong>What about cases that a test skips?</strong> <code>if values.len == 0 { return }</code> counts as a run. If a test skips nearly everything, 1,000 runs mean little. An experiment has to show how often that happens before anything is added.</li></ol>
+<p>Not part of this: measuring speed, measuring which lines ran, running tests side by side, formatting, and packages.</p>
+<h2 id="order-of-work">Order of work</h2>
+<p>Each step goes to Anvil first where it changes the compiler, with programs that must run and programs that must be rejected.</p>
+<ol><li><strong><code>mend</code> with <code>check</code>, <code>run</code> and <code>build</code>.</strong> <em>Finished when</em> the quick start in the README uses it, and it works from another folder and through a link.</li><li><strong><code>@test</code>, <code>expect</code> and <code>mend test</code></strong> for tests without parameters. <em>Finished when</em> the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.</li><li><strong>Parameters, seeds and smaller cases.</strong> <em>Finished when</em> the search finds <code>[-1]</code> in the example above, a set of functions with known mistakes shows how many it finds, and the pasted test fails in the same way.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0010-command-and-tests.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
