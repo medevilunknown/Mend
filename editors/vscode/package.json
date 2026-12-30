@@ -1,8 +1,8 @@
 {
   "name": "mend-language",
   "displayName": "Mend",
-  "description": "Syntax highlighting for the experimental Mend language",
-  "version": "0.1.0",
+  "description": "Errors while typing, hover, go to definition and colours for the experimental Mend language",
+  "version": "0.2.0",
   "publisher": "medevilunknown",
   "icon": "icons/mend.png",
   "keywords": ["mend", "anvil", "systems language"],
@@ -12,7 +12,21 @@
   "homepage": "https://github.com/medevilunknown/Mend#readme",
   "engines": {"vscode": "^1.75.0"},
   "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:mend"],
+  "capabilities": {"untrustedWorkspaces": {"supported": true}, "virtualWorkspaces": false},
   "contributes": {
+    "configuration": {
+      "title": "Mend",
+      "properties": {
+        "mend.command": {
+          "type": "string",
+          "default": "mend",
+          "scope": "machine",
+          "markdownDescription": "The `mend` command that checks your files: its name if it is on your `PATH`, or the full path of the file `mend` in your copy of the repository. Reload the window after changing it."
+        }
+      }
+    },
     "languages": [{
       "id": "mend",
       "aliases": ["Mend"],

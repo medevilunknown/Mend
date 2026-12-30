@@ -15,7 +15,7 @@ from xml.sax.saxutils import escape, quoteattr
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TYPES = {'.json': 'application/json', '.md': 'text/markdown', '.txt': 'text/plain', '.svg': 'image/svg+xml',
-         '.png': 'image/png', '.vsixmanifest': 'text/xml'}
+         '.png': 'image/png', '.js': 'application/javascript', '.vsixmanifest': 'text/xml'}
 
 
 def contents():

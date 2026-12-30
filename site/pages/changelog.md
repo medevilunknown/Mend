@@ -10,6 +10,11 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Mend**
+
+- [VS Code shows errors while you type](/mend/install/#4-errors-and-colours-in-vs-code), also broken promises and errors in imported files that are not saved yet. Pointing at a function shows its declaration, its comment and its effects. Go to definition works across files and into the library
+- `mend serve` is a language server, which other editors can start too. It has no completion yet
+
 **Anvil** · [pull request 53](https://github.com/medevilunknown/ANVIL/pull/53)
 
 - [Tests that search for a mistake](/mend/docs/#tests-that-search-for-a-mistake): a test with parameters runs with 1,000 chosen values. If one fails, the report has the smallest case found, written as a test to paste
