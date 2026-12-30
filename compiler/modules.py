@@ -9,9 +9,12 @@ import re
 
 from . import syntax as ast
 from .layout import CONVERSIONS, SCALARS, SQUARE_ROOT, UNIT
-from .source import Diagnostic
+from .source import SYSTEM, Diagnostic
 
-_UNIQUE = re.compile(r'([A-Za-z_0-9]+)@([0-9]+)')
+_UNIQUE = re.compile(rf'([A-Za-z_0-9]+)@([0-9]+|{SYSTEM})')
+# What the module system has. Its unique names have the name of the module behind them.
+STOP = f'stop@{SYSTEM}'
+SYSTEM_NAMES = {'stop': STOP}
 
 
 def unique(name, number):
@@ -84,7 +87,7 @@ class _Resolver:
         for number, imports in enumerate(self.imports):
             places = {}
             for item in imports:
-                if item.path not in self.numbers:
+                if item.path not in self.numbers and item.path != SYSTEM:
                     self.fail('E0500', item.path_span, self.source.missing(item.path))
                 for name in item.names:
                     self.take(number, item.path, name, places)
@@ -122,6 +125,7 @@ class _Resolver:
         local, span = (name.alias, name.alias_span) if name.alias else (name.name, name.name_span)
         target = self.numbers.get(path)
         item = None if target is None else self.wanted(target, path, name)
+        found = self.built_in(name) if path == SYSTEM else item and unique(item.name, target)
         if local in CONVERSIONS or isinstance(item, ast.Struct) and (local in SCALARS or local == UNIT):
             self.fail('E0203', span, f'{local} is a built-in type')
             return
@@ -134,11 +138,21 @@ class _Resolver:
         if earlier:
             self.fail('E0203', span, f'{local} is already used in this file, write as and another name after it',
                       (earlier, 'also defined here'))
-        if earlier or not item:
+        if earlier or not found:
             # A use may mean either one, or nothing that is known.
             self.unknown.add(self.meanings[number].setdefault(local, unique(local, number)))
         else:
-            self.meanings[number][local] = unique(item.name, target)
+            self.meanings[number][local] = found
+
+    def built_in(self, name):
+        """The unique name of something in the module system, or None after reporting that it is not there."""
+        if name.name not in SYSTEM_NAMES:
+            self.absent(SYSTEM, name, SYSTEM_NAMES)
+        return SYSTEM_NAMES.get(name.name)
+
+    def absent(self, path, name, others):
+        near = _nearest(name.name, others)
+        self.fail('E0502', name.name_span, f'{path} has no function or structure {name.name}' + (f', did you mean {near}?' if near else ''))
 
     def wanted(self, target, path, name):
         """The declaration that an import names, or None after reporting that there is none."""
@@ -149,9 +163,7 @@ class _Resolver:
             if origin:
                 self.fail('E0502', name.name_span, f'{path} only imports {name.name}, import it from {origin}')
             else:
-                near = _nearest(name.name, [n for n, item in self.declared[target].items() if _public(item)])
-                self.fail('E0502', name.name_span, f'{path} has no function or structure {name.name}'
-                          + (f', did you mean {near}?' if near else ''))
+                self.absent(path, name, [n for n, item in self.declared[target].items() if _public(item)])
         elif not _public(item):
             hint = ('a C function is private to its file, write a pub fn that calls it' if isinstance(item, ast.Extern)
                     else 'write pub before it to let other files use it')

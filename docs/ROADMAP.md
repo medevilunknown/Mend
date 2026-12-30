@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Files and arguments** without C code, as proposed in [RFC 0009](rfcs/0009-files-and-arguments.md).
+2. **Files** without C code, as proposed in [RFC 0009](rfcs/0009-files-and-arguments.md). Its first step is done: a program gets its arguments and can choose its exit status.
 3. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
 4. **A language server** using Anvil's JSON diagnostics.
 

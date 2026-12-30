@@ -13,6 +13,9 @@ class Span(NamedTuple):
     end: int
 
 
+# The module that the compiler has itself. No file is read for it.
+SYSTEM = 'system'
+
 # More would scroll the first ones away. JSON output lists every error.
 MAX_SHOWN = 20
 
@@ -87,6 +90,8 @@ class Source:
 
     def request(self, name):
         """Add an imported file, unless it is here already or cannot be read."""
+        if name == SYSTEM:
+            return
         folder, path = (self.library, name + '.mend') if in_library(name) else (Path(self.name).parent, name)
         if self.read and folder is not None and all(file.name != name for file in self.files):
             data = self.read(folder, path)

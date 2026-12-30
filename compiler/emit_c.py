@@ -233,6 +233,43 @@ static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   exit(101);
 }'''
 
+# If main takes the arguments of the program.
+ARGUMENTS = '''\
+/* The size of a text, if it is UTF-8. */
+static bool anvil_text(const char *text, size_t *size) {
+  const unsigned char *at = (const unsigned char *)text;
+  while (*at) {
+    unsigned char first = *at++;
+    int more = first < 0x80 ? 0 : first >= 0xc2 && first < 0xe0 ? 1 : first >= 0xe0 && first < 0xf0 ? 2 : first >= 0xf0 && first < 0xf5 ? 3 : -1;
+    unsigned char least = first == 0xe0 ? 0xa0 : first == 0xf0 ? 0x90 : 0x80, most = first == 0xed ? 0x9f : first == 0xf4 ? 0x8f : 0xbf;
+    if (more < 0) return false;
+    for (; more > 0; more--, at++) {
+      if (*at < least || *at > most) return false;
+      least = 0x80;
+      most = 0xbf;
+    }
+  }
+  *size = (size_t)(at - (const unsigned char *)text);
+  return true;
+}
+
+/* What comes after the name of the program. The memory stays until the program ends. */
+static anvil_str *anvil_arguments(int count, char **words) {
+  anvil_str *item = malloc((size_t)(count > 1 ? count : 1) * sizeof *item);
+  if (!item) {
+    fputs("not enough memory for the arguments\\n", stderr);
+    exit(1);
+  }
+  for (int i = 1; i < count; i++) {
+    item[i - 1].data = words[i];
+    if (!anvil_text(words[i], &item[i - 1].size)) {
+      fprintf(stderr, "argument %d is not valid UTF-8\\n", i);
+      exit(1);
+    }
+  }
+  return item;
+}'''
+
 FILES = '''\
 /* Line numbers count through all files of the program. */
 typedef struct { int before; const char *name; } anvil_place;
@@ -460,6 +497,10 @@ static void anvil_print_bool(bool value) {
 static void anvil_print_str(anvil_str value) {
   if (fwrite(value.data, 1, value.size, stdout) != value.size || putchar('\\n') < 0) exit(1);
 }''',
+    'stop': '''\
+static _Noreturn void anvil_stop(uint8_t status) {
+  exit(fflush(stdout) != 0 ? 1 : status);
+}''',
 }
 
 
@@ -654,10 +695,15 @@ def emit(module, test_claims=False, keep_checks=False):
     start += '  anvil_watch();\n' if watched else ''
     start += '  anvil_count();\n' if counts else ''
     start += '  anvil_start();\n' if checked else ''
+    main = next(f for f in module.functions if f.name == 'main')
     if arrays['main'] >= LARGE:
-        main = next(f for f in module.functions if f.name == 'main')
         start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.flat(main.span.start))
-    parts.append('int main(void) {\n' + start + '  mend_main();\n  return fflush(stdout) != 0;\n}')
+    given, arguments = 'void', ''
+    if main.params:
+        parts.append(ARGUMENTS)
+        given = 'int count, char **words'
+        arguments = f'({_c_type(main.slots[0].ty)}){{anvil_arguments(count, words), count > 1 ? count - 1 : 0}}'
+    parts.append(f'int main({given}) {{\n{start}  mend_main({arguments});\n  return fflush(stdout) != 0;\n}}')
     return '\n\n'.join(parts) + '\n'
 
 
@@ -820,6 +866,8 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = f'!{args[0]}'
     elif item.op in INFIX:
         value = f'{args[0]} {INFIX[item.op]} {args[1]}'
+    elif item.op == 'stop':
+        value = f'anvil_stop({args[0]})'
     elif item.op == 'print':
         value = f'anvil_{_print(types[item.args[0]])}({args[0]})'
     elif item.dst in unneeded:

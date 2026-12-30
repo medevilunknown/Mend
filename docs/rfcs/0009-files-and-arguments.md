@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-Nothing here is built yet. Three [questions](#open-questions) need a decision first.
+The first of three [steps](#order-of-work) is done: arguments and `stop`. The [specification](../SPEC.md#arguments-and-exit-status) has the rules. Files are not built yet. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -131,7 +131,7 @@ This changes what `@assume(no io)` claims about a C function: one that reads can
 
 ## Open questions
 
-The first three decide how programs look. For the others, the proposal follows the suggestion until a program shows that it is wrong.
+The first three decide how programs look. They were decided on 30 December 2026, as suggested. For the others, the proposal follows the suggestion until a program shows that it is wrong.
 
 1. **Where do files come from?** Suggested: a module `system` in the compiler. The other choice is a library file with C next to it, which is less work and keeps contracts trusted.
 2. **How does a program get its arguments?** Suggested: `fn main(arguments: [str])`, without the program's name. The other choice is a function that can be called anywhere.
@@ -145,6 +145,6 @@ Not part of this: folders, deleting and renaming, moving inside a file, the time
 
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
-1. **`main(arguments: [str])` and `stop`.** Done when both compilers and the interpreter agree, also on an argument that is not UTF-8.
+1. **`main(arguments: [str])` and `stop`.** *Done:* both compilers and the interpreter agree, also on an argument that is not UTF-8. The check for that agrees with Python's on every mix of up to four bytes from the edges of what UTF-8 allows.
 2. **`File` with `input`, `output`, `errors`, `read` and `write`.** Done when `wc`, `sort` and `summary` have no C left, pass their tests, and the time is measured against the goal above.
 3. **`open` and `create`.** Done when `summary` takes a file name, and tests cover a missing file, a folder, a file without permission and a full disk where the system can imitate one.

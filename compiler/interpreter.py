@@ -11,7 +11,7 @@ import sys
 import threading
 
 from . import syntax as ast
-from .modules import plain
+from .modules import STOP, plain
 from .layout import CONVERSIONS, SQUARE_ROOT, any_length, owned_by
 
 MAX_CALLS = 1000
@@ -39,24 +39,38 @@ class Array(list):
     freed = False
 
 
+class BadArgument(Exception):
+    """An argument of the program that is not UTF-8."""
+
+
+class Stopped(Exception):
+    """The program ended itself with a status."""
+
+    def __init__(self, status):
+        self.status = status
+
+
 class _Return(Exception):
     def __init__(self, value):
         self.value = value
 
 
-def run(program, write, make=None):
-    """Execute main. write receives output bytes. Raises Trap on a runtime error.
+def run(program, write, make=None, arguments=()):
+    """Execute main and return the status. write receives output bytes. Raises Trap on a runtime error.
 
     make builds the interpreter, for tests that watch what a program does.
     """
-    failure = []
+    failure, status = [], [0]
 
     def target():
         try:
             interpreter = (make or Interpreter)(program, write)
-            interpreter.call('main', [])
+            takes = interpreter.functions['main'].params
+            interpreter.call('main', [_texts(arguments)] if takes else [])
             if interpreter.arrays:
                 raise Mistake(f'{interpreter.arrays} arrays are never freed')
+        except Stopped as stop:
+            status[0] = stop.status
         except RecursionError:
             failure.append(LimitReached('interpreter stack limit reached'))
         except BaseException as error:
@@ -74,6 +88,17 @@ def run(program, write, make=None):
         threading.stack_size(size)
     if failure:
         raise failure[0]
+    return status[0]
+
+
+def _texts(arguments):
+    texts = []
+    for number, word in enumerate(arguments, 1):
+        try:
+            texts.append(word.decode('utf8'))
+        except UnicodeDecodeError:
+            raise BadArgument(f'argument {number} is not valid UTF-8') from None
+    return texts
 
 
 class Interpreter:
@@ -251,6 +276,8 @@ class Interpreter:
             return self.alive(env[node.binding])
         if isinstance(node, ast.Call) and node.name == SQUARE_ROOT:
             return _square_root(self.value(node.args[0], env))
+        if isinstance(node, ast.Call) and node.name == STOP:
+            raise Stopped(self.value(node.args[0], env))
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             value = self.value(node.args[0], env)
             if node.name == 'u8' and not 0 <= value <= 255:

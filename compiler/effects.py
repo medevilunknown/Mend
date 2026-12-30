@@ -3,7 +3,7 @@
 A claim covers all code the function can reach, whatever its conditions
 evaluate to. A missing effect is a promise: no run of the function has it.
 
-io          prints
+io          prints, or stops the program with a status
 arithmetic  uses an operator that is checked and may trap
 recursion   can reach a function that leads back to itself, so the depth of
             its calls has no limit known here
@@ -63,7 +63,7 @@ def summarize(module):
     details = {'copy': copies, 'free': ends}
     open_ended = {e.name for e in module.externs if set(EFFECTS) - set(e.assumes)}
     causes = {
-        'io': lambda name, item: item.op == 'print',
+        'io': lambda name, item: item.op in ('print', 'stop'),
         'arithmetic': lambda name, item: item.op in SIGNS,
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
         'copy': lambda name, item: id(item) in copies,
@@ -192,6 +192,8 @@ def _reason(step):
     item = step.item
     if item.op == 'print':
         return f'{step.function} prints'
+    if item.op == 'stop':
+        return f'{step.function} stops the program'
     if step.copies and step.bytes is None:
         return f'{step.function} copies into an array of any length'
     if step.copies:
