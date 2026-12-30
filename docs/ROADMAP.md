@@ -13,7 +13,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Modules and packages,** with the effects of public functions written down.
+4. **Modules and packages,** with the effects of public functions written down. [RFC 0008](rfcs/0008-modules.md) proposes the modules and has questions to decide.
 5. **A larger program** that needs text, files and a heap.
 
 **Done**

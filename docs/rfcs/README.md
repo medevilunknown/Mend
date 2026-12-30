@@ -16,3 +16,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0005 · Bytes](0005-bytes.md) | Draft, implemented |
 | [0006 · Memory that is asked for](0006-memory.md) | Draft, implemented |
 | [0007 · Fractions](0007-fractions.md) | Draft, implemented |
+| [0008 · Modules](0008-modules.md) | Draft |
