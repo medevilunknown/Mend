@@ -8,13 +8,14 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
-3. **A language server** using Anvil's JSON diagnostics.
+2. **Files and arguments** without C code, as proposed in [RFC 0009](rfcs/0009-files-and-arguments.md).
+3. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
+4. **A language server** using Anvil's JSON diagnostics.
 
 **Later**
 
-4. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
-5. **A larger program** that needs text, files and a heap.
+5. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
+6. **A larger program** that needs text, files and a heap.
 
 **Done**
 

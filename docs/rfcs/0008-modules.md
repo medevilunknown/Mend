@@ -29,7 +29,7 @@ import read_row from "rows.mend"
 
 fn main() {
     let mut line = empty_text()
-    add_byte(mut line, 72)
+    add_byte(mut line, u8(72))
     let row = read_row(line)
     print(row.amount)
 }
