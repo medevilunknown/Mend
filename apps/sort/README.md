@@ -1,0 +1,61 @@
+# sort in Mend
+
+Sorts the lines of its input by their bytes, like `LC_ALL=C sort`. The input can have any size that fits in memory. It is the first Mend program that does not have to guess how much data will come.
+
+```sh
+python3 compiler/anvil.py build apps/sort/sort.mend --with apps/sort/bytes.c
+./build/sort < README.md
+```
+
+Run this from the main folder of the repository. You need Python 3.9 and a C compiler on macOS or Linux.
+
+## How it uses memory
+
+```rust
+struct Text { bytes: [u8], used: i64 }
+```
+
+`Text` owns its bytes. When they are full, `grow` makes an array twice as long, copies the bytes and writes `text.bytes = move more`. That frees the old array. Nothing in the program frees anything by hand, and there is no garbage collector.
+
+The sort keeps the numbers of the lines in two arrays and merges from one to the other. After each round they change places with `move`, which copies nothing.
+
+## What Mend checks here
+
+```rust
+@deny(io, alloc, free, recursion, copy)
+fn merge(bytes: [u8], start: [i64], from: [i64], mut to: [i64], width: i64) {
+```
+
+`merge` and the comparison inside it never allocate, free, print or copy an array. If someone adds a `new` to the comparison, the program is rejected.
+
+[`bytes.c`](bytes.c) reads the input and writes the output, because Mend cannot do that itself. The program claims that reading prints nothing and allocates nothing. `--test-claims` checks both while it runs.
+
+## Compared with other languages
+
+The [C version](others/sort.c) takes the same steps. It enlarges its memory with `realloc`, and copies whole lines with `memcpy`. The Rust and Python versions use the sort of their library, as a programmer in those languages would. Input: 500,000 made-up lines, 15 MB. Apple M2, median processor time of 11 runs, taking turns.
+
+| Program | Compiler | Time | Peak memory |
+| --- | --- | ---: | ---: |
+| Rust, library sort | rustc 1.100 | 71 ms | 47.8 MB |
+| C | clang 21 | 132 ms | 43.6 MB |
+| C | gcc 15.2 | 139 ms | 43.6 MB |
+| **Mend** | clang 21 | 183 ms | 55.4 MB |
+| **Mend** | gcc 15.2 | 194 ms | 53.7 MB |
+| Python, library sort | 3.12.8 | 222 ms | 143.3 MB |
+
+**Mend takes 1.4 times as long as C with the same steps, and needs about a quarter more memory.** Rust's library has a better sort and takes less than half as long as Mend.
+
+With the overflow and index checks taken out by hand, Mend takes 135 ms with clang and 150 ms with gcc. So the checks are nearly all of the difference with clang, and most of it with gcc. Anvil keeps every index check on an array whose length is not known before the program runs.
+
+Every run: [clang](results-m2-clang.csv), [gcc](results-m2-gcc.csv). To repeat it, about 15 seconds for each compiler:
+
+```sh
+cd apps/sort
+CC=gcc-15 python3 run.py my-results.csv
+```
+
+## Limits
+
+- One machine that was not idle, and one kind of input.
+- All of the input is in memory, and all of the output too. The `sort` of your system can use files when memory runs out. If this one has no memory left, it stops.
+- An AI agent wrote all of these programs.

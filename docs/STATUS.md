@@ -4,9 +4,9 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 
 | Area | State |
 | --- | --- |
-| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, [`f64`](SPEC.md#fractions), `u8`, `bool`, `str`, arrays, parameters for [arrays of any length](SPEC.md#arrays-of-any-length), structures and [lending](SPEC.md#lending) them to a function. New and experimental: [arrays made while the program runs](SPEC.md#memory-and-owners), with one owner and freed by the compiler |
+| Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, [`f64`](SPEC.md#fractions), `u8`, `bool`, `str`, arrays, parameters for [arrays of any length](SPEC.md#arrays-of-any-length), structures and [lending](SPEC.md#lending) them to a function. New and experimental: [arrays made while the program runs](SPEC.md#memory-and-owners), with one owner and freed by the compiler. A structure can own them too |
 | Calling C | [Experimental](SPEC.md#calling-c): `i64`, `f64`, `u8`, `bool` and arrays of numbers. Declarations are compared with the header. Not in the playground |
-| Applications | [`wc`](../apps/wc), which counts lines, words and bytes, compared with C, Rust, Go and Python. A [round trip through zlib](../apps/zlib) |
+| Applications | [`wc`](../apps/wc), which counts lines, words and bytes, compared with C, Rust, Go and Python. [`sort`](../apps/sort), which sorts the lines of an input of any size. A [round trip through zlib](../apps/zlib) |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion`, `copy`, `alloc` and `free`. C functions need a claim, [`@assume`](SPEC.md#calling-c), and `--test-claims` stops a program when one about output or allocation is false. Waiting is a [draft RFC](rfcs/0001-resource-contracts.md) |
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |

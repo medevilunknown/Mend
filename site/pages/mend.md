@@ -15,7 +15,7 @@ For arrays made with `new`, the compiler does this today. Waits and data transfe
 - `let` for values that stay fixed, `let mut` for values that change
 - Five basic types with no implicit conversion: `i64`, `f64`, `u8`, `bool` and `str`
 - [Arrays](/mend/docs/#arrays) of a fixed size and [structures](/mend/docs/#structures), inside each other as you like
-- [Arrays made while the program runs](/mend/docs/#memory-and-owners), with one owner and freed by the compiler. Experimental, and not inside structures yet
+- [Arrays made while the program runs](/mend/docs/#memory-and-owners), with one owner and freed by the compiler. A structure can own them too. Experimental
 - Overflow, division by zero, an index outside an array and recursion that is too deep stop the program and give the source position
 - `@deny`, a promise about what a function never does, checked through every call
 - Native executables on macOS and Linux
@@ -59,7 +59,7 @@ Mend can also [call C functions](/mend/docs/#calling-c) with numbers. The compil
 
 ## Proposed
 
-Arrays of any length inside structures, the last step of the [memory proposal](/research/memory/). After that, a promise that a function never waits. It needs an exact meaning first.
+A promise that a function never waits. It needs an exact meaning first.
 
 ## Does not exist yet
 

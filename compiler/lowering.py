@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import CONVERSIONS, any_length, is_composite, split_array
+from .layout import CONVERSIONS, any_length, is_composite, owned_by, split_array
 from .source import Span
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
@@ -19,16 +19,19 @@ def lower(program):
                for e in program.externs]
     foreign = {e.name for e in externs}
     params = {f.name: [(p.type.ty, p.taken) for p in f.params] for f in program.externs + program.functions}
-    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params).run() for f in program.functions], program.source)
+    owning = owned_by({s.name: [f.ty for f in s.fields] for s in structs})
+    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params, owning).run() for f in program.functions], program.source)
 
 
 class _Lowerer:
-    def __init__(self, function, fields, foreign, params):
+    def __init__(self, function, fields, foreign, params, owning):
         self.function, self.fields, self.foreign, self.params = function, fields, foreign, params
+        # The structures that own an array.
+        self.owning = owning
         self.slots, self.blocks, self.index = [], [], {}
         self.registers = 0
         self.block = None
-        # The slots that hold an array which has to be freed.
+        # The slots that hold an array, or a structure with one, which has to be freed.
         self.full = set()
 
     def run(self):
@@ -42,7 +45,7 @@ class _Lowerer:
         if self.block:
             self.free(self.full, _end(f.body))
             self.end('return', f.body.span)
-        return ir.Function(f.name, len(f.params), [p.taken for p in f.params], f.result.ty if f.result else None,
+        return ir.Function(f.name, len(f.params), [p.taken for p in f.params], [p.mutable for p in f.params], f.result.ty if f.result else None,
                            self.slots, self.blocks, f.span)
 
     def new_slot(self, name, ty):
@@ -103,6 +106,9 @@ class _Lowerer:
         self.free(self.full, span)
         self.end('return', span, value)
 
+    def owns(self, ty):
+        return any_length(ty) is not None or ty in self.owning
+
     def statement(self, node):
         if isinstance(node, (ast.Let, ast.Assign)) and any_length(node.value.ty):
             value = self.owned(node.value)
@@ -110,17 +116,23 @@ class _Lowerer:
             self.free({slot} & self.full, node.span)
             self.emit('store', node.span, args=[value], imm=slot)
             self.full.add(slot)
+        elif isinstance(node, ast.Assign) and self.owns(node.value.ty):
+            self.exchange(node)
         elif isinstance(node, (ast.Let, ast.Assign)) and is_composite(node.value.ty):
             slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
             place = self.address(slot, node.name_span)
             if isinstance(node, ast.Let):
                 self.construct(node.value, place)
+                if self.owns(node.value.ty):
+                    self.full.add(slot)
             else:
                 self.replace(place, node)
         elif isinstance(node, (ast.Let, ast.Assign)):
             value = self.value(node.value)
             slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
             self.emit('store', node.span, args=[value], imm=slot)
+        elif isinstance(node, ast.AssignPlace) and self.owns(node.value.ty):
+            self.exchange(node)
         elif isinstance(node, ast.AssignPlace):
             place = self.reference(node.place)
             if is_composite(node.value.ty):
@@ -207,6 +219,43 @@ class _Lowerer:
             # The new value is made from the old one, so it is finished in another place first.
             self.emit('copy', node.span, args=[place, self.reference(node.value)])
 
+    def exchange(self, node):
+        """Give a variable or a field another array, or a structure that owns one. The old value is freed after the new is finished."""
+        if any_length(node.value.ty):
+            value, place = self.owned(node.value), node.place
+            self.emit('drop', node.span, args=[self.reference(place)])
+            number, _ = self.fields[place.base.ty][place.name]
+            self.emit('put', node.span, args=[self.reference(place.base), value], imm=number)
+            return
+        value = self.given(node.value)
+        if isinstance(node, ast.AssignPlace):
+            place = self.reference(node.place)
+            self.emit('drop', node.span, args=[place])
+        else:
+            to = self.index[node.binding]
+            place = self.address(to, node.name_span)
+            if to < len(self.function.params):
+                # It was lent, so it belongs to the caller and is never empty.
+                self.emit('drop', node.span, args=[place])
+            else:
+                self.free({to} & self.full, node.span)
+                self.full.add(to)
+        self.emit('move', node.span, args=[place, value])
+
+    def whole(self, node):
+        """The slot of a structure that is about to get another owner, and a reference to it. A new one gets a slot."""
+        if isinstance(node, (ast.Move, ast.Name)):
+            slot = self.index[ast.root(node).binding]
+            return slot, self.address(slot, node.span)
+        slot = len(self.slots)
+        return slot, self.reference(node)
+
+    def given(self, node):
+        """A structure that owns an array, for a function or a place that takes it for good."""
+        slot, place = self.whole(node)
+        self.full.remove(slot)
+        return place
+
     def address(self, slot, span):
         return self.emit('address', span, '&' + self.slots[slot].ty, imm=slot)
 
@@ -217,7 +266,10 @@ class _Lowerer:
     def arguments(self, call):
         args = []
         for arg, (ty, taken) in zip(call.args, self.params[call.name]):
-            args.append(self.owned(arg) if taken else self.operand(arg))
+            if taken:
+                args.append(self.owned(arg) if any_length(ty) else self.given(arg))
+            else:
+                args.append(self.operand(arg))
             if any_length(ty) and split_array(arg.ty):
                 args[-1] = self.emit('view', arg.span, '&' + ty, [args[-1]])
         return args
@@ -254,19 +306,28 @@ class _Lowerer:
             self.emit('store', node.span, args=[value], imm=slot)
             self.full.add(slot)
             return self.address(slot, node.span)
-        place = self.address(self.new_slot(ir.UNNAMED, node.ty), node.span)
+        slot = self.new_slot(ir.UNNAMED, node.ty)
+        place = self.address(slot, node.span)
         self.construct(node, place)
+        if self.owns(node.ty):
+            self.full.add(slot)
         return place
 
     def construct(self, node, place):
         """Make the value that an expression describes in a place that it does not read."""
-        if isinstance(node, ast.Array):
+        if isinstance(node, (ast.Move, ast.Name)) and self.owns(node.ty):
+            self.emit('move', node.span, args=[place, self.given(node)])
+        elif isinstance(node, ast.Array):
             element = split_array(node.ty)[1]
             for n, item in enumerate(node.items):
                 self.initialize(self.part(place, (n, element), item.span), item)
         elif isinstance(node, ast.Make):
             for init in node.fields:
-                self.initialize(self.part(place, self.fields[node.name][init.name], init.span), init.value)
+                number, ty = self.fields[node.name][init.name]
+                if any_length(ty):
+                    self.emit('put', init.span, args=[place, self.owned(init.value)], imm=number)
+                else:
+                    self.initialize(self.part(place, (number, ty), init.span), init.value)
         elif isinstance(node, ast.Fill):
             self.emit('fill', node.span, args=[place, self.operand(node.value)])
         elif isinstance(node, ast.Call):

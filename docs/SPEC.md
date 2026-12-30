@@ -55,7 +55,7 @@ array      = "[" expression { "," expression } [ "," ] "]"
 call       = name "(" [ argument { "," argument } [ "," ] ] ")"
 argument   = expression | ( "mut" | "move" ) ( name | place )
 new        = "new" ( postfix | "[" expression "of" expression "]" )
-made       = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"
+made       = name "(" name ":" given { "," name ":" given } [ "," ] ")"
 ```
 
 There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. `return` takes a value unless the next token is `}`. Comparisons do not chain: write `a < b && b < c`.
@@ -202,9 +202,9 @@ This prints `19` and `7`.
 - `new [n of x]` has `n` elements, and `n` can be any `i64` expression. Zero is allowed. A negative length stops the program, and so does a lack of memory.
 - `new [1, 2, 3]` has the listed elements. `new a` copies the elements of any array.
 
-Elements can be of every type that has a fixed size. An array of any length cannot be inside another array or a structure yet.
+Elements can be of every type that has a fixed size. An array of any length can be a [field](#structures-that-own-arrays), but not an element of another array yet.
 
-**One owner.** The variable owns its array. `let b = a` is therefore an error for such an array: `new a` makes a copy, and `move a` gives the array away. After `move a`, the name `a` cannot be used, unless it is `let mut` and gets another array first. `move` stands before the value of a binding, of an assignment or of a `return`, or before an argument. `return a` gives `a` to the caller without the word.
+**One owner.** The variable owns its array. `let b = a` is therefore an error for such an array: `new a` makes a copy, and `move a` gives the array away. After `move a`, the name `a` cannot be used, unless it is `let mut` and gets another array first. `move` stands before the value of a binding, of an assignment, of a field or of a `return`, or before an argument. `return a` gives `a` to the caller without the word.
 
 **Parameters.** `fn last(move a: [i64])` takes the array for good. It is called as `last(move a)`, or with an array that has no name yet, as in `last(new [1, 2])`. Every other parameter only looks at the array, or changes its elements with [`mut`](#lending).
 
@@ -216,6 +216,49 @@ Elements can be of every type that has a fixed size. An array of any length cann
 - at the end of the other branch, if one branch of an `if` gives it away. It cannot be used after the `if`.
 
 **What cannot be given away:** a parameter without `move`, an element of an array, a variable from outside a loop that does not get another array before the next round, and a variable after `&&` or `||`, because that part does not always run. `a[i] = f(move a)` is rejected too, because the place is found before `f` is called.
+
+### Structures that own arrays
+
+A field can have the type `[T]`. Then the structure owns the array:
+
+```rust
+struct Text { bytes: [u8], used: i64 }
+
+fn add(mut text: Text, byte: u8) {
+    if text.used == text.bytes.len {
+        let mut more = new [2 * text.used + 4 of u8(0)]
+        let mut i = 0
+        while i < text.used {
+            more[i] = text.bytes[i]
+            i = i + 1
+        }
+        text.bytes = move more
+    }
+    text.bytes[text.used] = byte
+    text.used = text.used + 1
+}
+
+fn main() {
+    let mut text = Text(bytes: new [0 of u8(0)], used: 0)
+    let mut i = 0
+    while i < 100 {
+        add(mut text, u8(i))
+        i = i + 1
+    }
+    print(text.used)
+    print(text.bytes[99])
+}
+```
+
+This prints `100` and `99`. Everything said above about the owner of an array holds for such a structure, and for one that contains it:
+
+- It is given away with `move text`, returned and freed as a whole. `let b = text` is an error, and so is `new text`. A copy is built by hand, as in `Text(bytes: new text.bytes, used: text.used)`.
+- A field gets another array with `text.bytes = move more` or `text.bytes = new more`. The old array is freed after the new value is finished. The structure is never without one.
+- `move text.bytes` is an error, because the rest would be left without its array.
+- A function with a parameter `mut text: Text` can replace the arrays in it, and the whole structure. That is different from a parameter `mut bytes: [u8]`, where only the elements can change.
+- `text.bytes[i] = f(mut text)` and `text.bytes[f(mut text)]` are errors. The place is found first, and `f` could free it. `text.used = f(mut text)` is allowed.
+
+A structure owns at most 256 arrays, those of the structures inside it included. An array cannot have elements that own an array.
 
 ## Structures
 
@@ -240,7 +283,7 @@ This prints `3`. A structure has at least one field, and its field names are all
 
 Structures are values like arrays: `let b = a` makes `b` independent, a function can change only what is [lent](#lending) to it, and `==`, `!=` and `print` do not take them.
 
-A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` or `f64` takes 8 bytes, a `u8` or `bool` 1 and a `str` 16. Fields lie in the order written, aligned as in C.
+A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` or `f64` takes 8 bytes, a `u8` or `bool` 1, and a `str` or a field for an array of any length 16. Fields lie in the order written, aligned as in C.
 
 ## Bindings
 
@@ -323,7 +366,7 @@ These have the effect `copy`, if the value is an array or a structure:
 
 Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied, if that is known before the program runs.
 
-`alloc` is about the heap. Only `new` has it: `print`, arrays with a fixed length, structures and calls take no memory from it. What the system allocates before `main` does not count. `free` belongs to the function in which the owner ends, so a function that takes an array with `move` and keeps it has the effect, and one that returns the array does not. The error names the owner:
+`alloc` is about the heap. Only `new` has it: `print`, arrays with a fixed length, structures and calls take no memory from it. What the system allocates before `main` does not count. `free` belongs to the function in which the owner ends, so a function that takes an array with `move` and keeps it has the effect, and one that returns the array does not. The error names the owner, such as `text` or `text.bytes`:
 
 ```rust
 @deny(alloc)
@@ -439,13 +482,13 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement |
 | E0305 | A literal index is outside the array |
-| E0306 | An array length is not from 1 to 16777216, or a type is too large |
+| E0306 | An array length is not from 1 to 16777216, a type is too large, or a structure owns too many arrays |
 | E0307 | `mut` or `move` is missing, not allowed or used with a type that does not have it |
 | E0308 | A variable that is lent or given away is used in another part of the same call or assignment |
 | E0309 | A type that cannot be passed to C or returned from it |
 | E0310 | A literal does not fit in `u8` |
-| E0311 | An [array of any length](#arrays-of-any-length) that belongs to the caller is kept or replaced, or one is inside another type |
-| E0312 | An array that has an [owner](#memory-and-owners) gets a second one without `move` or `new` |
+| E0311 | An [array of any length](#arrays-of-any-length) that belongs to the caller is kept or replaced, or one is inside another array |
+| E0312 | An array, or a structure with one, that has an [owner](#memory-and-owners) gets a second one without `move` or `new` |
 | E0313 | A variable is used after its array was given away |
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
@@ -453,6 +496,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other types, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

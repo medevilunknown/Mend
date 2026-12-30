@@ -1,0 +1,156 @@
+// Sorts the lines of standard input by their bytes, like LC_ALL=C sort. The input can have any size.
+
+@assume(no io, no alloc)
+extern "bytes.h" fn read_input(mut bytes: [u8], from: i64, room: i64) -> i64
+
+extern "bytes.h" fn write_output(bytes: [u8], size: i64)
+
+// Only the first bytes are used. The others are room to grow.
+struct Text { bytes: [u8], used: i64 }
+
+@deny(io, recursion)
+fn grow(mut text: Text) {
+    let mut more = new [2 * text.bytes.len of u8(0)]
+    let mut i = 0
+    while i < text.used {
+        more[i] = text.bytes[i]
+        i = i + 1
+    }
+    text.bytes = move more
+}
+
+@deny(io)
+fn read_all() -> Text {
+    let mut text = Text(bytes: new [65536 of u8(0)], used: 0)
+    let mut size = 1
+    while size > 0 {
+        if text.used == text.bytes.len { grow(mut text) }
+        size = read_input(mut text.bytes, text.used, text.bytes.len - text.used)
+        text.used = text.used + size
+    }
+    return text
+}
+
+// The last line may have no line feed. Then it gets one.
+fn end_last_line(mut text: Text) {
+    if text.used == 0 || text.bytes[text.used - 1] == u8(10) { return }
+    if text.used == text.bytes.len { grow(mut text) }
+    text.bytes[text.used] = u8(10)
+    text.used = text.used + 1
+}
+
+// Where each line starts, and at the end where one more would start.
+@deny(io, recursion, copy)
+fn starts(text: Text) -> [i64] {
+    let mut lines = 0
+    let mut i = 0
+    while i < text.used {
+        if text.bytes[i] == u8(10) { lines = lines + 1 }
+        i = i + 1
+    }
+    let mut found = new [lines + 1 of 0]
+    let mut line = 0
+    i = 0
+    while i < text.used {
+        if text.bytes[i] == u8(10) {
+            line = line + 1
+            found[line] = i + 1
+        }
+        i = i + 1
+    }
+    return found
+}
+
+// Whether line a has to come after line b. The line feed at the end of a line does not count.
+@deny(io, alloc, free, recursion, copy)
+fn after(bytes: [u8], start: [i64], a: i64, b: i64) -> bool {
+    let mut i = start[a]
+    let mut j = start[b]
+    let i_end = start[a + 1] - 1
+    let j_end = start[b + 1] - 1
+    while i < i_end && j < j_end {
+        if bytes[i] != bytes[j] { return bytes[i] > bytes[j] }
+        i = i + 1
+        j = j + 1
+    }
+    return i < i_end
+}
+
+@deny(io, alloc, free, recursion, copy)
+fn smaller(a: i64, b: i64) -> i64 {
+    if a < b { return a }
+    return b
+}
+
+// Each run of this width in from is sorted. Merge every two of them.
+@deny(io, alloc, free, recursion, copy)
+fn merge(bytes: [u8], start: [i64], from: [i64], mut to: [i64], width: i64) {
+    let mut low = 0
+    while low < from.len {
+        let middle = smaller(low + width, from.len)
+        let high = smaller(middle + width, from.len)
+        let mut a = low
+        let mut b = middle
+        let mut out = low
+        while out < high {
+            if a < middle && (b == high || !after(bytes, start, from[a], from[b])) {
+                to[out] = from[a]
+                a = a + 1
+            } else {
+                to[out] = from[b]
+                b = b + 1
+            }
+            out = out + 1
+        }
+        low = high
+    }
+}
+
+// The numbers of the lines in their new order.
+@deny(io, recursion, copy)
+fn sorted(bytes: [u8], start: [i64]) -> [i64] {
+    let lines = start.len - 1
+    let mut order = new [lines of 0]
+    let mut i = 0
+    while i < lines {
+        order[i] = i
+        i = i + 1
+    }
+    let mut other = new [lines of 0]
+    let mut width = 1
+    while width < lines {
+        merge(bytes, start, order, mut other, width)
+        // The two arrays change places. Nothing is copied.
+        let old = move order
+        order = move other
+        other = move old
+        width = 2 * width
+    }
+    return order
+}
+
+@deny(io, recursion, copy)
+fn in_order(text: Text, start: [i64], order: [i64]) -> [u8] {
+    let mut out = new [text.used of u8(0)]
+    let mut to = 0
+    let mut n = 0
+    while n < order.len {
+        let mut i = start[order[n]]
+        let end = start[order[n] + 1]
+        while i < end {
+            out[to] = text.bytes[i]
+            to = to + 1
+            i = i + 1
+        }
+        n = n + 1
+    }
+    return out
+}
+
+fn main() {
+    let mut text = read_all()
+    end_last_line(mut text)
+    let start = starts(text)
+    let order = sorted(text.bytes, start)
+    write_output(in_order(text, start, order), text.used)
+}

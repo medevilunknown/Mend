@@ -13,12 +13,12 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Four of its five steps are done: arrays can be made while the program runs, are freed by the compiler, and `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program. *Finished when* a structure can hold such an array and an application reads input of any size.
-5. **Modules and packages,** with the effects of public functions written down.
-6. **A larger program** that needs text, files and a heap.
+4. **Modules and packages,** with the effects of public functions written down.
+5. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **Ownership and heap allocation.** All steps of [RFC 0006](rfcs/0006-memory.md). A structure can own arrays, `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program, and [`sort`](../apps/sort) reads input of any size.
 - **Arrays made while the program runs.** `new [n of 0]` has one owner, `move` gives it away, and the compiler frees it. A second check follows every path and rejects a wrong or missing free.
 - **Fractions.** `f64`, as in [RFC 0007](rfcs/0007-fractions.md), with the same digits on every computer.
 - **Functions for every length.** A parameter `[i64]` takes an array of any length without a copy, so one sort works for every table.

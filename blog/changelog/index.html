@@ -20,6 +20,10 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/38">pull request 38</a></p>
+<ul><li><a href="/mend/docs/#structures-that-own-arrays">Structures that own arrays</a>: a field can be an array of any length, as in <code>struct Text { bytes: [u8], used: i64 }</code>. The structure is given away and freed as a whole, and a new array for the field frees the old one. This is the last step of the <a href="/research/memory/">memory proposal</a></li><li>A function that is lent such a structure could free an array while its caller uses an element. The compiler rejects that</li></ul>
+<p><strong>Mend</strong></p>
+<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps/sort"><code>sort</code></a> sorts the lines of an input of any size, compared with C, Rust and Python</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/37">pull request 37</a></p>
 <ul><li><a href="/mend/docs/#contracts"><code>@deny(alloc)</code></a>: a promise that a function never makes an array with <code>new</code>, itself or through anything it calls. The error shows the way to the hidden allocation. <code>free</code> is an effect of its own. This is the fourth step of the <a href="/research/memory/">memory proposal</a></li><li>A test compares these promises with what the allocator of the system saw while programs ran</li><li>For C functions there is <code>@assume(no alloc)</code>. With <code>--test-claims</code>, the program stops if such a function allocates, on macOS and Linux</li><li><code>anvil effects</code> shows <code>unknown</code> for a function that reaches C unless all six effects are ruled out</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/36">pull request 36</a></p>

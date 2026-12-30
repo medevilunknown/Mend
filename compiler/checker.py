@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import CONVERSIONS, LIMIT, SCALARS, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 
@@ -22,11 +22,12 @@ class Binding:
     span: Span
     param: bool = False
     taken: bool = False
+    owning: bool = False    # its type is for an array of any length, or for a structure with one
 
     @property
     def owner(self):
-        """Whether it owns its array, which can then be given away and is freed at the end."""
-        return any_length(self.ty) is not None and (self.taken or not self.param)
+        """Whether it owns that, which can then be given away and is freed at the end."""
+        return self.owning and (self.taken or not self.param)
 
 
 def check(program):
@@ -48,6 +49,8 @@ class Checker:
         self.names = {}
         # The size, alignment and depth of each structure.
         self.sizes = {}
+        # How many arrays each structure owns, for those that own any.
+        self.owned_arrays = {}
         self.scopes = []
         self.function = None
         # Reported once: unknown functions and structures in the program, unknown bindings in a function.
@@ -105,8 +108,13 @@ class Checker:
         if param.mutable and param.type.ty and not is_composite(param.type.ty):
             self.fail('E0307', _name_span(param),
                       f'mut lends an array or a structure, found {param.type.ty}. Return the new value instead')
-        if param.taken and param.type.ty and not any_length(param.type.ty):
-            self.fail('E0307', _name_span(param), f'move takes an array of any length, found {param.type.ty}. Remove move')
+        if param.taken and param.type.ty and not self.owns(param.type.ty):
+            self.fail('E0307', _name_span(param),
+                      f'move takes an array of any length or a structure that owns one, found {param.type.ty}. Remove move')
+
+    def owns(self, ty):
+        """Whether a value of the type owns an array of any length: it is one, or a structure with one inside."""
+        return any_length(ty) is not None or ty in self.owned_arrays
 
     def extern(self, function):
         """Check the declaration of a C function. The C compiler compares it with the header."""
@@ -133,7 +141,7 @@ class Checker:
         for struct in self.program.structs:
             struct.types, spans = {}, {}
             for field in struct.fields:
-                ty = field.type.ty = self.named(field.type)
+                ty = field.type.ty = self.written(field.type)
                 if field.name in spans:
                     self.fail('E0201', _name_span(field), f'duplicate field {field.name}',
                               (spans[field.name], 'first declared here'))
@@ -155,7 +163,7 @@ class Checker:
                     open_structs.remove(struct.name)
                     stack.pop()
                     continue
-                inner = innermost(field.type.ty)
+                inner = innermost(any_length(field.type.ty) or field.type.ty)
                 if inner in open_structs:
                     self.fail('E0208', field.type.span, f'{inner} contains itself')
                     field.type.ty = struct.types[field.name] = None
@@ -166,8 +174,14 @@ class Checker:
     def measured(self, struct):
         """The size, alignment and depth of a structure. Fields that were reported do not count."""
         for field in struct.fields:
-            if field.type.ty and not self.fits(field.type.ty, field.type.span):
+            if field.type.ty and not self.sized(field.type.ty, field.type.span):
                 field.type.ty = struct.types[field.name] = None
+        types = [field.type.ty for field in struct.fields]
+        owned = sum(any_length(ty) is not None or self.owned_arrays.get(ty, 0) for ty in types)
+        if owned > MOST_OWNED:
+            self.fail('E0306', struct.name_span, f'{struct.name} owns more than {MOST_OWNED} arrays')
+        elif owned:
+            self.owned_arrays[struct.name] = owned
         found = measure_struct([field.type.ty for field in struct.fields if field.type.ty], self.sizes)
         return found if self.within_limits(struct.name, found, struct.name_span) else (0, 1, 0)
 
@@ -180,15 +194,35 @@ class Checker:
         return size <= LIMIT and depth <= MAX_DEPTH
 
     def fits(self, ty, span):
-        """A type, or None after reporting that its values are too large."""
-        return ty if ty and self.within_limits(ty, measure(ty, self.sizes), span) else None
+        """A type, or None after reporting that its values are too large, or that it is an array of owners."""
+        ok = ty and not (split_array(ty) and self.owner_inside(ty, span)) and self.within_limits(ty, measure(ty, self.sizes), span)
+        return ty if ok else None
+
+    def owner_inside(self, ty, span):
+        """Report an array with elements that own something."""
+        element = innermost(ty)
+        if not self.owns(element):
+            return False
+        self.fail('E0311', span, _inside_array(element))
+        return True
+
+    def sized(self, ty, span):
+        """The same for a type that can be an array of any length."""
+        return self.unsized(any_length(ty), span) if any_length(ty) else self.fits(ty, span)
+
+    def written(self, node):
+        """The type that an annotation names, which can be an array of any length. Its size is not checked."""
+        if isinstance(node, ast.ArrayType) and node.length is None:
+            element = self.named(node.element)
+            return element and f'[{element}]'
+        return self.named(node)
 
     def named(self, node):
         """The type that an annotation names, reporting it if there is none."""
         if isinstance(node, ast.ArrayType):
             if node.length is None:
                 self.named(node.element)
-                self.fail('E0311', node.span, 'an array without a length cannot be inside another array or a structure yet')
+                self.fail('E0311', node.span, _inside_array('[]'))
                 return None
             return array_of(node.length, self.named(node.element))
         if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
@@ -199,15 +233,12 @@ class Checker:
 
     def annotation(self, node):
         """The type of a variable, a parameter or a result, which can be an array of any length."""
-        if isinstance(node, ast.ArrayType) and node.length is None:
-            node.ty = self.unsized(self.named(node.element), node.span)
-        else:
-            node.ty = self.fits(self.named(node), node.span)
+        node.ty = self.sized(self.written(node), node.span)
         return node.ty
 
     def unsized(self, element, span):
         """The type of an array of any length, or None after reporting that its elements are too large."""
-        fits = element and self.within_limits(f'[{element}]', measure(array_of(1, element), self.sizes), span)
+        fits = element and not self.owner_inside(element, span) and self.within_limits(f'[{element}]', measure(array_of(1, element), self.sizes), span)
         return f'[{element}]' if fits else None
 
     def result(self, function):
@@ -233,7 +264,7 @@ class Checker:
             # Later uses may mean either one, so complain about neither.
             ty = ty if ty == earlier.ty else None
             mutable, span, param, taken = mutable or earlier.mutable, earlier.span, earlier.param, earlier.taken
-        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span, param, taken)
+        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span, param, taken, self.owns(ty))
         return binding
 
     def resolve(self, name, span):
@@ -270,24 +301,27 @@ class Checker:
         return ty
 
     def kept(self, node):
-        """Check an expression whose value gets a place of its own."""
+        """Check an expression whose value becomes an element."""
         ty = self.value(node)
-        if any_length(ty):
-            self.fail('E0311', node.span, 'an array without a length cannot be inside another array or a structure yet')
-            return None
-        return ty
+        return None if ty and self.owner_inside(ty, node.span) else ty
 
     def owned(self, node, ty, returned=False):
         """Check that a value gets a new owner only if nothing else owns it. A return gives a variable away by itself."""
-        if node.ty != ty or not any_length(ty) or not isinstance(node, ast.Name):
+        if node.ty != ty or not self.owns(ty) or not isinstance(node, (ast.Name, ast.Field, ast.Index)):
             return
-        if not node.binding.owner:
-            self.fail('E0311', node.span, f'{node.name} belongs to the caller, write new {node.name} to copy it')
+        copy = any_length(ty) is not None
+        if not isinstance(node, ast.Name):
+            root = ast.root(node)
+            whole = f'a part of {root.name}' if root else 'only a part of a value'
+            self.fail('E0312', node.span, f'this is {whole}, ' + ('write new before it to copy it' if copy else 'so it cannot get another owner'))
+        elif not node.binding.owner:
+            self.fail('E0311', node.span, f'{node.name} belongs to the caller, '
+                      + (f'write new {node.name} to copy it' if copy else 'so it cannot get another owner'))
         elif returned:
             self.gone[node.binding.span] = node.name, node.span
         else:
-            self.fail('E0312', node.span, f'{node.name} owns its array, write move {node.name} to give it away '
-                      f'or new {node.name} to copy it')
+            self.fail('E0312', node.span, f'{node.name} owns its array, write move {node.name} to give it away'
+                      + f' or new {node.name} to copy it' * copy)
 
     def used(self, node):
         """Report the use of a variable whose array was given away, once."""
@@ -301,9 +335,12 @@ class Checker:
         binding = name.binding
         if not ty or not binding:
             return None
-        if not any_length(ty):
+        if not self.owns(ty):
             what = f'a part of {name.name}' if node.place is not name else name.name
-            self.fail('E0314', node.span, f'move is only for an array without a length, but {what} has the type {ty}')
+            self.fail('E0314', node.span, 'move is only for an array without a length or a structure that owns one, '
+                      f'but {what} has the type {ty}')
+        elif node.place is not name:
+            self.fail('E0314', node.span, f'{name.name} owns this, so it cannot be given away without {name.name}')
         elif not binding.owner:
             self.fail('E0314', node.span, f'{name.name} belongs to the caller, so it cannot be given away',
                       (binding.span, 'write move before it to take the array for good'))
@@ -312,11 +349,16 @@ class Checker:
         return ty
 
     def in_use(self, place, node):
-        """Check that an expression does not give away the array that a place in use before it is in."""
-        name = ast.root(place)
-        for given in _marked(node) if name and name.binding else ():
-            if isinstance(given, ast.Move) and ast.root(given).binding is name.binding:
-                self.fail('E0308', given.span, f'{name.name} is given away here while a part of it is used',
+        """Check that an expression does not give away the array that a place in use before it is in.
+
+        A function that is lent a structure can give it another array, which frees the old one.
+        """
+        name, array = ast.root(place), _in_array(place)
+        for marked in _marked(node) if name and name.binding else ():
+            given = isinstance(marked, ast.Move)
+            lent = array and not given and name.binding.ty in self.owned_arrays
+            if (given or lent) and ast.root(marked).binding is name.binding:
+                self.fail('E0308', marked.span, f'{name.name} is {"given away" if given else "lent"} here while a part of it is used',
                           (name.span, 'used here'))
                 return
 
@@ -391,6 +433,7 @@ class Checker:
         elif isinstance(node, ast.AssignPlace):
             ty = self.place(node.place)
             self.require(node.value, ty)
+            self.owned(node.value, ty)
             self.in_use(node.place, node.value)
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
@@ -478,7 +521,7 @@ class Checker:
             return self.fits(array_of(node.length, self.kept(node.value)), node.span)
         if isinstance(node, ast.Index):
             ty = self.indexed(self.expression(node.base), node.base.span, node.index)
-            self.in_use(node.base, node.index)
+            self.in_use(node, node.index)
             return ty
         if isinstance(node, ast.Field):
             ty = self.expression(node.base)
@@ -636,13 +679,30 @@ class Checker:
             if init.name in given:
                 self.fail('E0301', init.name_span, f'{init.name} is given twice', (given[init.name], 'first given here'))
             given.setdefault(init.name, init.name_span)
-            self.require(init.value, self.field(struct, init))
+            ty = self.field(struct, init)
+            self.require(init.value, ty)
+            self.owned(init.value, ty)
         missing = [name for name in struct.types if name not in given]
         # A wrong name is probably the missing one.
         if missing and not wrong:
             self.fail('E0301', node.name_span, f'{struct.name} also needs {", ".join(missing)}',
                       (struct.name_span, 'defined here'))
         return struct.name
+
+
+def _inside_array(element):
+    """Why there is no array of these."""
+    what = f'{element} owns an array, so it' if element[0] != '[' else 'an array without a length'
+    return f'{what} cannot be inside another array yet'
+
+
+def _in_array(node):
+    """Whether a place is inside an array of any length."""
+    while isinstance(node, (ast.Index, ast.Field)):
+        if isinstance(node, ast.Index) and any_length(node.base.ty):
+            return True
+        node = node.base
+    return False
 
 
 def _marked(node):

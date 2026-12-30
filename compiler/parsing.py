@@ -417,7 +417,7 @@ class Parser:
             if named:
                 field = self.expect('name')
                 self.expect(':')
-            value, value_depth = self.binary(0) if named or self.token.kind not in ('mut', 'move') else self.marked()
+            value, value_depth = self.marked() if self.token.kind in (('move',) if named else ('mut', 'move')) else self.binary(0)
             args.append(ast.Init(_span(field, value), field.value, field.span, value) if named else value)
             depth = max(depth, value_depth)
             if not self.accept(','):

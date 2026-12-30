@@ -176,19 +176,21 @@
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0006-memory.md",
+    "apps/sort/README.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_ownership.py",
     "https://github.com/medevilunknown/ANVIL/blob/main/compiler/ownership.py"
    ],
    "limitations": [
-    "Not inside other arrays or structures",
+    "Not inside other arrays",
+    "A part of a structure cannot be given away",
     "The program stops when there is no memory",
     "No references that can be kept"
    ],
    "remaining": [
-    "Arrays of any length inside structures",
-    "An application that reads input of any size"
+    "Arrays with elements that own something",
+    "An answer to a lack of memory other than stopping"
    ],
-   "next_action": "Allow arrays of any length inside structures, the fifth step of RFC 0006"
+   "next_action": "Decide the open questions of RFC 0006"
   },
   {
    "id": "language.modules",
@@ -353,7 +355,7 @@
     "A limit on how much is allocated",
     "Contracts about waiting, which need a definition first"
    ],
-   "next_action": "Follow arrays inside structures when they exist"
+   "next_action": "Test claims about free like those about alloc"
   },
   {
    "id": "compiler.bootstrap",

@@ -10,7 +10,7 @@ import sys
 import threading
 
 from . import syntax as ast
-from .layout import CONVERSIONS, any_length
+from .layout import CONVERSIONS, any_length, owned_by
 
 MAX_CALLS = 1000
 MAX_LENGTH = 2 ** 27
@@ -78,6 +78,8 @@ class Interpreter:
     def __init__(self, program, write):
         self.source = program.source
         self.functions = {f.name: f for f in program.functions}
+        # The structures that own an array.
+        self.owning = owned_by({s.name: list(s.types.values()) for s in program.structs})
         self.write = write
         self.calls = 0
         self.arrays = 0         # made and not freed yet
@@ -104,8 +106,11 @@ class Interpreter:
         finally:
             self.calls -= 1
 
+    def owns(self, ty):
+        return any_length(ty) is not None or ty in self.owning
+
     def block(self, block, env):
-        owners = [node.binding for node in block.statements if isinstance(node, ast.Let) and any_length(node.binding.ty)]
+        owners = [node.binding for node in block.statements if isinstance(node, ast.Let) and self.owns(node.binding.ty)]
         try:
             for node in block.statements:
                 first = len(self.unnamed)
@@ -128,9 +133,15 @@ class Interpreter:
         while len(self.unnamed) > first:
             self.free(self.unnamed.pop())
 
-    def free(self, array):
-        self.alive(array).freed = True
-        self.arrays -= 1
+    def free(self, value):
+        """Free an array, or every array of a structure."""
+        if isinstance(value, dict):
+            for part in value.values():
+                if isinstance(part, (Array, dict)):
+                    self.free(part)
+        else:
+            self.alive(value).freed = True
+            self.arrays -= 1
 
     def alive(self, value):
         if isinstance(value, Array) and value.freed:
@@ -144,11 +155,19 @@ class Interpreter:
         return value
 
     def statement(self, node, env):
-        if isinstance(node, (ast.Let, ast.Assign)) and any_length(node.value.ty):
-            value = self.owned(node.value, env)
-            if node.binding in env:
-                self.free(env[node.binding])
-            env[node.binding] = self.hold(value)
+        if isinstance(node, (ast.Let, ast.Assign)) and self.owns(node.value.ty):
+            value, old = self.hold(self.owned(node.value, env)), env.get(node.binding)
+            if old is not None:
+                self.free(old)
+            if old is not None and isinstance(old, dict):
+                # The variable can be that of a caller.
+                old.update(value)
+            else:
+                env[node.binding] = value
+        elif isinstance(node, ast.AssignPlace) and self.owns(node.value.ty):
+            value, whole = self.hold(self.owned(node.value, env)), self.value(node.place.base, env)
+            self.free(whole[node.place.name])
+            whole[node.place.name] = value
         elif isinstance(node, (ast.Let, ast.Assign)):
             value = self.own(self.value(node.value, env))
             if isinstance(node, ast.Assign) and isinstance(value, (dict, list)):
@@ -181,17 +200,20 @@ class Interpreter:
         elif isinstance(node, ast.While):
             while self.condition(node.condition, env):
                 self.block(node.body, env)
-        elif node.value is not None and any_length(node.value.ty):
+        elif node.value is not None and self.owns(node.value.ty):
             raise _Return(self.owned(node.value, env))
         else:
             raise _Return(None if node.value is None else self.give(self.value(node.value, env)))
 
     def owned(self, node, env):
-        """An array that the caller of this has to give an owner or to free."""
+        """An array, or a structure that owns one, that the caller of this has to give an owner or to free."""
         if isinstance(node, (ast.Move, ast.Name)):
             return self.alive(env.pop(ast.root(node).binding))
         if isinstance(node, ast.Call):
             return self.called(node, env)
+        if isinstance(node, ast.Make):
+            return {init.name: self.hold(self.owned(init.value, env)) if self.owns(init.value.ty) else self.own(self.value(init.value, env))
+                    for init in node.fields}
         if node.length is None:
             array = Array(self.own(self.value(node.value, env)))
         else:
@@ -206,7 +228,7 @@ class Interpreter:
         return array
 
     def hold(self, array):
-        """An array that gets an owner. It is not copied."""
+        """An array, or a structure that owns one, that gets an owner. It is not copied."""
         return array
 
     def called(self, node, env):
@@ -218,7 +240,7 @@ class Interpreter:
         return self.call(node.name, args)
 
     def value(self, node, env):
-        if isinstance(node, ast.New) or isinstance(node, ast.Call) and any_length(node.ty):
+        if isinstance(node, ast.New) or isinstance(node, (ast.Call, ast.Make)) and self.owns(node.ty):
             self.unnamed.append(self.owned(node, env))
             return self.unnamed[-1]
         if isinstance(node, (ast.Int, ast.Float, ast.Bool, ast.Str)):

@@ -67,7 +67,7 @@ In C, all four have no defined result, so another compiler or computer can do so
 | --- | --- | --- | --- | --- | --- |
 | Standard library | **None** | Small | Large | Very large | Yes, with [SQL, HTTP and UI libraries](https://github.com/anomalyco/blood/blob/v0.0.25/README.md) next to it |
 | Packages | **None** | No official tool | Cargo | pip | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/packages.md) |
-| Memory that grows while running | In part: [arrays](SPEC.md#memory-and-owners) with one owner, not inside other types | By hand | Ownership | Garbage collected | [Ownership](https://github.com/anomalyco/blood/blob/v0.0.25/docs/features/ownership-spec.md) |
+| Memory that grows while running | In part: [arrays](SPEC.md#memory-and-owners) with one owner, a variable or a structure, not inside other arrays | By hand | Ownership | Garbage collected | [Ownership](https://github.com/anomalyco/blood/blob/v0.0.25/docs/features/ownership-spec.md) |
 | Memory safe | Yes, outside C functions. But it has no references that can be kept, where many of the hard problems are, and its rules for owners are new | No | Yes, outside `unsafe` | Yes, outside C extensions | Aims to be. It [lists gaps](https://github.com/anomalyco/blood/blob/v0.0.25/.github/SECURITY.md) |
 | A function can promise to never print, checked through every call | Yes, `@deny(io)` | No | No | No | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/effects.md), a function must list what it uses |
 | The same for never recursing | Yes, `@deny(recursion)` | No | No | No | We did not find it |
