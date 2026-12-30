@@ -1,0 +1,56 @@
+language,run,cpu_ms,peak_mb,system,machine,version
+"Mend, checks removed",1,150.49,53.7,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,1,140.27,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,1,71.66,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,1,223.84,144.9,Darwin,arm64,3.12.8
+Mend,1,187.70,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,2,139.52,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,2,71.25,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,2,220.05,144.8,Darwin,arm64,3.12.8
+Mend,2,184.51,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",2,154.77,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,3,71.53,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,3,224.27,143.4,Darwin,arm64,3.12.8
+Mend,3,175.43,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",3,165.11,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,3,140.39,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Python,4,235.78,145.1,Darwin,arm64,3.12.8
+Mend,4,176.60,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",4,156.18,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,4,160.07,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,4,76.81,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Mend,5,181.27,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",5,152.96,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,5,141.15,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,5,70.96,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,5,229.37,144.2,Darwin,arm64,3.12.8
+"Mend, checks removed",6,159.16,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,6,139.75,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,6,71.79,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,6,221.67,145.1,Darwin,arm64,3.12.8
+Mend,6,177.29,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,7,139.07,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,7,72.23,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,7,222.70,145.0,Darwin,arm64,3.12.8
+Mend,7,182.12,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",7,155.26,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,8,71.05,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,8,226.28,145.1,Darwin,arm64,3.12.8
+Mend,8,181.12,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",8,152.35,53.7,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,8,139.40,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Python,9,223.86,144.9,Darwin,arm64,3.12.8
+Mend,9,180.20,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",9,152.82,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,9,143.38,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,9,72.01,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Mend,10,176.96,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",10,159.79,53.7,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,10,150.70,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,10,72.93,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,10,236.31,143.4,Darwin,arm64,3.12.8
+"Mend, checks removed",11,158.00,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,11,140.09,43.6,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Rust,11,73.57,47.7,Darwin,arm64,rustc 1.100.0 (0ef1bc386 2026-11-09) (Homebrew)
+Python,11,231.95,144.6,Darwin,arm64,3.12.8
+Mend,11,188.64,53.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0

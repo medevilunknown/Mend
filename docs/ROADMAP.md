@@ -4,7 +4,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Now**
 
-1. **Fewer checks.** Started: checks that the range of the numbers rules out are gone, which made two of five benchmarks 14% and 19% faster with gcc and none with clang. Counters in loops keep theirs. In [`wc`](../apps/wc) all checks together take a third of the time with clang. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
+1. **Fewer checks.** Started: checks that the range of the numbers rules out are gone, which made two of five benchmarks 14% and 19% faster with gcc and none with clang. Index checks after a comparison with the length are gone too, for arrays of any length. With one test before a loop, that took [`sort`](../apps/sort) from 1.4 to about 1.25 times the time of C with clang, and multiplying tables with gcc from 0.99 to 0.44 ns for each step. In [`wc`](../apps/wc) all checks together take a third of the time with clang. *Finished when* Mend Bench shows the gain, and test builds confirm that no removed check would have stopped a run.
 
 **Next**
 

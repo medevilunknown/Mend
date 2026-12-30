@@ -153,7 +153,7 @@
    ],
    "limitations": [
     "No f32",
-    "The functions in lib/numbers.mend are 6 to 30 times slower than those of C",
+    "The functions in lib/numbers.mend are 6 to 31 times slower than those of C",
     "Slopes for training are written by hand"
    ],
    "remaining": [
