@@ -12,7 +12,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
-- [VS Code shows errors while you type](/install/#4-errors-and-colours-in-vs-code), also broken promises and errors in imported files that are not saved yet. Pointing at a function shows its declaration, its comment and its effects. Go to definition works across files and into the library
+- [VS Code shows errors while you type](/mend/install/#4-errors-and-colours-in-vs-code), also broken promises and errors in imported files that are not saved yet. Pointing at a function shows its declaration, its comment and its effects. Go to definition works across files and into the library
 - `mend serve` is a language server, which other editors can start too. It has no completion yet
 
 **Anvil** · [pull request 53](https://github.com/medevilunknown/ANVIL/pull/53)
