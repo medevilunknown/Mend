@@ -267,8 +267,9 @@ class Parser:
         self.advance()
         return token.value
 
-    def at_of(self):
-        return self.token.kind == 'name' and self.token.value == 'of'
+    def at_of(self, ahead=0):
+        token = self.tokens[self.at + ahead]
+        return token.kind == 'name' and token.value == 'of'
 
     def block(self):
         self.enter()
@@ -445,8 +446,7 @@ class Parser:
         start = self.expect('[')
         if self.token.kind == ']':
             self.fail('an array needs at least one element')
-        after = self.tokens[self.at + 1]
-        if not new and self.token.kind == 'int' and after.kind == 'name' and after.value == 'of':
+        if not new and self.token.kind == 'int' and self.at_of(1):
             length = self.length()
             value, depth = self.binary(0)
             node = ast.Fill(_span(start, self.expect(']')), length, value)

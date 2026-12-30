@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 54](https://github.com/medevilunknown/ANVIL/pull/54)
+
+- A file that ends right after `[`, as while typing, is reported as an error. The Python version crashed before
+
 **Mend**
 
 - [VS Code shows errors while you type](/mend/install/#4-errors-and-colours-in-vs-code), also broken promises and errors in imported files that are not saved yet. Pointing at a function shows its declaration, its comment and its effects. Go to definition works across files and into the library
