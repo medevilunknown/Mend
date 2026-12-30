@@ -66,7 +66,7 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 | `add_integer(mut text, n)`, `add_fraction(mut text, x)` | Adds a number with the digits of `print`, but a whole one without `.0` |
 | `read_number(bytes, from, end)` | A `Parsed` with the nearest `f64` as `value`, and `good` if the text is a number |
 
-`read_number` takes any number of digits and never allocates. [The tests](../tests/test_text.py) compare it with Python for over 10,000 texts, among them the hardest ones: numbers in the middle between two fractions, or as close to it as 18 digits allow, and some with hundreds of digits.
+`read_number` takes any number of digits and never allocates. [The tests](../tests/test_text.py) compare it with Python for almost 10,000 texts, among them the hardest ones: numbers in the middle between two fractions, or as close to it as 18 digits allow, and some with hundreds of digits.
 
 A price such as `1234.56` takes less than 0.1 microseconds. Numbers with more than 18 digits, or with 17 or 18 and a power of ten outside the usual range, need long arithmetic and take 1 microsecond or more.
 
