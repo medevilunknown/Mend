@@ -438,7 +438,7 @@ class Checker:
         if ty and isinstance(node, ast.Field) and element_of(node.base.ty):
             self.fail('E0302', node.name_span, 'the length of an array cannot change')
             return None
-        text = _in_text(node)
+        text = ty and _in_text(node)
         if text:
             self.fail('E0302', text.name_span, 'the bytes of a str cannot change, write new before it to make a copy that can')
             return None
