@@ -215,6 +215,12 @@ class Errors(Server):
         editor.open(uri, 'pub fn half(n: i64) -> i64 { return n / 2 }\n')
         self.assertEqual(editor.errors(uri), [])
 
+    def test_a_file_that_ends_in_an_array_is_reported(self):
+        # The compiler crashed here once, and the editor showed nothing.
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, 'fn main() { let a = [')
+        self.assertEqual(self.codes(editor.errors(uri)), ['E0100'])
+
     def test_text_that_is_not_unicode_is_reported(self):
         editor, uri = self.editor(), self.uri('a.mend')
         editor.open(uri, 'fn main() { print("\ud800") }\n')
