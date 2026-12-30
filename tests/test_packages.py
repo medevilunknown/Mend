@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -152,7 +153,7 @@ class Packages(unittest.TestCase):
         self.write('app/packages/csv/csv.mend', ROWS)
         self.write('app/packages/csv/bytes.mend', BYTES)
         self.write('app/packages/csv/notes.txt', 'mine\n')
-        self.assertEqual(self.mend('packages'), (1, '', 'csv: not in packages.json. Add it with mendlang add csv FOLDER\n'))
+        self.assertEqual(self.mend('packages'), (1, '', 'csv: not in packages.json. Add it with mendlang add csv PLACE\n'))
         self.assertEqual(self.add()[0], 0)
         self.write('app/packages/table/table.mend', TABLE + '// mine\n')
         self.refused('table: the copy was not made by mendlang add, and it differs\n', name='table')
@@ -167,7 +168,7 @@ class Packages(unittest.TestCase):
         self.assertEqual(set(self.files()), {'packages.json', 'packages/csv/csv.mend'})
 
     def test_packages_that_use_others(self):
-        self.assertEqual(self.add('table'), (1, '', 'mendlang: table needs csv, which is not in the library or in packages. Add it first: mendlang add csv FOLDER\n'))
+        self.assertEqual(self.add('table'), (1, '', 'mendlang: table needs csv, which is not in the library or in packages. Add it first: mendlang add csv PLACE\n'))
         self.assertEqual(self.files(), {})
         self.add()
         self.assertEqual(self.add('table')[0], 0)
@@ -258,6 +259,171 @@ class Packages(unittest.TestCase):
         self.assertEqual(self.add()[0], 1)
         self.assertEqual(self.add('csv', '--accept')[0], 0)
         self.assertEqual(self.mend('packages')[0], 0)
+
+
+
+class Repositories(Packages):
+    """Packages from Git. The address is one that does not exist, and the settings of Git lead it to a folder here."""
+    URL = 'https://example.invalid/tools.git'
+
+    def setUp(self):
+        super().setUp()
+        self.format = 'sha1'
+        self.tools = self.folder / 'tools'
+
+    def git(self, *words, **options):
+        names = ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false']
+        return subprocess.run(['git', *names, *words], cwd=self.tools, check=True, capture_output=True, text=True, **options).stdout.strip()
+
+    def commit(self, files=None):
+        """A new commit with these files besides those that are there. The first one makes the repository."""
+        if not self.tools.exists():
+            self.tools.mkdir()
+            self.git('init', '-q', '-b', 'main', '--object-format=' + self.format)
+            files = {'lib/csv/csv.mend': ROWS, 'lib/csv/bytes.mend': BYTES, 'lib/csv/LICENSE': 'free\n', 'README.md': 'not copied\n', **(files or {})}
+        for name, text in (files or {}).items():
+            self.write('tools/' + name, text)
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'c')
+        return self.git('rev-parse', 'HEAD')
+
+    def mend(self, *words, **settings):
+        env = {**os.environ, 'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'url.file://{self.tools}.insteadOf', 'GIT_CONFIG_VALUE_0': self.URL, **settings}
+        done = subprocess.run([str(ROOT / 'mendlang'), *words], cwd=self.folder / 'app', capture_output=True, text=True, env=env)
+        return done.returncode, done.stdout, done.stderr
+
+    def fetch(self, *options, name='csv', folder='lib/csv'):
+        return self.mend('add', *options, '--folder', folder, name, self.URL)
+
+    def test_add_from_a_repository(self):
+        for self.format in 'sha1', 'sha256':
+            with self.subTest(self.format):
+                self.tools = self.folder / self.format
+                self.tools.mkdir()
+                self.git('init', '-q', '-b', 'main', '--object-format=' + self.format)
+                for name, text in (('lib/csv/csv.mend', ROWS), ('lib/csv/bytes.mend', BYTES), ('lib/csv/LICENSE', 'free\n')):
+                    self.write(f'{self.format}/{name}', text)
+                self.git('add', '-A')
+                self.git('commit', '-q', '-m', 'c')
+                commit = self.git('rev-parse', 'HEAD')
+                status, output, errors = self.fetch()
+                self.assertEqual((status, errors), (0, ''))
+                self.assertIn(f' 3 files from {self.URL}, folder lib/csv, commit {commit[:12]}\n', output)
+                entry = self.record()['packages']['csv']
+                self.assertEqual((entry['from'], entry['folder'], entry['commit']), (self.URL, 'lib/csv', commit))
+                self.assertEqual(self.files()['packages/csv/csv.mend'], ROWS.encode())
+                self.assertNotIn('README.md', self.files())
+                self.assertEqual(self.mend('packages'), (0, 'csv is as recorded\n', ''))
+
+    def test_the_package_can_be_the_whole_repository(self):
+        self.commit({'csv.mend': 'pub fn one() -> i64 { return 1 }\n'})
+        self.assertEqual(self.mend('add', 'csv', self.URL)[0], 0)
+        self.assertNotIn('folder', self.record()['packages']['csv'])
+        self.assertIn('packages/csv/README.md', self.files())
+
+    def test_what_is_accepted_is_what_was_looked_at(self):
+        """Between the two commands somebody could change the repository."""
+        first = self.commit()
+        self.assertEqual(self.fetch()[0], 0)
+        second = self.commit({'lib/csv/bytes.mend': BYTES.replace('return', 'print(byte) return')})
+        before = self.files()
+        status, output, errors = self.fetch()
+        self.assertEqual((status, output, self.files()), (1, '', before))
+        self.assertIn('2 functions can do more than before', errors)
+        command = errors.splitlines()[-1].split(': ', 1)[1].split()
+        self.assertEqual(command, ['mendlang', 'add', '--accept', '--at', second, '--folder', 'lib/csv', 'csv', self.URL])
+        self.commit({'lib/csv/csv.mend': ROWS + 'pub fn worse() { print(1) }\n'})
+        self.assertEqual(self.mend(*command[1:])[0], 0)
+        self.assertEqual(self.record()['packages']['csv']['commit'], second)
+        self.assertNotIn(b'worse', self.files()['packages/csv/csv.mend'])
+        self.assertEqual(self.fetch('--at', first)[0], 0)
+        self.assertEqual(self.record()['packages']['csv']['commit'], first)
+
+    def test_names_of_commits(self):
+        first = self.commit()
+        self.git('tag', 'v1')
+        self.git('tag', '-a', 'v1-signed', '-m', 'an object of its own')
+        self.git('tag', 'both')
+        second = self.commit({'other': ''})
+        self.git('branch', 'work/new')
+        self.git('branch', 'both')
+        for name, commit in (('v1', first), ('v1-signed', first), ('work/new', second), ('main', second), (first, first), (first.upper(), first)):
+            with self.subTest(name):
+                self.assertEqual(self.fetch('--at', name)[0], 0)
+                self.assertEqual(self.record()['packages']['csv']['commit'], commit)
+        for name, message in (('v2', 'has no tag or branch v2'), (first[:10], 'A commit needs all of its digits'), ('both', 'both is a tag and a branch, so write the commit'),
+                              ('--upload-pack=x', ''), ('0' * 40, 'git: ')):
+            with self.subTest(name):
+                status, output, errors = self.fetch('--at=' + name)
+                self.assertEqual((status, output), (1, ''))
+                self.assertIn(message, errors)
+
+    def test_files_that_nobody_should_get(self):
+        marks = self.folder / 'ran'
+        self.commit()
+        # Neither hooks nor filters of the repository run.
+        self.write('tools/.gitattributes', '* filter=x\n')
+        self.git('config', 'filter.x.smudge', f'touch {marks}; cat')
+        for hook in ('post-checkout', 'pre-auto-gc', 'reference-transaction'):
+            self.write(f'tools/.git/hooks/{hook}', f'#!/bin/sh\ntouch {marks}\n')
+        self.commit()
+        self.assertEqual(self.fetch()[0], 0)
+        self.assertFalse(marks.exists())
+        before = self.files()
+        (self.tools / 'lib/csv/secret.mend').symlink_to('/etc/passwd')
+        self.commit()
+        self.assertIn('secret.mend is a link', self.fetch('--accept')[2])
+        (self.tools / 'lib/csv/secret.mend').unlink()
+        self.commit({'lib/csv/a b.mend': ''})
+        self.assertIn('a b.mend has a name that cannot be imported', self.fetch('--accept')[2])
+        (self.tools / 'lib/csv/a b.mend').unlink()
+        # On most Macs these two are one file. A tree that was written by hand can have both.
+        blob = self.git('hash-object', '-w', '--stdin', input='')
+        for names, message in ((('Rows.mend', 'rows.mend'), 'differ only in upper and lower case'), (('..',), 'has no csv.mend')):
+            entries = ''.join(f'100644 blob {blob}\t{name}\n' for name in names if name != '..')
+            if names == ('..',):
+                inner = self.git('mktree', input=f'100644 blob {blob}\tx.mend\n')
+                raw = b'40000 ..\0' + bytes.fromhex(inner)
+                tree = subprocess.run(['git', 'hash-object', '-t', 'tree', '--literally', '-w', '--stdin'], cwd=self.tools, input=raw, capture_output=True, check=True).stdout.decode().strip()
+            else:
+                tree = self.git('mktree', input=entries)
+            commit = self.git('commit-tree', tree, '-m', 'c')
+            self.git('branch', '-f', 'odd', commit)
+            with self.subTest(names):
+                status, _, errors = self.mend('add', '--accept', '--at', 'odd', 'csv', self.URL)
+                self.assertEqual(status, 1)
+                self.assertIn(message, errors)
+        self.assertEqual(self.files(), before)
+
+    def test_addresses_that_are_refused(self):
+        self.commit()
+        for address, message in (('http://example.invalid/a.git', 'only https:// and ssh'), ('git://example.invalid/a.git', 'only https:// and ssh'),
+                                 (f'file://{self.tools}', 'only https:// and ssh'), ('ext::sh -c x', 'there is no folder'),
+                                 ('https://me:secret@example.invalid/a.git', 'has a name or password in it'), ('https://token@example.invalid/a.git', 'has a name or password in it'),
+                                 ('ssh://me:secret@example.invalid/a.git', 'has a name or password in it'), ('https://example.invalid/a.git?token=1', 'has a ? or #')):
+            with self.subTest(address):
+                status, output, errors = self.mend('add', 'csv', address)
+                self.assertEqual((status, output), (1, ''))
+                self.assertIn(message, errors)
+                self.assertNotIn('secret', errors)
+                self.assertNotIn('token', errors)
+        self.assertEqual(self.files(), {})
+        for folder in '../csv', '/etc', 'lib/../csv', '':
+            with self.subTest(folder):
+                self.assertIn('is not a folder in the repository', self.fetch(folder=folder)[2])
+        self.assertIn('has no csv.mend', self.fetch(folder='lib')[2])
+        self.assertIn('--at and --folder are only for an address', self.mend('add', '--at', 'main', 'csv', '../shared/csv')[2])
+
+    def test_git_that_is_missing_or_fails(self):
+        self.assertIn('git: ', self.fetch()[2])     # the repository was never made
+        # Without a git, only the program itself has to start.
+        done = subprocess.run([sys.executable, str(ROOT / 'mendlang'), 'add', 'csv', self.URL], cwd=self.folder / 'app', capture_output=True, text=True, env={'PATH': '/nowhere'})
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (1, '', 'mendlang: a package from an address needs git, which was not found\n'))
+
+
+# Those of the first class do not have to run twice.
+for test in [name for name in vars(Packages) if name.startswith('test_')]:
+    setattr(Repositories, test, None)
 
 
 if __name__ == '__main__':

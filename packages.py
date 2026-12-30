@@ -1,7 +1,8 @@
 """Copies packages into a program, and compares them with what was recorded.
 
-A package is a folder of Mend files. mendlang add copies it to packages/NAME in the current folder and writes to
-packages.json where it came from, a checksum, and the effects of its public functions. Nothing in a package runs.
+A package is a folder of Mend files, on this computer or in a Git repository. mendlang add copies it to packages/NAME in
+the current folder and writes to packages.json where it came from, a checksum, and the effects of its public functions.
+Nothing in a package runs.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from compiler import anvil, checker, effects, parsing, syntax
 from compiler.lexer import KEYWORDS
 from compiler.modules import plain
 from compiler.source import PACKAGES, SYSTEM, Diagnostic, Source, _read, in_library
+import repositories
 
 RECORD, SCHEMA = Path('packages.json'), 'mend-packages/0'
 NAME = re.compile('[a-z][a-z0-9_]*')
@@ -24,15 +27,41 @@ NAME = re.compile('[a-z][a-z0-9_]*')
 PAPERS = re.compile('(LICEN[CS]E|COPYING|NOTICE|README)([.-].*)?', re.IGNORECASE)
 
 
+# What an import can write.
+PART = re.compile('[A-Za-z0-9_][A-Za-z0-9_+.-]*')
+
+
+def belongs(path):
+    """Whether a file is part of a package, from its path in the folder. Hidden ones and other packages are not."""
+    *folders, name = parts = path.split('/')
+    if any(part.startswith('.') for part in parts) or folders and folders[0] == PACKAGES:
+        return False
+    return name.endswith('.mend') or not folders and bool(PAPERS.fullmatch(name))
+
+
+def check_names(files):
+    """A package has to be the same on every computer, and its files stay in its folder."""
+    seen = {}
+    for path in files:
+        if not all(PART.fullmatch(part) for part in path.split('/')):
+            shown = ''.join(letter if letter.isprintable() else '?' for letter in path)
+            raise ValueError(f'{shown} has a name that cannot be imported')
+        # Folders count too: a/x.mend and A/y.mend are in one folder on some systems and in two on others.
+        parts = path.split('/')
+        for end in range(1, len(parts) + 1):
+            part = '/'.join(parts[:end])
+            if seen.setdefault(part.lower(), part) != part:
+                raise ValueError(f'{seen[part.lower()]} and {part} differ only in upper and lower case, which some systems ignore')
+
+
 def contents(folder):
     """The files of a package by their path in it, with their bytes. Others in the folder do not belong to it."""
     found = {}
     for place, folders, names in os.walk(folder):
-        top = Path(place) == Path(folder)
-        folders[:] = sorted(name for name in folders if not name.startswith('.') and not (top and name == PACKAGES))
+        folders[:] = sorted(name for name in folders if not name.startswith('.'))
         for name in sorted(names):
             path = Path(place) / name
-            if not name.startswith('.') and (name.endswith('.mend') or top and PAPERS.fullmatch(name)):
+            if belongs(path.relative_to(folder).as_posix()):
                 if path.is_symlink():
                     raise ValueError(f'{path} is a link, and a package has only files of its own')
                 found[path.relative_to(folder).as_posix()] = path.read_bytes()
@@ -68,7 +97,7 @@ class Package:
             number = source.number(item.span.start)
             if in_library(item.path) and item.path != SYSTEM and source.target(number, item.path) is None and not source.clash(number, item.path):
                 raise ValueError(f'{name} needs {item.path}, which is not in the library or in packages. '
-                                 f'Add it first: mendlang add {item.path} FOLDER')
+                                 f'Add it first: mendlang add {item.path} PLACE')
 
         def file(item):
             """The file that declares it, or None if that is not one of this package."""
@@ -144,6 +173,7 @@ def load():
         for name, entry in record['packages'].items():
             effects_of = entry['effects']
             if not (NAME.fullmatch(name) and isinstance(entry['from'], str) and isinstance(entry['sha256'], str)
+                    and all(isinstance(entry.get(key, ''), str) for key in ('commit', 'folder'))
                     and all(isinstance(found, list) for found in effects_of.values())):
                 raise ValueError(f'has an entry for {name} that mendlang did not write')
         return record['packages']
@@ -160,20 +190,39 @@ def save(packages):
     os.replace(partial, RECORD)
 
 
-def add(name, folder, accept, library):
+def from_folder(folder, copy):
+    """The files, how the folder is written in the record, and the words for people and for the command."""
+    shown = Path(os.path.relpath(folder)).as_posix()     # a record with a full path would tell the name of a user
+    if not folder.is_dir():
+        raise ValueError(f'there is no folder {shown}')
+    if copy.is_dir() and copy.samefile(folder):
+        raise ValueError(f'{shown} is the copy itself')
+    return contents(folder), {'from': shown}, shown, []
+
+
+def from_repository(address, at, inside):
+    repositories.check_address(address)
+    files, commit = repositories.fetch(address, at, inside, belongs)
+    inside = inside.rstrip('/') if inside else None
+    origin = {'from': address, **({'folder': inside} if inside else {}), 'commit': commit}
+    shown = address + (f', folder {inside}' if inside else '') + f', commit {commit[:12]}'
+    # With the commit, so that what somebody accepts is what this looked at.
+    return files, origin, shown, ['--at', commit, *(['--folder', inside] if inside else [])]
+
+
+def add(name, place, accept, library, at=None, inside=None):
     if not NAME.fullmatch(name):
         raise ValueError(f'a package has a name of lower-case letters, digits and _, found {name}')
     if name in KEYWORDS:
         raise ValueError(f'{name} is a word of the language, choose another name')
     if name == SYSTEM or (library / f'{name}.mend').exists():
         raise ValueError(f'{name} is a name of the library, choose another one')
-    shown = Path(os.path.relpath(folder)).as_posix()     # a record with a full path would tell the name of a user
-    if not folder.is_dir():
-        raise ValueError(f'there is no folder {shown}')
-    copy = Path(PACKAGES) / name
-    if copy.is_dir() and copy.samefile(folder):
-        raise ValueError(f'{shown} is the copy itself')
-    packages, files, there = load(), contents(folder), contents(copy)
+    copy, remote = Path(PACKAGES) / name, repositories.is_address(place)
+    if not remote and (at or inside):
+        raise ValueError('--at and --folder are only for an address')
+    packages, there = load(), contents(copy)
+    files, origin, shown, options = from_repository(place, at, inside) if remote else from_folder(Path(place), copy)
+    check_names(files)
     if f'{name}.mend' not in files:
         raise ValueError(f'{shown} has no {name}.mend')
     entry = packages.get(name)
@@ -187,7 +236,7 @@ def add(name, folder, accept, library):
     elif entry:
         reasons += changed_types(name, there, package, library)
     # What the others do can change with this one.
-    changed = {name: {'from': shown, 'sha256': checksum(files), 'effects': package.recorded()}}
+    changed = {name: {**origin, 'sha256': checksum(files), 'effects': package.recorded()}}
     for other in sorted(set(packages) - {name}):
         given = contents(Path(PACKAGES) / other)
         if f'{other}.mend' in given:
@@ -201,7 +250,8 @@ def add(name, folder, accept, library):
             changed[other] = {**packages[other], 'effects': found.recorded()}
     if reasons and not accept:
         print('\n'.join(reasons), file=sys.stderr)
-        print(f'Nothing was changed. To accept this: mendlang add --accept {name} {shown}', file=sys.stderr)
+        command = shlex.join(['mendlang', 'add', '--accept', *options, name, origin['from']])
+        print(f'Nothing was changed. To accept this: {command}', file=sys.stderr)
         return 1
     if files == there and packages == {**packages, **changed}:
         print(f'{name}: nothing new in {shown}')
@@ -240,7 +290,7 @@ def check(library):
     for name in sorted({*packages, *folders}):
         files = contents(Path(PACKAGES) / name)
         if name not in packages:
-            found = [f'{name}: not in {RECORD}. Add it with mendlang add {name} FOLDER']
+            found = [f'{name}: not in {RECORD}. Add it with mendlang add {name} PLACE']
         elif not files:
             found = [f'{name}: the copy is gone']
         elif checksum(files) != packages[name]['sha256']:
@@ -265,13 +315,15 @@ def main(words, library):
     if words[0] == 'add':
         parser.description = 'Copy a package to packages/NAME in this folder, or update the copy.'
         parser.add_argument('--accept', action='store_true', help='also if a function can do more than before, or something would break or be lost')
+        parser.add_argument('--at', metavar='COMMIT', help='for an address: a commit, tag or branch, defaults to the newest commit')
+        parser.add_argument('--folder', metavar='FOLDER', help='for an address: where the package is in the repository, defaults to all of it')
         parser.add_argument('name', metavar='NAME', help='what programs write after from')
-        parser.add_argument('folder', type=Path, metavar='FOLDER', help='has NAME.mend and the other files of the package')
+        parser.add_argument('place', metavar='PLACE', help='a folder with NAME.mend and the other files, or the address of a Git repository')
     else:
         parser.description = 'Check that every package in this folder is as mendlang add recorded it.'
     args = parser.parse_args(words[1:])
     try:
-        return add(args.name, args.folder, args.accept, library) if words[0] == 'add' else check(library)
+        return add(args.name, args.place, args.accept, library, args.at, args.folder) if words[0] == 'add' else check(library)
     except Diagnostic as error:
         print(error.render(), file=sys.stderr)
     except OSError as error:

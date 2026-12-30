@@ -439,7 +439,7 @@ Messages and traps name the file from the folder of the program, as in `at packa
 mendlang add csv ../shared/csv
 ```
 
-It is started in the folder of the program. It copies the `.mend` files of the folder and of those inside it, and a licence or README at the top, but not hidden files or a folder `packages`. It writes to `packages.json` where the copy came from, a checksum, and the [effects](#contracts) of every public function. Both belong in the repository of the program. Nothing in a package runs, and nothing is downloaded.
+It is started in the folder of the program. It copies the `.mend` files of the folder and of those inside it, and a licence or README at the top, but not hidden files or a folder `packages`. It writes to `packages.json` where the copy came from, a checksum, and the [effects](#contracts) of every public function. Both belong in the repository of the program. Nothing in a package runs.
 
 The same command later is an update. It changes nothing and says why if
 
@@ -456,6 +456,21 @@ The same command later is an update. It changes nothing and says why if
 - somebody changed the copy
 
 `mendlang packages` compares every copy with the record, for example in the tests of a program, and ends with status 1 if something differs. Effects say what code can do, not that it is right, and the checksum does not say who wrote it.
+
+### From a Git repository
+
+Instead of a folder, `mendlang add` takes the address of a Git repository. `--folder` says where in it the package is, if it is not all of it:
+
+```sh
+mendlang add --folder shared/csv csv https://github.com/medevilunknown/Mend
+```
+
+- It takes the newest commit of the main branch, or what `--at` names: a tag, a branch, or a commit with all of its digits. `packages.json` records the address, the folder and the full commit. A tag can be moved later, a commit cannot.
+- The same command later is an update, with the same comparison. The command that it prints for accepting names the commit that it compared, so nothing newer gets in between.
+- Addresses start with `https://` or `ssh://`, or look like `git@host:path`. One with a password in it is refused, because the record would show it to others. For a private repository, Git asks its own credential helper.
+- Only this command uses the network. Building, testing and `mendlang packages` do not.
+
+It needs the program `git`. The repository is not checked out: one commit is fetched to a temporary folder, and only the files of the package are read from it. So hooks, filters and submodules of the repository never run. A link among the files is an error, and so is a name that an import cannot write, or two names that differ only in upper and lower case.
 
 ## Arguments and exit status
 
