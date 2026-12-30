@@ -842,6 +842,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, packages, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.
