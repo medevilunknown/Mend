@@ -59,8 +59,10 @@ Mend can also [call C functions](/mend/docs/#calling-c) with numbers. The compil
 
 ## Proposed
 
+[Enumerations](/research/enumerations/), for values that are one of a few cases.
+
 A promise that a function never waits. It needs an exact meaning first.
 
 ## Does not exist yet
 
-Enumerations, packages, a complete standard library, lists, trees, concurrency and calls to languages other than C.
+A list of packages to search, a complete standard library, lists, trees, concurrency and calls to languages other than C.

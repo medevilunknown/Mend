@@ -1,0 +1,114 @@
+# RFC 0012 · Enumerations
+
+Status: Draft · Date: 2026-12-31
+
+Nothing here is implemented. The [open questions](#open-questions) come first.
+
+## Problem
+
+Some values are one of a few cases: a search finds a place or nothing, and a reader is inside quotes or not. Mend has no type for this. Programs use numbers and flags, and the compiler cannot tell when they are wrong. Three examples, tried with Anvil `399913c`:
+
+- **A number that means nothing.** The package [`csv`](../../shared/csv/csv.mend) keeps where it is as a number from 0 to 4, and a comment says what each one means. We changed one `table.state = 3` to `5`. `mendlang check` accepts it. A test found the mistake, but only because somebody had written that test.
+- **An answer that is not there.** This prints `0`, as if 25 were the first number:
+
+  ```mend
+  struct Found { found: bool, at: i64 }
+
+  fn find(numbers: [i64], wanted: i64) -> Found {
+      let mut i = 0
+      while i < numbers.len {
+          if numbers[i] == wanted { return Found(found: true, at: i) }
+          i = i + 1
+      }
+      return Found(found: false, at: 0)
+  }
+
+  fn main() {
+      let numbers = [10, 20, 30]
+      print(find(numbers, 25).at)
+  }
+  ```
+
+  `Parsed` in [`lib/text.mend`](../../lib/text.mend) has the same shape, and nothing makes its callers look at `good`.
+- **A case that was forgotten.** If the reader gets a sixth state, no message names the places that have to handle it.
+
+## Proposal
+
+An enumeration is a type with named cases. A case can have fields:
+
+```text
+enum State { start, inside, quotes, after_quote, after_return }
+
+enum Found { at(place: i64), nothing }
+
+fn find(numbers: [i64], wanted: i64) -> Found {
+    let mut i = 0
+    while i < numbers.len {
+        if numbers[i] == wanted { return Found.at(place: i) }
+        i = i + 1
+    }
+    return Found.nothing
+}
+
+fn main() {
+    let numbers = [10, 20, 30]
+    match find(numbers, 25) {
+        at(place) { print(place) }
+        nothing { print("not there") }
+    }
+}
+```
+
+- **A value is written with its type,** `State.quotes` or `Found.at(place: i)`. Fields have names, as in a structure.
+- **`match` runs the block of the case that the value has.** Every case must be there once, or an `else { }` at the end stands for the rest. So a new case is an error at each `match` without `else`.
+- **Fields are only reachable inside their case.** `at(place)` gives the field `place` as a name that cannot be changed. All fields of the case are listed, by their names. There is no `found.place` outside, so the second example above cannot be written.
+- **`==` and `!=` compare two values of an enumeration without fields.** For one with fields, `match` is the way. There is no order, so `<` is an error.
+- **They are values,** like structures. They can be in structures and arrays, be passed and returned, lent with `mut`, and marked `pub`. A copy counts for `@deny(copy)` as one of a structure does.
+- **No number behind it.** Neither `i64(State.start)` nor the way back exists. `print` does not take one.
+- An enumeration has 1 to 256 cases and cannot contain itself, because it has a fixed size.
+
+After a `match` in which every block returns, a function needs no other `return`.
+
+## Errors
+
+The codes will be chosen while building it.
+
+| Program | Message |
+| --- | --- |
+| A `match` without `nothing` | the case `nothing` is missing, with a hint to add it or `else` |
+| A case twice, or `else` with nothing left for it | the second one, or the `else`, can never run |
+| `State.quote` | `State` has no case `quote`, did you mean `quotes`? |
+| `found.place` | fields of a case are only reachable in `match` |
+| `Found.nothing == found` | an enumeration with fields cannot be compared, use `match` |
+| `table.state = 3` | expected State, found i64 |
+
+## Costs
+
+None of this is measured yet.
+
+- **Memory:** one byte for the case, and room for the fields of the largest case, plus what alignment adds. `Found` takes 16 bytes in C, as many as the structure above.
+- **Time:** a `match` becomes a `switch` in C. `csv` compares its state for each byte, so `summary` is the program to measure before and after.
+- **Two new keywords,** `enum` and `match`. No program in either repository uses them as names. Others would have to rename theirs.
+- **No common type for "a value or nothing".** That needs generics. Until then each file declares its own `Found`.
+
+## Alternatives
+
+- **Named numbers,** as in C: `State.quotes` is 2. This is easier to build and makes code readable. It still accepts 5, and does not help with an answer that is not there.
+- **Only a value that may be missing,** as in `i64?`. It solves the second example and neither of the others.
+- **Values that must be looked at,** so that ignoring `good` is an error. That needs a rule for what counts as looking, and `if number.good { }` would pass.
+- **Do nothing,** and rely on tests. They found the wrong number here. They do not help the next person who adds a case.
+
+## Open questions
+
+1. **Is the type written before a case?** Suggested: yes for a value, `State.quotes`, and no in a `match`, where the type is known. The other choice, plain `quotes`, is shorter, but a reader has to search for where it comes from, and two enumerations in one file could not share a case name.
+2. **Can a `match` leave cases to `else`?** Suggested: yes. It is honest about "the rest", and code with 20 cases needs it. The cost is that a new case goes there without a message. The other choice is to list every case always.
+3. **Does `match` give a value?** `let n = match … ` would be shorter in places. Suggested: not at first. `if` gives none either, and both should change together.
+4. **Can a case own an array?** For example `text(bytes: [u8])`. Suggested: as a last step. What has to be freed then depends on the case, so the second check of ownership has to learn it. Until then it is an error with its own message.
+
+## Order of work
+
+Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
+
+1. **Cases without fields,** with `match`, `else`, `==` and the language server. *Finished when* `csv` uses `State`, the change from 3 to 5 is rejected, and `summary` is measured before and after.
+2. **Cases with fields.** *Finished when* the search above runs, and `read_number` in the library gives back a number or nothing.
+3. **Cases that own arrays,** if question 4 is decided that way. *Finished when* the second check rejects a missing and a double free in a `match`.

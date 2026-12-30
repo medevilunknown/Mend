@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0012 · Enumerations · Mend and Anvil</title>
+<meta name="description" content="RFC 0012 · Enumerations, from the Mend repository.">
+<meta property="og:title" content="RFC 0012 · Enumerations">
+<meta property="og:description" content="RFC 0012 · Enumerations, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0012-enumerations">RFC 0012 · Enumerations</h1>
+<p>Status: Draft · Date: 2026-12-31</p>
+<p>Nothing here is implemented. The <a href="#open-questions">open questions</a> come first.</p>
+<h2 id="problem">Problem</h2>
+<p>Some values are one of a few cases: a search finds a place or nothing, and a reader is inside quotes or not. Mend has no type for this. Programs use numbers and flags, and the compiler cannot tell when they are wrong. Three examples, tried with Anvil <code>399913c</code>:</p>
+<ul><li><strong>A number that means nothing.</strong> The package <a href="https://github.com/medevilunknown/Mend/blob/main/shared/csv/csv.mend"><code>csv</code></a> keeps where it is as a number from 0 to 4, and a comment says what each one means. We changed one <code>table.state = 3</code> to <code>5</code>. <code>mendlang check</code> accepts it. A test found the mistake, but only because somebody had written that test.</li><li><strong>An answer that is not there.</strong> This prints <code>0</code>, as if 25 were the first number:
+
+  ``<code>mend
+  struct Found { found: bool, at: i64 }
+
+  fn find(numbers: [i64], wanted: i64) -&gt; Found {
+      let mut i = 0
+      while i &lt; numbers.len {
+          if numbers[i] == wanted { return Found(found: true, at: i) }
+          i = i + 1
+      }
+      return Found(found: false, at: 0)
+  }
+
+  fn main() {
+      let numbers = [10, 20, 30]
+      print(find(numbers, 25).at)
+  }
+  </code>`<code>
+
+  </code>Parsed<code> in [</code>lib/text.mend<code>](../../lib/text.mend) has the same shape, and nothing makes its callers look at </code>good`.</li><li><strong>A case that was forgotten.</strong> If the reader gets a sixth state, no message names the places that have to handle it.</li></ul>
+<h2 id="proposal">Proposal</h2>
+<p>An enumeration is a type with named cases. A case can have fields:</p>
+<pre tabindex="0" data-language="text"><code>enum State { start, inside, quotes, after_quote, after_return }
+
+enum Found { at(place: i64), nothing }
+
+fn find(numbers: [i64], wanted: i64) -&gt; Found {
+    let mut i = 0
+    while i &lt; numbers.len {
+        if numbers[i] == wanted { return Found.at(place: i) }
+        i = i + 1
+    }
+    return Found.nothing
+}
+
+fn main() {
+    let numbers = [10, 20, 30]
+    match find(numbers, 25) {
+        at(place) { print(place) }
+        nothing { print("not there") }
+    }
+}</code></pre>
+<ul><li><strong>A value is written with its type,</strong> <code>State.quotes</code> or <code>Found.at(place: i)</code>. Fields have names, as in a structure.</li><li><strong><code>match</code> runs the block of the case that the value has.</strong> Every case must be there once, or an <code>else { }</code> at the end stands for the rest. So a new case is an error at each <code>match</code> without <code>else</code>.</li><li><strong>Fields are only reachable inside their case.</strong> <code>at(place)</code> gives the field <code>place</code> as a name that cannot be changed. All fields of the case are listed, by their names. There is no <code>found.place</code> outside, so the second example above cannot be written.</li><li><strong><code>==</code> and <code>!=</code> compare two values of an enumeration without fields.</strong> For one with fields, <code>match</code> is the way. There is no order, so <code>&lt;</code> is an error.</li><li><strong>They are values,</strong> like structures. They can be in structures and arrays, be passed and returned, lent with <code>mut</code>, and marked <code>pub</code>. A copy counts for <code>@deny(copy)</code> as one of a structure does.</li><li><strong>No number behind it.</strong> Neither <code>i64(State.start)</code> nor the way back exists. <code>print</code> does not take one.</li><li>An enumeration has 1 to 256 cases and cannot contain itself, because it has a fixed size.</li></ul>
+<p>After a <code>match</code> in which every block returns, a function needs no other <code>return</code>.</p>
+<h2 id="errors">Errors</h2>
+<p>The codes will be chosen while building it.</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Message</th></tr></thead><tbody><tr><td>A <code>match</code> without <code>nothing</code></td><td>the case <code>nothing</code> is missing, with a hint to add it or <code>else</code></td></tr><tr><td>A case twice, or <code>else</code> with nothing left for it</td><td>the second one, or the <code>else</code>, can never run</td></tr><tr><td><code>State.quote</code></td><td><code>State</code> has no case <code>quote</code>, did you mean <code>quotes</code>?</td></tr><tr><td><code>found.place</code></td><td>fields of a case are only reachable in <code>match</code></td></tr><tr><td><code>Found.nothing == found</code></td><td>an enumeration with fields cannot be compared, use <code>match</code></td></tr><tr><td><code>table.state = 3</code></td><td>expected State, found i64</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<p>None of this is measured yet.</p>
+<ul><li><strong>Memory:</strong> one byte for the case, and room for the fields of the largest case, plus what alignment adds. <code>Found</code> takes 16 bytes in C, as many as the structure above.</li><li><strong>Time:</strong> a <code>match</code> becomes a <code>switch</code> in C. <code>csv</code> compares its state for each byte, so <code>summary</code> is the program to measure before and after.</li><li><strong>Two new keywords,</strong> <code>enum</code> and <code>match</code>. No program in either repository uses them as names. Others would have to rename theirs.</li><li><strong>No common type for "a value or nothing".</strong> That needs generics. Until then each file declares its own <code>Found</code>.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Named numbers,</strong> as in C: <code>State.quotes</code> is 2. This is easier to build and makes code readable. It still accepts 5, and does not help with an answer that is not there.</li><li><strong>Only a value that may be missing,</strong> as in <code>i64?</code>. It solves the second example and neither of the others.</li><li><strong>Values that must be looked at,</strong> so that ignoring <code>good</code> is an error. That needs a rule for what counts as looking, and <code>if number.good { }</code> would pass.</li><li><strong>Do nothing,</strong> and rely on tests. They found the wrong number here. They do not help the next person who adds a case.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Is the type written before a case?</strong> Suggested: yes for a value, <code>State.quotes</code>, and no in a <code>match</code>, where the type is known. The other choice, plain <code>quotes</code>, is shorter, but a reader has to search for where it comes from, and two enumerations in one file could not share a case name.</li><li><strong>Can a <code>match</code> leave cases to <code>else</code>?</strong> Suggested: yes. It is honest about "the rest", and code with 20 cases needs it. The cost is that a new case goes there without a message. The other choice is to list every case always.</li><li><strong>Does <code>match</code> give a value?</strong> <code>let n = match … </code> would be shorter in places. Suggested: not at first. <code>if</code> gives none either, and both should change together.</li><li><strong>Can a case own an array?</strong> For example <code>text(bytes: [u8])</code>. Suggested: as a last step. What has to be freed then depends on the case, so the second check of ownership has to learn it. Until then it is an error with its own message.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<p>Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.</p>
+<ol><li><strong>Cases without fields,</strong> with <code>match</code>, <code>else</code>, <code>==</code> and the language server. <em>Finished when</em> <code>csv</code> uses <code>State</code>, the change from 3 to 5 is rejected, and <code>summary</code> is measured before and after.</li><li><strong>Cases with fields.</strong> <em>Finished when</em> the search above runs, and <code>read_number</code> in the library gives back a number or nothing.</li><li><strong>Cases that own arrays,</strong> if question 4 is decided that way. <em>Finished when</em> the second check rejects a missing and a double free in a <code>match</code>.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0012-enumerations.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
