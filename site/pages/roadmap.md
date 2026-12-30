@@ -11,7 +11,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 1. Leaving out overflow and index checks that are proven unnecessary
 2. Packages
-3. Completion and renaming in editors
+3. Renaming in editors
 
 ## Anvil
 

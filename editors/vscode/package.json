@@ -1,8 +1,8 @@
 {
   "name": "mend-language",
   "displayName": "Mend",
-  "description": "Errors while typing, hover, go to definition and colours for the experimental Mend language",
-  "version": "0.2.0",
+  "description": "Errors while typing, completion, hover, go to definition and colours for the experimental Mend language",
+  "version": "0.3.0",
   "publisher": "medevilunknown",
   "icon": "icons/mend.png",
   "keywords": ["mend", "anvil", "systems language"],

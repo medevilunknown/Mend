@@ -18,14 +18,25 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from compiler import anvil, checker, effects, modules, parsing, syntax
-from compiler.layout import UNIT
+from compiler.layout import CONVERSIONS, FILE, SCALARS, UNIT, element_of
+from compiler.lexer import KEYWORDS
 from compiler.source import SYSTEM, Diagnostic, Source, Span, _read, in_library
 
 # Numbers of the protocol.
 PARSE, INVALID, NO_METHOD, PARAMS, INTERNAL, EARLY = -32700, -32600, -32601, -32602, -32603, -32002
 ERROR, FUNCTION, STRUCT, FIELD = 1, 12, 23, 8
+# Kinds of suggestions, which have other numbers.
+CALLED, PART, VARIABLE, FILES, WORD, MADE = 3, 5, 6, 9, 14, 22
 CAPABILITIES = {'textDocumentSync': {'openClose': True, 'change': 1}, 'hoverProvider': True, 'definitionProvider': True,
-                'documentSymbolProvider': True}
+                'documentSymbolProvider': True, 'completionProvider': {'triggerCharacters': ['.']}}
+
+
+# Stands for the word at the cursor in a copy of the text, and what can complete the code around it.
+HERE = 'here_'
+ENDINGS = ('', '()', ' = 0', ': 0', ' { }')
+# Words at the start of a statement or a value. The others belong to declarations.
+WORDS = sorted(KEYWORDS - {'fn', 'struct', 'import', 'pub'})
+CLOSING = {'(': ')', '[': ']', '{': '}'}
 
 
 class Refused(Exception):
@@ -62,15 +73,18 @@ def _units(text):
 class Program:
     """An open file with everything it imports."""
 
-    def __init__(self, server, uri):
+    def __init__(self, server, uri, text=None):
+        """With a text, that one stands for the text of the file, and the contracts are not checked."""
         self.server, self.path = server, server.paths[uri]
         self.asked = set()      # the files it depends on, also those that do not exist
         self.source = self.tree = self.module = self.uses = self.found = None
         self.texts, self.errors, self.uris = {}, [], {0: uri}
         try:
-            self.tree = self.parse(server.open[uri])
+            self.tree = self.parse(server.open[uri] if text is None else text)
             self.source = self.tree.source
             checker.check(self.tree, library=True)
+            if text is not None:
+                return
             _, self.module = anvil.unchecked(self.tree)
             effects.enforce(self.tree, self.module)
         except Diagnostic as error:
@@ -180,18 +194,83 @@ class Program:
 
     def describe(self, meaning):
         """Markdown: the declaration as it is written, the comment above it, and the effects of a function."""
-        if isinstance(meaning, str):
-            return _code(meaning)
-        if isinstance(meaning, checker.Binding):
-            word = ('mut ' if meaning.mutable else 'move ' if meaning.taken else '') if meaning.param else 'let mut ' if meaning.mutable else 'let '
-            return _code(word + meaning.name + (f': {self.shown(meaning.ty)}' if meaning.ty else ''))
-        if isinstance(meaning, syntax.Param):
-            return _code(self.written(meaning.span))
         if isinstance(meaning, Span):
             return None
-        end = meaning.body.span.start if isinstance(meaning, syntax.Function) else meaning.span.end
-        parts = [_code(self.written(Span(meaning.span.start, end))), self.comment(meaning), self.effects(meaning)]
+        parts = [_code(self.declaration(meaning))]
+        if isinstance(meaning, (syntax.Function, syntax.Struct, syntax.Extern)):
+            parts += [self.comment(meaning), self.effects(meaning)]
         return '\n\n'.join(part for part in parts if part)
+
+    def declaration(self, meaning):
+        if isinstance(meaning, str):
+            return meaning
+        if isinstance(meaning, checker.Binding):
+            word = ('mut ' if meaning.mutable else 'move ' if meaning.taken else '') if meaning.param else 'let mut ' if meaning.mutable else 'let '
+            return word + meaning.name + (f': {self.shown(meaning.ty)}' if meaning.ty else '')
+        end = meaning.body.span.start if isinstance(meaning, syntax.Function) else meaning.span.end
+        return self.written(Span(meaning.span.start, end))
+
+    def suggestions(self):
+        """What can stand in the place of HERE."""
+        names = Names(self.tree)
+        for node in names.nodes:
+            if isinstance(node, syntax.Field) and node.name == HERE:
+                return self.parts(names, node.base.ty)
+            if isinstance(node, syntax.Make) and any(init.name == HERE for init in node.fields):
+                given = [init.name for init in node.fields]
+                return [item for item in self.parts(names, node.name) if item['label'] not in given]
+            if isinstance(node, syntax.Call) and any(isinstance(arg, syntax.Name) and arg.name == HERE for arg in node.args) \
+                    and isinstance(names.items.get(node.name), syntax.Struct):
+                return self.parts(names, node.name)
+            if isinstance(node, syntax.Import) and node.path == HERE:
+                return [{'label': name, 'kind': FILES} for name in sorted([SYSTEM, *(path.stem for path in self.server.library.glob('*.mend'))])]
+            if isinstance(node, syntax.Import) and any(name.name == HERE for name in node.names):
+                return self.importable(names, node)
+        for node in names.nodes:
+            if isinstance(node, syntax.Type) and modules.plain(node.name) == HERE:
+                return self.types(names) + [_word(name) for name in SCALARS]
+        for node in names.nodes:
+            if isinstance(node, (syntax.Name, syntax.Call, syntax.Make, syntax.Assign)) and modules.plain(node.name) == HERE:
+                return self.values(names, node.span.start)
+        return []
+
+    def item(self, label, meaning):
+        kind = VARIABLE if isinstance(meaning, checker.Binding) else MADE if isinstance(meaning, syntax.Struct) \
+            else PART if isinstance(meaning, syntax.Param) else CALLED
+        found = {'label': label, 'kind': kind, 'detail': self.declaration(meaning)}
+        comment = self.comment(meaning) if kind in (CALLED, MADE) and not isinstance(meaning, str) else ''
+        return {**found, 'documentation': {'kind': 'markdown', 'value': comment}} if comment else found
+
+    def parts(self, names, ty):
+        """The fields of a type."""
+        struct = names.items.get(ty)
+        if isinstance(struct, syntax.Struct):
+            return [self.item(field.name, field) for field in struct.fields]
+        name = 'bytes' if ty == 'str' else 'len' if ty and element_of(ty) else None
+        return [{'label': name, 'kind': PART, 'detail': PARTS[name]}] if name else []
+
+    def importable(self, names, node):
+        given = {name.name for name in node.names}
+        if node.path == SYSTEM:
+            found = [(name, BUILT_IN.get(unique, 'File')) for name, unique in modules.SYSTEM_NAMES.items()]
+        else:
+            number = names.numbers.get(node.path)
+            found = [(modules.plain(item.name), item) for item in names.items.values()
+                     if self.source.number(item.span.start) == number and not isinstance(item, syntax.Extern) and item.public]
+        return [self.item(name, item) for name, item in found if name not in given]
+
+    def types(self, names):
+        return [self.item(name, item) for name, item in names.top() if isinstance(item, syntax.Struct)] \
+            + [_word(name) for name, item in names.top() if item == FILE]
+
+    def values(self, names, at):
+        found = {word: _word(word) for word in WORDS}
+        found.update({name: _word(name) for name in CONVERSIONS})
+        found['sqrt'] = self.item('sqrt', BUILT_IN['sqrt'])
+        found.update({name: self.item(name, item) for name, item in names.top()
+                      if item != FILE and not (isinstance(item, syntax.Function) and item.test)})
+        found.update({binding.name: self.item(binding.name, binding) for binding in names.bindings(at)})
+        return list(found.values())
 
     def shown(self, text):
         return modules.reader(self.source, modules.names(self.tree))(text)
@@ -213,6 +292,10 @@ class Program:
         if effects.UNKNOWN in names:
             names[names.index(effects.UNKNOWN)] = 'unknown, because it calls C'
         return 'Effects: ' + (', '.join(names) or 'none')
+
+
+def _word(word):
+    return {'label': word, 'kind': WORD}
 
 
 def _code(text):
@@ -244,13 +327,48 @@ def _built_in():
 
 
 BUILT_IN = _built_in()
+PARTS = {'len': 'len: i64', 'bytes': 'bytes: [u8]'}
+
+
+def attempts(text, at):
+    """Copies of the text with HERE for the word at the cursor, which may be programs. The first ones keep the most."""
+    start, end = at, at
+    while start and (text[start - 1].isalnum() or text[start - 1] == '_'):
+        start -= 1
+    while end < len(text) and (text[end].isalnum() or text[end] == '_'):
+        end += 1
+    if text[start:start + 1].isdigit() or text[start - 1:start] == '.' and text[:start - 1][-1:].isdigit() and not _part(text[:start - 1]):
+        return
+    for ending in ENDINGS:
+        yield text[:start] + HERE + ending + text[end:]
+    opened = []
+    for symbol in re.findall(r'//[^\n]*|"(?:[^"\\\n]|\\.)*"|[][(){}]', text[:start]):
+        if symbol in CLOSING:
+            opened.append(CLOSING[symbol])
+        elif symbol in CLOSING.values() and opened:
+            opened.pop()
+    # The rest of the line is missing: close its brackets, and begin its block or give its value.
+    line = []
+    while opened[len(line):] and opened[-1 - len(line)] != '}':
+        line.append(opened[-1 - len(line)])
+    for ending in ('', ': 0'):
+        for after in ('', ' {', ' = 0'):
+            yield text[:start] + HERE + ending + ''.join(line) + after + text[end:]
+    # More is missing: leave out what follows, and close everything.
+    for ending in ENDINGS:
+        yield text[:start] + HERE + ending + ' ' + ' '.join(reversed(opened)) + '\n'
+
+
+def _part(text):
+    """Whether the text ends in a name such as p1, and not in a number."""
+    return re.search(r'[A-Za-z_][A-Za-z_0-9]*$', text)
 
 
 class Names:
     """Every name in the first file, with its meaning: a declaration, a binding, the start of a file as a span, or text for what is built in."""
 
     def __init__(self, tree):
-        self.source, self.uses = tree.source, []
+        self.source, self.tree, self.uses, self.nodes = tree.source, tree, [], []
         self.items = {}
         for item in modules.declarations(tree):
             self.items.setdefault(item.name, item)
@@ -259,6 +377,7 @@ class Names:
         left = [node for node in tree.imports + modules.declarations(tree) if self.source.number(node.span.start) == 0]
         while left:
             node = left.pop()
+            self.nodes.append(node)
             self.visit(node)
             for name, value in vars(node).items():
                 if name not in ('ty', 'binding', 'types'):
@@ -270,6 +389,29 @@ class Names:
 
     def named(self, name):
         return self.items.get(name) or BUILT_IN.get(name)
+
+    def top(self):
+        """The names that the first file declares or imports, as it writes them, with their meaning."""
+        found = {name: item for name, item in self.items.items() if self.source.number(item.span.start) == 0}
+        for node in self.tree.imports:
+            if self.source.number(node.span.start) == 0:
+                number = self.numbers.get(node.path)
+                for name in node.names:
+                    unique = modules.SYSTEM_NAMES.get(name.name) if node.path == SYSTEM else number and modules.unique(name.name, number)
+                    meaning = unique if unique == FILE else self.named(unique)
+                    if meaning:
+                        found[name.alias or name.name] = meaning
+        return found.items()
+
+    def bindings(self, at):
+        """The parameters and variables that can be used at an offset, the outer ones first."""
+        found = []
+        for node in self.nodes:
+            if isinstance(node, syntax.Function) and node.span.start <= at < node.span.end:
+                found += [param.binding for param in node.params]
+            elif isinstance(node, syntax.Block) and node.span.start <= at < node.span.end:
+                found += [item.binding for item in node.statements if isinstance(item, syntax.Let) and item.span.end <= at]
+        return sorted(filter(None, found), key=lambda binding: binding.span.start)
 
     def field(self, struct, name):
         struct = self.items.get(struct)
@@ -291,8 +433,7 @@ class Names:
             for init in node.fields:
                 self.add(init.name_span, self.field(node.name, init.name))
         elif isinstance(node, syntax.Field) and node.ty:
-            part = {'len': 'len: i64', 'bytes': 'bytes: [u8]'}.get(node.name)
-            self.add(node.name_span, self.field(node.base.ty, node.name) or part)
+            self.add(node.name_span, self.field(node.base.ty, node.name) or PARTS.get(node.name))
         elif isinstance(node, syntax.Import):
             self.imported(node)
 
@@ -451,13 +592,26 @@ class Server:
         program, line, column = self.at(params)
         return program and program.definition(line, column)
 
+    def completion(self, params):
+        program, line, column = self.at(params)
+        if program is None:
+            return None
+        uri = _get(_get(params, 'textDocument', dict), 'uri', str)
+        text = self.open[uri]
+        for attempt in attempts(text, Text(text).offset(line, column)):
+            finished = Program(self, uri, attempt)
+            if finished.tree is not None:
+                return finished.suggestions()
+        return []
+
     def symbols(self, params):
         program = self.program(params)
         return program and program.symbols()
 
 
 REQUESTS = {'initialize': Server.initialize, 'shutdown': Server.shutdown, 'textDocument/hover': Server.hover,
-            'textDocument/definition': Server.definition, 'textDocument/documentSymbol': Server.symbols}
+            'textDocument/definition': Server.definition, 'textDocument/documentSymbol': Server.symbols,
+            'textDocument/completion': Server.completion}
 NOTIFICATIONS = {'textDocument/didOpen': Server.opened, 'textDocument/didChange': Server.changed,
                  'textDocument/didClose': Server.closed, 'workspace/didChangeWatchedFiles': Server.on_disk}
 

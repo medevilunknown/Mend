@@ -87,7 +87,7 @@ python3 editors/vscode/package.py
 
 It prints the path of a `.vsix` file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose **Extensions: Install from VSIX...** and select that file. It adds colours, brackets and a file icon.
 
-It also shows errors while you type, explains a name when you point at it, and goes to its definition. For that it starts the `mend` command. If VS Code says that `mend` cannot be started, open its settings, search for `mend.command` and write the full path of the file `mend` in the folder you cloned.
+It also shows errors while you type, suggests names, explains one when you point at it, and goes to its definition. For that it starts the `mend` command. If VS Code says that `mend` cannot be started, open its settings, search for `mend.command` and write the full path of the file `mend` in the folder you cloned.
 
 Other editors can start `mend serve` themselves. The [notes about editors](https://github.com/medevilunknown/Mend/blob/main/editors/README.md) say what it can do.
 

@@ -5,10 +5,11 @@ For [Mend](https://github.com/medevilunknown/Mend), an experimental systems lang
 - **Errors while you type,** with the places they refer to. Broken promises such as `@deny(io)` are errors too. Text that you have not saved yet counts, also in imported files
 - **Hover** shows the type of a name. For a function it shows the declaration, the comment above it and its effects
 - **Go to definition** works across files and into the library
+- **Completion** of variables, functions, fields, types and imports
 - **Outline** of functions and structures
 - Colours, bracket matching, comment toggling, indentation and a file icon
 
-There is no completion yet, and the extension does not run your code. For that, use the [`mend` command](https://github.com/medevilunknown/Mend#quick-start).
+There is no renaming yet, and the extension does not run your code. For that, use the [`mend` command](https://github.com/medevilunknown/Mend#quick-start).
 
 The icon appears when your file icon theme has no icon of its own for `.mend` files.
 

@@ -38,6 +38,9 @@ class Extension(unittest.TestCase):
         # VS Code counts the kinds from 0, and the protocol from 1.
         self.assertEqual([(item['name'], item['kind']) for item in found['symbols']], [('half', 11), ('Point', 22), ('main', 11)])
         self.assertEqual([(item['name'], item['detail'], item['kind']) for item in found['symbols'][1]['children']], [('x', 'f64', 7)])
+        offered = {item['label']: item for item in found['completion']}
+        self.assertEqual(offered['half'], {'label': 'half', 'kind': 2, 'detail': 'fn half(n: i64) -> i64', 'documentation': {'value': 'Half of it.'}})
+        self.assertEqual((offered['Point']['kind'], found['triggers']), (21, ['.']))
         self.assertEqual(found['others'], 0)
 
     def test_files_that_change_outside_the_editor(self):

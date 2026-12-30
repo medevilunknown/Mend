@@ -1,4 +1,4 @@
-// Starts mend serve and passes on what it says: errors while typing, hover, go to definition and the outline.
+// Starts mend serve and passes on what it says: errors while typing, hover, go to definition, suggestions and the outline.
 // The server speaks the Language Server Protocol. This is the part of it that Mend uses, without other packages.
 'use strict'
 const vscode = require('vscode')
@@ -150,6 +150,13 @@ function symbol(found) {
     return shown
 }
 
+function suggestion(found) {
+    const shown = new vscode.CompletionItem(found.label, found.kind - 1)
+    shown.detail = found.detail
+    if (found.documentation) shown.documentation = new vscode.MarkdownString(found.documentation.value)
+    return shown
+}
+
 function activate(context) {
     log = vscode.window.createOutputChannel('Mend')
     problems = vscode.languages.createDiagnosticCollection('mend')
@@ -173,6 +180,12 @@ function activate(context) {
                 return found && location(found)
             }
         }),
+        vscode.languages.registerCompletionItemProvider('mend', {
+            async provideCompletionItems(document, position) {
+                const found = await ask('completion', document, position)
+                return found && found.map(suggestion)
+            }
+        }, '.'),
         vscode.languages.registerDocumentSymbolProvider('mend', {
             async provideDocumentSymbols(document) {
                 const found = await ask('documentSymbol', document)
