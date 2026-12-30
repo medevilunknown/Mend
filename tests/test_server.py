@@ -402,6 +402,109 @@ fn main() {
         self.assertEqual(self.running.at('hover', self.name, where)['range'], where)
 
 
+class Completion(Server):
+    """The bar in each text is the cursor."""
+    START = '''import exp as power from numbers
+import open, File from system
+
+struct Point { x: f64, size: [f64] }
+
+// Half of it.
+fn half(n: i64) -> i64 { return n / 2 }
+@test fn halves() { }
+
+fn main() {
+    let first = 1
+    let point = Point(x: 1.0, size: new [2 of 0.5])
+    if first == 1 { let inner = 2 print(inner) }
+    BODY
+    let later = 3
+}
+'''
+
+    def setUp(self):
+        super().setUp()
+        self.running, self.version = self.editor(), 0
+
+    def offered(self, text):
+        uri, at = self.uri('a.mend'), text.index('|')
+        text, self.version = text.replace('|', ''), self.version + 1
+        (self.running.open if self.version == 1 else self.running.change)(uri, text, self.version)
+        found = self.running.ask('textDocument/completion', {'textDocument': {'uri': uri}, 'position': position(text, at)})
+        return {item['label']: item for item in found['result']}
+
+    def inside(self, body):
+        return self.offered(self.START.replace('BODY', body))
+
+    def test_names_in_reach(self):
+        for body in ('print(|)', 'print(fir|)', 'print(fi|rst)', 'fir|', 'fir| = 2', 'let new_one = |', 'if fir|', 'while |', 'half(1) |', 'let a = half(|'):
+            with self.subTest(body):
+                found = self.inside(body)
+                self.assertLessEqual({'first', 'point', 'half', 'Point', 'power', 'open', 'sqrt', 'i64', 'while', 'true'}, set(found))
+                # Not from other blocks, not from further down, not under another name, and no test.
+                self.assertFalse({'inner', 'later', 'new_one', 'halves', 'exp', 'File', 'here_'} & set(found))
+        found = self.inside('print(|)')
+        self.assertEqual(found['first'], {'label': 'first', 'kind': 6, 'detail': 'let first: i64'})
+        self.assertEqual(found['half'], {'label': 'half', 'kind': 3, 'detail': 'fn half(n: i64) -> i64',
+                                         'documentation': {'kind': 'markdown', 'value': 'Half of it.'}})
+        self.assertEqual((found['Point']['kind'], found['true']['kind'], found['sqrt']['detail']), (22, 14, 'fn sqrt(f64) -> f64'))
+        self.assertEqual(found['power']['detail'], 'pub fn exp(x: f64) -> f64')
+
+    def test_lines_that_are_cut_off(self):
+        cases = {'let p = Po|(x: 1.0, size: new [1 of 0.5])': 'Point', 'if half(fir|\n print(1) }': 'first', 'while point.size[fir|\n print(1) }': 'first',
+                 'point.size[fir|': 'first', 'print(half(fir|': 'first', 'if half(point.|\n print(1) }': 'x'}
+        for body, name in cases.items():
+            with self.subTest(body):
+                self.assertIn(name, self.inside(body))
+        self.assertIn('Point', self.offered('struct Point { x: f64 }\nfn f(a: i64, b: P|\n    print(a)\n}\n'))
+
+    def test_an_inner_name_hides_an_outer_one(self):
+        found = self.offered('fn f(a: i64, mut b: [i64]) {\n    if true { let c = 1.0 print(|) }\n}\n')
+        self.assertEqual([found[name]['detail'] for name in 'abc'], ['a: i64', 'mut b: [i64]', 'let c: f64'])
+
+    def test_fields(self):
+        for body in ('print(point.|)', 'print(point.si|)', 'point.|', 'point.x| = 1.0', 'let a = point.|'):
+            with self.subTest(body):
+                found = self.inside(body)
+                self.assertEqual({name: item['detail'] for name, item in found.items()}, {'x': 'x: f64', 'size': 'size: [f64]'})
+                self.assertEqual(found['x']['kind'], 5)
+        self.assertEqual(list(self.inside('print(point.size.|)')), ['len'])
+        self.assertEqual(list(self.inside('print("text".|)')), ['bytes'])
+        self.assertEqual(self.inside('print(first.|)'), {})
+        self.assertEqual(self.inside('print(nothing.|)'), {})
+
+    def test_fields_of_a_new_value(self):
+        self.assertEqual(set(self.inside('let p = Point(|)')), {'x', 'size'})
+        self.assertEqual(set(self.inside('let p = Point(x: 1.0, |)')), {'size'})
+
+    def test_types(self):
+        for text in ('fn f(a: |) { }', 'fn f() -> | { }', 'fn f() { let a: | }', 'fn f(a: [|]) { }', 'struct Other { a: | }'):
+            with self.subTest(text):
+                self.assertEqual(set(self.offered('import File from system\nstruct Point { x: f64 }\n' + text)) - {'Other'},
+                                 {'i64', 'f64', 'u8', 'bool', 'str', 'File', 'Point'})
+
+    def test_imports(self):
+        found = self.offered('import | from numbers\n')
+        self.assertLessEqual({'exp', 'sum'}, set(found))
+        self.assertIn('pub fn sum', found['sum']['detail'])
+        self.assertNotIn('sum', self.offered('import sum, | from numbers\n'))
+        self.assertLessEqual({'read', 'File', 'expect'}, set(self.offered('import | from system\n')))
+        self.assertEqual(set(self.offered('import a from |\n')), {'numbers', 'system', 'text'})
+        self.write('b.mend', 'pub fn shown() { }\nfn hidden() { }\n')
+        self.assertEqual(set(self.offered('import | from "b.mend"\n')), {'shown'})
+
+    def test_places_without_names(self):
+        for body in ('// fir|', 'print("fir|")', 'let fir| = 1', 'print(1|)', 'print(1.|)'):
+            with self.subTest(body):
+                self.assertEqual(self.inside(body), {})
+
+    def test_the_real_text_is_not_changed(self):
+        self.offered('fn main() { let a = 1 a| }\n')
+        self.running.log.clear()
+        self.assertIsNone(self.running.at('hover', self.uri('a.mend'), {'start': {'line': 0, 'character': 5}}))
+        self.assertFalse([message for message in self.running.log if message.get('method')])
+
+
 class Examples(Server):
     def test_every_program_of_the_repository(self):
         """Every place in every file has an answer, and none ends the server."""
@@ -413,7 +516,7 @@ class Examples(Server):
                 self.assertEqual(editor.errors(uri), [])
                 self.assertTrue(editor.ask('textDocument/documentSymbol', {'textDocument': {'uri': uri}})['result'])
                 for line, words in list(enumerate(text.split('\n')))[::7]:
-                    for method in ('hover', 'definition'):
+                    for method in ('hover', 'definition', 'completion'):
                         answer = editor.ask('textDocument/' + method, {'textDocument': {'uri': uri}, 'position': {'line': line, 'character': len(words) // 2}})
                         self.assertNotIn('error', answer)
                 editor.shut(uri)

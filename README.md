@@ -71,7 +71,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
 | [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mend test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
 | Native executables on macOS and Linux | Windows support |
-| [VS Code](editors/vscode) shows errors while you type, what a name is and where it comes from. Other editors can use the same [language server](editors/README.md) | Completion, renaming and formatting |
+| [VS Code](editors/vscode) shows errors while you type, suggests names, and shows what a name is and where it comes from. Other editors can use the same [language server](editors/README.md) | Renaming and formatting |
 
 [Status](docs/STATUS.md) has the details.
 

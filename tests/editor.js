@@ -39,13 +39,15 @@ class Diagnostic { constructor(range, message, severity) { Object.assign(this, {
 class DiagnosticRelatedInformation { constructor(location, message) { Object.assign(this, { location, message }) } }
 class MarkdownString { constructor(value) { this.value = value } }
 class Hover { constructor(contents, range) { Object.assign(this, { contents, range }) } }
+class CompletionItem { constructor(label, kind) { Object.assign(this, { label, kind }) } }
 class DocumentSymbol { constructor(name, detail, kind, range, selectionRange) { Object.assign(this, { name, detail, kind, range, selectionRange, children: [] }) } }
 const provider = name => (selector, value) => { providers[name] = value; return { dispose() { delete providers[name] } } }
 const say = async (text, ...buttons) => { messages.push(text); left = shown.size; setImmediate(changed); const pressed = buttons.includes(answer) ? answer : undefined; answer = undefined; return pressed }
 
 const vscode = {
-    Uri, Position, Range, Location, Diagnostic, DiagnosticRelatedInformation, MarkdownString, Hover, DocumentSymbol,
-    DiagnosticSeverity: { Error: 0 }, SymbolKind: { Field: 7, Function: 11, Struct: 22 },
+    Uri, Position, Range, Location, Diagnostic, DiagnosticRelatedInformation, MarkdownString, Hover, CompletionItem, DocumentSymbol,
+    DiagnosticSeverity: { Error: 0 }, CompletionItemKind: { Function: 2, Field: 4, Variable: 5, Module: 8, Keyword: 13, Struct: 21 },
+    SymbolKind: { Field: 7, Function: 11, Struct: 22 },
     workspace: {
         textDocuments: [], workspaceFolders: [{ uri: Uri.parse(pathToFileURL(folder).href) }],
         getConfiguration: () => ({ get: name => ({ command })[name] }),
@@ -56,7 +58,8 @@ const vscode = {
         createDiagnosticCollection: () => ({
             set(uri, found) { shown.set(String(uri), found); changed() }, clear() { shown.clear(); changed() }, dispose() { }
         }),
-        registerHoverProvider: provider('hover'), registerDefinitionProvider: provider('definition'), registerDocumentSymbolProvider: provider('symbols')
+        registerHoverProvider: provider('hover'), registerDefinitionProvider: provider('definition'), registerDocumentSymbolProvider: provider('symbols'),
+        registerCompletionItemProvider: (selector, value, ...triggers) => provider('completion')(selector, { ...value, triggers })
     },
     window: { showErrorMessage: say, showWarningMessage: say, createOutputChannel: () => ({ append() { }, appendLine() { }, dispose() { } }) },
     commands: { executeCommand: async (...words) => { messages.push(words.join(' ')); changed() } }
@@ -91,6 +94,7 @@ const scenarios = {
         const result = {
             first, hover: await providers.hover.provideHover(early, at), nothing: await providers.hover.provideHover(early, new Position(0, 0)),
             definition: await providers.definition.provideDefinition(early, at), symbols: await providers.symbols.provideDocumentSymbols(early),
+            completion: await providers.completion.provideCompletionItems(early, new Position(3, 20)), triggers: providers.completion.triggers,
             others: [...shown.keys()].filter(uri => uri.endsWith('.txt')).length
         }
         edit(early, WRONG)

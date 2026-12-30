@@ -584,7 +584,7 @@
   },
   {
    "id": "tools.language-server",
-   "description": "Errors, hover and go to definition in any editor",
+   "description": "Errors, completion, hover and go to definition in any editor",
    "category": "tools",
    "repository": "Mend",
    "status": "EXPERIMENTAL",
@@ -603,15 +603,14 @@
     "tests/test_extension.py"
    ],
    "limitations": [
-    "No completion, renaming or list of uses",
+    "No renaming or list of uses",
     "The extension is tested with a stand-in for VS Code"
    ],
    "remaining": [
-    "Completion",
     "Renaming",
     "A list of uses"
    ],
-   "next_action": "Offer the names that are in reach"
+   "next_action": "Try the extension inside VS Code"
   },
   {
    "id": "tools.command",

@@ -19,7 +19,7 @@ For arrays made with `new`, the compiler does this today. Waits and data transfe
 - Overflow, division by zero, an index outside an array and recursion that is too deep stop the program and give the source position
 - `@deny`, a promise about what a function never does, checked through every call
 - Native executables on macOS and Linux
-- Errors while typing, hover and go to definition in VS Code, installed from the repository
+- Errors while typing, completion, hover and go to definition in VS Code, installed from the repository
 
 ```mend
 fn gcd(a: i64, b: i64) -> i64 {
