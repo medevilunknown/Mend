@@ -12,7 +12,7 @@ fn main() {
 }
 ```
 
-The compiler finds the library in this folder, wherever your program is. What you do not use is checked but not built, so importing both files adds [23 ms to a build](../docs/rfcs/0008-modules.md#what-an-unused-import-costs). The [specification](../docs/SPEC.md#modules) has the rules for imports.
+The compiler finds the library in this folder, wherever your program is. What you do not use is checked but not built, so importing both files adds [32 ms to a build](results-m2-clang-build-time-tests.csv), on an Apple M2 with clang. It was [23 ms](../docs/rfcs/0008-modules.md#what-an-unused-import-costs) before the files had tests, which are checked too. The [specification](../docs/SPEC.md#modules) has the rules for imports.
 
 | Function | Result |
 | --- | --- |
@@ -25,7 +25,7 @@ The compiler finds the library in this folder, wherever your program is. What yo
 | `matrix(rows, columns)`, `transposed(a)`, `multiply(a, b, mut out)` | Tables of numbers, each a `Matrix` |
 | `size(x)`, `infinity()`, `not_a_number()`, `power_of_two(n)` | A number without its sign, two special values, and 2 to the power of `n` |
 
-Impossible inputs give `nan`, and results that are too large give `inf`, as in C. Lists or tables whose sizes do not fit stop the program.
+Impossible inputs give `nan`, also one `nan` anywhere in a list, and results that are too large give `inf`, as in C. Lists or tables whose sizes do not fit stop the program.
 
 ## What they can do
 
@@ -48,6 +48,16 @@ One step is the distance between a fraction and the next one that `f64` has. No 
 | `ln` | 1 step | 0.74 |
 | `tanh` | 3 steps | 2.67 |
 
+`tanh(-x)` is exactly `-tanh(x)`. Because its last digits are not exact, `tanh` can be one step lower for the next larger input.
+
+Other rules hold for all values, such as "a fraction is read as it was written" or "chances add up to 1". They stand as tests at the end of both files, and `mend test lib/numbers.mend lib/text.mend` tries each with 1,000 chosen values. When they were written, on 30 December 2026, they found three mistakes that the older tests had missed:
+
+| Rule | Broken by | Before |
+| --- | --- | --- |
+| `size` has no sign | `size(-0.0)` | `-0.0` |
+| `largest` does not depend on the order | `[0.0, nan]` | `0.0`, but `nan` for `[nan, 0.0]` |
+| `tanh` is symmetric | `0.1` | `tanh(-0.1)` and `-tanh(0.1)` had other last digits |
+
 These are tests, not proofs. The tests also compare every digit of a sample between the interpreter, a build without optimization and builds with it.
 
 ## How fast they are
@@ -57,16 +67,16 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 | Function | Mend, clang | C, clang | Mend, gcc | C, gcc |
 | --- | ---: | ---: | ---: | ---: |
 | `sqrt` | under 0.1 | under 0.1 | under 0.1 | under 0.1 |
-| `exp` | 14.8 | 1.4 | 19.7 | 1.4 |
-| `ln` | 49.7 | 1.7 | 55.0 | 1.8 |
-| `tanh` | 17.6 | 2.9 | 18.1 | 3.2 |
+| `exp` | 14.5 | 1.4 | 19.8 | 1.4 |
+| `ln` | 49.1 | 1.7 | 54.9 | 1.8 |
+| `tanh` | 14.8 | 2.9 | 17.4 | 3.2 |
 | `multiply` | 0.15 | 0.15 | 0.44 | 0.16 |
 
-`sqrt` is one instruction of the processor. In this test it runs while the addition around it waits, so its own time does not show. The functions written in Mend are 6 to 31 times slower than C's. Mend has no way to read the exponent of a fraction, so `ln` searches for it. If speed matters more than equal digits, call C with `extern "math.h"`.
+`sqrt` is one instruction of the processor. In this test it runs while the addition around it waits, so its own time does not show. The functions written in Mend are 5 to 31 times slower than C's. Mend has no way to read the exponent of a fraction, so `ln` searches for it. If speed matters more than equal digits, call C with `extern "math.h"`.
 
 `multiply` tests once before its innermost loop that both rows are inside their tables. So Anvil leaves the index checks in the loop out. With gcc that took it from 0.99 to 0.44 ns.
 
-`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-relations.csv), [gcc](results-m2-gcc-relations.csv). Before the test in `multiply`: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
+`python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-symmetric.csv), [gcc](results-m2-gcc-symmetric.csv). Before `tanh` was symmetric: [clang](results-m2-clang-relations.csv), [gcc](results-m2-gcc-relations.csv). Before the test in `multiply`: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
 
 [A program that learns to classify points](../apps/classify) uses most of these functions.
 

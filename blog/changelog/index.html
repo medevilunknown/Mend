@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Mend</strong></p>
+<ul><li>The <a href="https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are">library</a> has tests that search for mistakes, and they found three. <code>size(-0.0)</code> has no sign now, <code>largest</code> gives <code>nan</code> wherever the <code>nan</code> stands in the list, and <code>tanh(-x)</code> is exactly <code>-tanh(x)</code></li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/54">pull request 54</a></p>
 <ul><li>A file that ends right after <code>[</code>, as while typing, is reported as an error. The Python version crashed before</li></ul>
 <p><strong>Mend</strong></p>

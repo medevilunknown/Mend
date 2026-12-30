@@ -1,5 +1,6 @@
 // Text that grows, and numbers as text. See README.md.
 import infinity, power_of_two, size from numbers
+import expect from system
 
 // Only the first bytes are used. The others are room to grow.
 pub struct Text { bytes: [u8], used: i64 }
@@ -458,5 +459,66 @@ pub fn add_fraction(mut text: Text, x: f64) {
     if s.point < s.count {
         add_byte(mut text, dot)
         add_bytes(mut text, digits.bytes, s.point, s.count)
+    }
+}
+
+// What is true for all values. mend test lib/text.mend looks for some that break it.
+
+@test fn a_fraction_is_read_as_it_was_written(x: f64) {
+    let mut text = empty_text()
+    add_fraction(mut text, x)
+    let found = read_number(text.bytes, 0, text.used)
+    expect(found.good == (x - x == 0.0))
+    // The second part tells -0.0 from 0.0.
+    if found.good { expect(found.value == x && 1.0 / found.value == 1.0 / x) }
+}
+
+@test fn an_integer_is_read_with_blanks_around_it(n: i64, before: u8, after: u8) {
+    let mut text = empty_text()
+    let mut i = 0
+    while i < i64(before) {
+        add_byte(mut text, u8(32))
+        i = i + 1
+    }
+    add_integer(mut text, n)
+    i = 0
+    while i < i64(after) {
+        add_byte(mut text, u8(9))
+        i = i + 1
+    }
+    let found = read_number(text.bytes, 0, text.used)
+    expect(found.good && found.value == f64(n))
+}
+
+@test fn a_zero_after_the_point_changes_nothing(digits: i64, power: i64) {
+    let mut short = empty_text()
+    let mut long = empty_text()
+    add_integer(mut short, digits)
+    add_integer(mut long, digits)
+    add_bytes(mut long, ".0".bytes, 0, 2)
+    add_byte(mut short, u8(101))
+    add_byte(mut long, u8(69))
+    add_integer(mut short, power % 400)
+    add_integer(mut long, power % 400)
+    let a = read_number(short.bytes, 0, short.used)
+    let b = read_number(long.bytes, 0, long.used)
+    expect(a.good == b.good && a.value == b.value)
+}
+
+@test fn reading_any_bytes_never_stops(bytes: [u8], from: i64, end: i64) {
+    let found = read_number(bytes, from, end)
+    expect(found.value == found.value)
+}
+
+@test fn added_bytes_are_there(first: [u8], bytes: [u8], from: i64, end: i64) {
+    if from < 0 || from > end || end > bytes.len { return }
+    let mut text = empty_text()
+    add_bytes(mut text, first, 0, first.len)
+    add_bytes(mut text, bytes, from, end)
+    expect(text.used == first.len + end - from)
+    let mut i = 0
+    while i < text.used {
+        if i < first.len { expect(text.bytes[i] == first[i]) } else { expect(text.bytes[i] == bytes[from + i - first.len]) }
+        i = i + 1
     }
 }

@@ -74,6 +74,14 @@ MOST = {'sqrt': '0.5', 'exp': '1', 'ln': '1', 'tanh': '3'}
 
 
 class Numbers(unittest.TestCase):
+    def test_what_holds_for_all_values(self):
+        """The tests in the library itself, for text too."""
+        files = [str(ROOT / f'lib/{name}.mend') for name in ('numbers', 'text')]
+        done = subprocess.run([str(ROOT / 'mend'), 'test', '--cc', CC, *files], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout[-2000:])
+        self.assertIn('12 passed', done.stdout)
+        self.assertIn('5 passed', done.stdout)
+
     def test_accuracy(self):
         for name, values in CASES.items():
             values = [x for x in values if name != 'ln' or x > 0]

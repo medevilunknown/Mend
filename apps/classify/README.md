@@ -20,7 +20,7 @@ Always answering with the outer ring would be right for 1,015 of the 2,000.
 
 - The slopes come from formulas. The program changes each weight a little, measures the loss and compares. The largest difference is 0.00000000002.
 - [`reference.py`](reference.py) does the same training in Python with automatic differentiation, which needs no formulas. After 10 rounds both losses agree to 15 digits.
-- The final loss is `0.06625863477003327` with clang and gcc. [The test](../../tests/test_apps.py) expects exactly these digits on every computer.
+- The final loss is `0.06625863477003326` with clang and gcc. [The test](../../tests/test_apps.py) expects exactly these digits on every computer.
 - With a deliberate mistake in a formula, the test has to notice it.
 
 ## What was missing

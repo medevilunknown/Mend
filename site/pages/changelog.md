@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Mend**
+
+- The [library](https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are) has tests that search for mistakes, and they found three. `size(-0.0)` has no sign now, `largest` gives `nan` wherever the `nan` stands in the list, and `tanh(-x)` is exactly `-tanh(x)`
+
 **Anvil** · [pull request 54](https://github.com/medevilunknown/ANVIL/pull/54)
 
 - A file that ends right after `[`, as while typing, is reported as an error. The Python version crashed before
