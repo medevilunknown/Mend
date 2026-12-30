@@ -166,7 +166,8 @@ class Missing(unittest.TestCase):
         ('docs/SPEC.md', 'Fractions with 32 bits', 'fn main() { let x: f32 = 1.5 }'),
         ('docs/SPEC.md', 'other integer sizes', 'fn main() { let x: i32 = 1 }'),
         ('docs/SPEC.md', 'methods, ', 'struct A { x: i64 } fn A.get(a: A) -> i64 { return a.x } fn main() { }'),
-        ('docs/SPEC.md', 'string operations', 'fn main() { print("a" + "b") }'),
+        ('docs/SPEC.md', 'comparing, joining and building strings', 'fn main() { print("a" + "b") }'),
+        ('docs/SPEC.md', 'comparing, joining and building strings', 'fn main() { print("a" == "b") }'),
         ('docs/SPEC.md', 'generics', 'fn same<T>(a: T) -> T { return a } fn main() { }'),
         ('docs/SPEC.md', 'imports', 'import "other.mend" fn main() { }'),
         ('docs/SPEC.md', 'arrays of any length inside other arrays', 'struct A { x: [i64] } fn f(a: [A]) { } fn main() { }'),
@@ -176,7 +177,8 @@ class Missing(unittest.TestCase):
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
-    PRESENT = [('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
+    PRESENT = [('docs/SPEC.md', '### The bytes of a string', 'fn main() { print("a".bytes[0]) print("a".bytes.len) }'),
+               ('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
                ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
                ('docs/SPEC.md', '### Memory and owners', 'fn f(move a: [i64]) { } fn main() { let a = new [3 of 0] f(move a) }'),
                ('docs/SPEC.md', '### Structures that own arrays', 'struct A { x: [i64] } fn main() { let a = A(x: new [1]) let b = move a }'),
