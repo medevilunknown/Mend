@@ -611,15 +611,15 @@
    "description": "One mend command with check, run and test",
    "category": "tools",
    "repository": "Mend",
-   "status": "PROPOSED",
+   "status": "RFC",
    "depends_on": [],
-   "specification": "PROPOSED",
+   "specification": "RFC",
    "implementation": null,
    "tests": null,
    "benchmarks": null,
    "documentation": null,
    "evidence": [
-    "docs/ROADMAP.md"
+    "docs/rfcs/0010-command-and-tests.md"
    ],
    "limitations": [
     "Programs run through compiler/anvil.py"
@@ -627,7 +627,7 @@
    "remaining": [
     "Everything"
    ],
-   "next_action": "Start with check, run and build"
+   "next_action": "Decide the first four questions of RFC 0010, then start with check, run and build"
   },
   {
    "id": "tools.library",
