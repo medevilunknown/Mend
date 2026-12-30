@@ -414,7 +414,26 @@ fn main() {
 }
 ```
 
-This is `lib/numbers.mend`, next to the folder of the compiler. No other folder is searched and nothing is downloaded. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
+This is `lib/numbers.mend`, next to the folder of the compiler. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
+
+### Packages
+
+If the library has no file with the name, it means a package: a folder with Mend files in the folder `packages`, next to the file given to the compiler. Nothing is downloaded.
+
+```text
+main.mend
+packages/csv/csv.mend     what "from csv" means
+packages/csv/bytes.mend
+```
+
+- `import cells from csv` reads `packages/csv/csv.mend`. The other files of the package cannot be imported from outside, and a path in quotes cannot start with `packages/`.
+- Paths in quotes inside a package start at the folder of the package. So a folder that was copied there works without a change to it.
+- A package can import the library and other packages, by name. Those are in the same `packages`. A package inside a package is not found.
+- If the library and `packages` both have a name, importing it is an error. Files of the library never import a package.
+- A package cannot declare [C functions](#calling-c), and has no `main`.
+- A file of a package can also be the one given to the compiler, to check it alone. The packages it imports are then those around it, unless it has a folder `packages` of its own.
+
+Messages and traps name the file from the folder of the program, as in `at packages/csv/bytes.mend:3:5`. Copying a package with a command, and a record of where it came from, are [planned](rfcs/0011-packages.md).
 
 ## Arguments and exit status
 
@@ -434,7 +453,7 @@ fn main(arguments: [str]) {
 
 - The parameter can have any name. Its type is `[str]`, without `mut` or `move`. A program whose `main` has no parameter ignores all arguments.
 - A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
-- With the `mend` command, the arguments follow the file, as in `mend run hello.mend Asha "Rao Vikram"`. With `anvil`, they follow `--`.
+- With the `mendlang` command, the arguments follow the file, as in `mendlang run hello.mend Asha "Rao Vikram"`. With `anvil`, they follow `--`.
 
 `system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the functions `stop` and [`expect`](#tests), and what is needed for [standard input and output](#standard-input-and-output) and for [files](#files). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
 
@@ -589,11 +608,11 @@ fn finds_the_largest() {
 }
 ```
 
-`mend test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library run only if the library file is named. No `main` is needed, and it does not run.
+`mendlang test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library or in a [package](#packages) run only if a file of it is named. No `main` is needed, and it does not run.
 
 - **`expect`** takes a `bool`. If it is `false`, the program stops with a [trap](#evaluation). If the argument is a comparison, the message has both values as `print` shows them, as in `trap: expected 0 == -1 at 14:5`. Both sides are evaluated once. `expect` works in every function, not only in tests, and is never left out. It has none of the [effects](#contracts).
 - **What a test looks like.** It has no result and no `pub`, and is not `main`. A contract comes after `@test`, as in `@test @deny(alloc) fn`. `test` is not a reserved word.
-- **Parameters.** A test can have them, and then `mend test` [chooses the values](#tests-that-search-for-a-mistake). They have no `mut` or `move`, and no `File` in them.
+- **Parameters.** A test can have them, and then `mendlang test` [chooses the values](#tests-that-search-for-a-mistake). They have no `mut` or `move`, and no `File` in them.
 - **Calls.** Only a test can call a test, and no other file can import one.
 - **Passing.** A test passes if it returns. It fails if it traps, calls [`stop`](#arguments-and-exit-status), ends in another way or takes longer than ten seconds. `--seconds` changes that limit.
 - **Running.** Each test is a process of its own with empty standard input, in the current folder. One that fails does not stop the others. What a test writes is shown only if it fails.
@@ -633,7 +652,7 @@ fn none_is_larger_or_missing(values: [i64]) {
 }
 ```
 
-`largest` is wrong if all numbers are negative. `mend test` finds that and writes a test for it:
+`largest` is wrong if all numbers are negative. `mendlang test` finds that and writes a test for it:
 
 ```text
 rows.mend  none_is_larger_or_missing  failed
@@ -652,7 +671,7 @@ rows.mend  none_is_larger_or_missing  failed
 - **Values.** They are chosen from the types: numbers, `bool`, `str`, structures, and arrays of these. Small values and those at the edges come more often, such as the smallest `i64`, infinity, `nan`, an empty text and an empty array.
 - **Runs.** 1,000, or as many as `--runs` says. The time limit is for all of them together. If it ends them early, the test passes and the report says how many there were. A single run that does not finish is a failure.
 - **Seed.** The values depend on the seed, the name of the test and the number of the run, and are the same on every computer. The seed is 1 unless `--seed` gives another.
-- **A smaller case.** After a failure, `mend test` tries simpler values as long as the test still fails, with any message. The result is the smallest case found, which need not be the smallest there is.
+- **A smaller case.** After a failure, `mendlang test` tries simpler values as long as the test still fails, with any message. The result is the smallest case found, which need not be the smallest there is.
 - **What it means.** A test that passes has found no mistake in that many runs. It has not proven that there is none.
 
 ## Calling C
@@ -776,11 +795,13 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
-| E0500 | A file to import cannot be read, its path is not allowed, or a file of the library imports one by path |
+| E0500 | A file to import cannot be found, its path is not allowed, or a file of the library imports one by path |
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
 | E0503 | The imported name is private to its file, or is a test |
 | E0504 | A public function or structure mentions a private structure |
+| E0505 | The library and `packages` both have the imported name |
+| E0506 | A package declares a C function |
 
 ## Not in the language yet
 

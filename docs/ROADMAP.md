@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design, and its questions are decided. First comes a folder that paths start from for each package. The command also gets the name `mendlang`.
+2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. The first step is done: a program can import a [folder that was copied](SPEC.md#packages) into it. A command that copies and compares comes next.
 
 **Later**
 
@@ -16,8 +16,8 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
-- **A language server.** [`mend serve`](../editors/README.md) checks files while they are typed, with the text of other open files, and tells what a name is and where it comes from. The [VS Code extension](../editors/vscode) starts it. It also suggests names that are in reach. Renaming is missing.
-- **A `mend` command and tests.** All steps of [RFC 0010](rfcs/0010-command-and-tests.md): `mend check`, `run`, `build` and `test`. Tests stand next to the code. One with parameters runs with 1,000 chosen values, and `mend test` shows the smallest case that fails, as a test to paste.
+- **A language server.** [`mendlang serve`](../editors/README.md) checks files while they are typed, with the text of other open files, and tells what a name is and where it comes from. The [VS Code extension](../editors/vscode) starts it. It also suggests names that are in reach. Renaming is missing.
+- **A `mendlang` command and tests.** All steps of [RFC 0010](rfcs/0010-command-and-tests.md): `mendlang check`, `run`, `build` and `test`. Tests stand next to the code. One with parameters runs with 1,000 chosen values, and `mendlang test` shows the smallest case that fails, as a test to paste.
 - **Files and arguments** without C code. All steps of [RFC 0009](rfcs/0009-files-and-arguments.md): a program gets its arguments, chooses its exit status, reads and writes standard input and output, and opens files by name. [`wc`, `sort` and `summary`](../apps) have no C left.
 - **Modules.** All steps of [RFC 0008](rfcs/0008-modules.md): `import` and `pub`, a [library](../lib) that is imported by its name, and functions that nobody calls are checked but left out of the program.
 - **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now. Enumerations are still missing.

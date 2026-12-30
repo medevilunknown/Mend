@@ -19,6 +19,11 @@
 <main id="content" class="document">
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
+<h2 id="31-december-2026">31 December 2026</h2>
+<p><strong>Mend</strong></p>
+<ul><li>The command is called <code>mendlang</code> now, so that nobody mixes it up with the security scanner <code>mend</code> of Mend.io. The language and its files are still Mend and <code>.mend</code>. If you made a link to the command, <a href="/mend/install/#use-it-from-any-folder">make it again</a>, and install version 0.4.0 of the VS Code extension</li><li>The <a href="/research/packages/">proposal for packages</a> is decided, and its first step is built. A folder that you copy to <code>packages/csv</code> can be imported with <a href="/mend/docs/#packages"><code>import cells from csv</code></a>, without a change to its files. A command that copies them comes next</li><li>The language server finds packages too</li></ul>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/56">pull request 56</a></p>
+<ul><li>Packages in both compilers. If an imported name is not found, the message says both places that were searched</li></ul>
 <h2 id="30-december-2026">30 December 2026</h2>
 <p><strong>Mend</strong></p>
 <ul><li>The <a href="https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are">library</a> has tests that search for mistakes, and they found three. <code>size(-0.0)</code> has no sign now, <code>largest</code> gives <code>nan</code> wherever the <code>nan</code> stands in the list, and <code>tanh(-x)</code> is exactly <code>-tanh(x)</code></li><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps"><code>wc</code>, <code>sort</code> and <code>summary</code></a> have such tests too. They found an average in <code>summary</code> that was below the smallest number, for <code>24.96</code> three times</li></ul>

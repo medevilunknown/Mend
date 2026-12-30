@@ -1,6 +1,6 @@
 """A language server: errors while typing, and what a name is and where it comes from.
 
-mend serve starts it. It speaks the Language Server Protocol over standard input and output, and uses the
+mendlang serve starts it. It speaks the Language Server Protocol over standard input and output, and uses the
 compiler as it is. Every open file is checked as a program of its own, together with what it imports. Text that
 is not saved yet counts, also in files that others import.
 """
@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 from compiler import anvil, checker, effects, modules, parsing, syntax
 from compiler.layout import CONVERSIONS, FILE, SCALARS, UNIT, element_of
 from compiler.lexer import KEYWORDS
-from compiler.source import SYSTEM, Diagnostic, Source, Span, _read, in_library
+from compiler.source import PACKAGES, SYSTEM, Diagnostic, Source, Span, _read
 
 # Numbers of the protocol.
 PARSE, INVALID, NO_METHOD, PARAMS, INTERNAL, EARLY = -32700, -32600, -32601, -32602, -32603, -32002
@@ -102,10 +102,21 @@ class Program:
         for folder in self.folders():
             tree = parsing.parse(Source(str(folder / self.path.name), data, self.read, self.server.library))
             first = first or tree
-            names = {file.name for file in tree.source.files}
-            if all(in_library(item.path) or item.path in names for item in tree.imports):
+            if all(self.settled(tree.source, item) for item in tree.imports):
                 return tree
         return first
+
+    @staticmethod
+    def settled(source, item):
+        """Whether another folder would not give this import a better meaning."""
+        number = source.number(item.span.start)
+        return item.path == SYSTEM or source.target(number, item.path) is not None or source.clash(number, item.path)
+
+    def packages(self):
+        """The names of the packages that this file can import."""
+        folders = [] if self.path is None else self.folders()
+        found = {path.stem for folder in folders for path in (folder / PACKAGES).glob('*/*.mend') if path.stem == path.parent.name}
+        return found - {self.tree.source.own}
 
     def folders(self):
         yield self.path.parent
@@ -223,7 +234,7 @@ class Program:
                     and isinstance(names.items.get(node.name), syntax.Struct):
                 return self.parts(names, node.name)
             if isinstance(node, syntax.Import) and node.path == HERE:
-                return [{'label': name, 'kind': FILES} for name in sorted([SYSTEM, *(path.stem for path in self.server.library.glob('*.mend'))])]
+                return [{'label': name, 'kind': FILES} for name in sorted({SYSTEM, *(path.stem for path in self.server.library.glob('*.mend')), *self.packages()})]
             if isinstance(node, syntax.Import) and any(name.name == HERE for name in node.names):
                 return self.importable(names, node)
         for node in names.nodes:
@@ -254,7 +265,7 @@ class Program:
         if node.path == SYSTEM:
             found = [(name, BUILT_IN.get(unique, 'File')) for name, unique in modules.SYSTEM_NAMES.items()]
         else:
-            number = names.numbers.get(node.path)
+            number = self.source.target(0, node.path)
             found = [(modules.plain(item.name), item) for item in names.items.values()
                      if self.source.number(item.span.start) == number and not isinstance(item, syntax.Extern) and item.public]
         return [self.item(name, item) for name, item in found if name not in given]
@@ -372,7 +383,6 @@ class Names:
         self.items = {}
         for item in modules.declarations(tree):
             self.items.setdefault(item.name, item)
-        self.numbers = {file.name: number for number, file in enumerate(self.source.files)}
         # Without recursion, because a chain of statements can be long.
         left = [node for node in tree.imports + modules.declarations(tree) if self.source.number(node.span.start) == 0]
         while left:
@@ -395,7 +405,7 @@ class Names:
         found = {name: item for name, item in self.items.items() if self.source.number(item.span.start) == 0}
         for node in self.tree.imports:
             if self.source.number(node.span.start) == 0:
-                number = self.numbers.get(node.path)
+                number = self.source.target(0, node.path)
                 for name in node.names:
                     unique = modules.SYSTEM_NAMES.get(name.name) if node.path == SYSTEM else number and modules.unique(name.name, number)
                     meaning = unique if unique == FILE else self.named(unique)
@@ -438,7 +448,7 @@ class Names:
             self.imported(node)
 
     def imported(self, node):
-        number = self.numbers.get(node.path)
+        number = self.source.target(0, node.path)
         if number is not None:
             start = self.source.starts[number]
             self.add(node.path_span, Span(start, start))
@@ -653,7 +663,7 @@ def receive(stream, inbox):
                 inbox.put(error)
     except (ValueError, TypeError):
         # Without its length, nothing says where the next message starts.
-        print('mend: a message without a correct Content-Length', file=sys.stderr)
+        print('mendlang: a message without a correct Content-Length', file=sys.stderr)
     finally:
         inbox.put(None)
 

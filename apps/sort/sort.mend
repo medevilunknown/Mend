@@ -156,7 +156,7 @@ fn main() {
     write(mut out, in_order(text, start, order), 0, text.used)
 }
 
-// What is true for every input. mend test looks for some that break it.
+// What is true for every input. mendlang test looks for some that break it.
 
 // The bytes as lines. Only the lowest bits of each count, so that many lines are equal or begin alike.
 fn few_letters(bytes: [u8]) -> Text {

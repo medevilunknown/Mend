@@ -24,7 +24,7 @@ You need Python 3.9 or newer and a C11 compiler, on macOS or Linux. A copy of th
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend
+./mendlang run examples/main.mend
 ```
 
 ```text
@@ -46,7 +46,7 @@ fn main() {
 }
 ```
 
-This prints `21`. Save it as `gcd.mend` and use `./mend run gcd.mend`, or `./mend build gcd.mend` for an executable. [One link](site/pages/install.md#use-it-from-any-folder) makes `mend` work in every folder. For errors and colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
+This prints `21`. Save it as `gcd.mend` and use `./mendlang run gcd.mend`, or `./mendlang build gcd.mend` for an executable. [One link](site/pages/install.md#use-it-from-any-folder) makes `mend` work in every folder. For errors and colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
 
 A function can also promise what it will never do, and the compiler checks everything it calls:
 
@@ -66,10 +66,10 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
 | `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | A complete standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
-| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, and a [small library](lib) | Packages |
+| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, a [small library](lib), and [packages](docs/SPEC.md#packages) that are copied in by hand | A command for packages |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
-| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mend test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
+| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mendlang test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
 | Native executables on macOS and Linux | Windows support |
 | [VS Code](editors/vscode) shows errors while you type, suggests names, and shows what a name is and where it comes from. Other editors can use the same [language server](editors/README.md) | Renaming and formatting |
 
@@ -90,7 +90,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Can Mend train a neural network?](experiments/007) | A small one, with 33 weights. It gets 1,911 of 2,000 unseen points right, a straight line 1,215. Its slopes agree with a second implementation | Results with [clang](experiments/007/results-m2-clang.json) and [gcc](experiments/007/results-m2-gcc.json) |
 | [Can Mend calculate the same digits everywhere?](lib) | `exp`, `ln` and `tanh` in Mend are within 3 steps of the exact result, and give the same digits with every compiler tested. They are 6 to 31 times slower than C's. `sqrt` is one instruction and always the closest number | [Accuracy tests](tests/test_numbers.py), times with [clang](lib/results-m2-clang-relations.csv) and [gcc](lib/results-m2-gcc-relations.csv) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
-| [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has a very small library and no packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
+| [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has a very small library and no published packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 
 Each one is a small test on one kind of machine. The pages list the limits. If you get a different result, [report a replication](https://github.com/medevilunknown/Mend/issues/new?template=replication.md).
 
@@ -101,7 +101,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/b0cac1a49f12de697d4b4b4715bdf4c7c2407f3749c5aba8cd3663461880089d) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/399913c190046394980fcfdb0d707c4ebed931cf6840f8cac90b91b154fe2ac4) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

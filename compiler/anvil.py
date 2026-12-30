@@ -217,7 +217,7 @@ def main():
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
     parser.add_argument('--library', type=Path, default=Path(__file__).resolve().parent.parent / 'lib', metavar='FOLDER',
-                        help='where imports without quotes are found, defaults to lib next to the compiler')
+                        help='where imports without quotes are looked for first, defaults to lib next to the compiler')
     parser.add_argument('--test-claims', action='store_true',
                         help='stop if a C function writes output or allocates although it is assumed not to, and report what was tested')
     parser.add_argument('--keep-checks', action='store_true',

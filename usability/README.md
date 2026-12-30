@@ -2,7 +2,7 @@
 
 Six tasks for someone who has never used Mend. They take about half an hour. We want to find where Mend is confusing, not test the person.
 
-You need Python 3.9 or newer, a C compiler and this repository. Run programs with `./mend run FILE.mend` from the main folder. Use the [specification](../docs/SPEC.md) as much as you like.
+You need Python 3.9 or newer, a C compiler and this repository. Run programs with `./mendlang run FILE.mend` from the main folder. Use the [specification](../docs/SPEC.md) as much as you like.
 
 | | Task | Finished when |
 | --- | --- | --- |

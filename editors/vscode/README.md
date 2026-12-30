@@ -9,7 +9,7 @@ For [Mend](https://github.com/medevilunknown/Mend), an experimental systems lang
 - **Outline** of functions and structures
 - Colours, bracket matching, comment toggling, indentation and a file icon
 
-There is no renaming yet, and the extension does not run your code. For that, use the [`mend` command](https://github.com/medevilunknown/Mend#quick-start).
+There is no renaming yet, and the extension does not run your code. For that, use the [`mendlang` command](https://github.com/medevilunknown/Mend#quick-start).
 
 The icon appears when your file icon theme has no icon of its own for `.mend` files.
 
@@ -25,7 +25,7 @@ This prints the path of a `.vsix` file. In VS Code, open the Command Palette, ch
 
 ## The setting
 
-The extension starts the command `mend`, which needs Python 3.9 or later. If VS Code does not find it, write the full path of the file `mend` from your copy of the repository in the setting `mend.command`, and reload the window. A project cannot change this setting, because it names a program that runs on your computer.
+The extension starts the command `mendlang`, which needs Python 3.9 or later. If VS Code does not find it, write the full path of the file `mendlang` from your copy of the repository in the setting `mend.command`, and reload the window. A project cannot change this setting, because it names a program that runs on your computer.
 
 Without the command, the colours still work.
 

@@ -43,7 +43,7 @@ def execute(args):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog='mend', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False,
+        prog='mendlang', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False,
         usage='%(prog)s action [options] file [arguments of the program, or more files for test]',
         epilog='actions:\n' + '\n'.join(f'  {name:<6} {text}' for name, text in ACTIONS.items())
                + f'\n\nFor everything else, such as the generated C: python3 {ROOT / "compiler/anvil.py"} --help')
@@ -60,7 +60,7 @@ def main():
                         help='link this library, such as m. Can be repeated')
     if sys.argv[1:2] == ['serve']:
         if sys.argv[2:]:
-            print('mend: serve takes nothing after it', file=sys.stderr)
+            print('mendlang: serve takes nothing after it', file=sys.stderr)
             return 2
         try:
             return server.serve(ROOT / 'lib')
@@ -69,12 +69,12 @@ def main():
     front, arguments = split(sys.argv[1:])
     args = parser.parse_args(front)
     if arguments and args.action not in ('run', 'test'):
-        print('mend: only run and test take something after the file. Options stand before it', file=sys.stderr)
+        print('mendlang: only run and test take something after the file. Options stand before it', file=sys.stderr)
         return 2
     files = [args.file]
     if args.action == 'test':
         if any(word.startswith('-') for word in arguments):
-            print('mend: options stand before the first file', file=sys.stderr)
+            print('mendlang: options stand before the first file', file=sys.stderr)
             return 2
         files, arguments = files + [Path(word) for word in arguments], []
     # What only anvil can change.
@@ -98,9 +98,9 @@ def attempt(args):
     except Diagnostic as error:
         print(error.render(), file=sys.stderr)
     except OSError as error:
-        print(f'mend: {error.filename}: {error.strerror}' if error.filename else f'mend: {error}', file=sys.stderr)
+        print(f'mendlang: {error.filename}: {error.strerror}' if error.filename else f'mendlang: {error}', file=sys.stderr)
     except (ValueError, subprocess.CalledProcessError) as error:
-        print(f'mend: {error}', file=sys.stderr)
+        print(f'mendlang: {error}', file=sys.stderr)
 
 
 if __name__ == '__main__':

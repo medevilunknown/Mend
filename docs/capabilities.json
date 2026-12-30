@@ -197,7 +197,7 @@
   },
   {
    "id": "language.modules",
-   "description": "Programs of several files, with import, pub and a library folder",
+   "description": "Programs of several files, with import, pub, a library folder and packages",
    "category": "language",
    "repository": "ANVIL",
    "status": "TESTED",
@@ -212,11 +212,12 @@
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0008-modules.md",
+    "docs/rfcs/0011-packages.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/compiler/modules.py",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_files.py"
    ],
    "limitations": [
-    "No packages"
+    "Packages have to be copied by hand"
    ],
    "remaining": [
     "Fields that are private to a file"
@@ -626,7 +627,7 @@
    "documentation": "IMPLEMENTED",
    "evidence": [
     "docs/rfcs/0010-command-and-tests.md",
-    "mend",
+    "mendlang",
     "tests/test_command.py",
     "lib/README.md",
     "apps/summary/summary.mend"

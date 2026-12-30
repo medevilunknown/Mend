@@ -2,7 +2,7 @@
   "name": "mend-language",
   "displayName": "Mend",
   "description": "Errors while typing, completion, hover, go to definition and colours for the experimental Mend language",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "medevilunknown",
   "icon": "icons/mend.png",
   "keywords": ["mend", "anvil", "systems language"],
@@ -21,9 +21,9 @@
       "properties": {
         "mend.command": {
           "type": "string",
-          "default": "mend",
+          "default": "mendlang",
           "scope": "machine",
-          "markdownDescription": "The `mend` command that checks your files: its name if it is on your `PATH`, or the full path of the file `mend` in your copy of the repository. Reload the window after changing it."
+          "markdownDescription": "The `mendlang` command that checks your files: its name if it is on your `PATH`, or the full path of the file `mendlang` in your copy of the repository. Reload the window after changing it."
         }
       }
     },

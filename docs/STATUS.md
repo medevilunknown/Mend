@@ -12,10 +12,11 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion`, `copy`, `alloc` and `free`. C functions need a claim, [`@assume`](SPEC.md#calling-c), and `--test-claims` stops a program when one about output or allocation is false. Waiting is a [draft RFC](rfcs/0001-resource-contracts.md) |
 | VS Code support | [Errors while typing, completion, hover, go to definition, an outline](../editors/vscode), colours and a file icon, with a script that builds the `.vsix`. Not on the Marketplace |
-| Language server | New and experimental: [`mend serve`](../editors/README.md) for any editor. No renaming or list of uses |
+| Language server | New and experimental: [`mendlang serve`](../editors/README.md) for any editor. No renaming or list of uses |
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
-| `mend` command | `check`, `run`, `build` and `test`. [Tests](SPEC.md#tests) are functions marked with `@test`. For a test with parameters, the command [chooses 1,000 values](SPEC.md#tests-that-search-for-a-mistake) and shows the smallest case that fails |
-| Packages, formatter, linter, debugger | Not started |
+| `mendlang` command | `check`, `run`, `build` and `test`. [Tests](SPEC.md#tests) are functions marked with `@test`. For a test with parameters, the command [chooses 1,000 values](SPEC.md#tests-that-search-for-a-mistake) and shows the smallest case that fails |
+| Packages | [First step](SPEC.md#packages): a folder in `packages` that was copied by hand can be imported by name. No command for it yet |
+| Formatter, linter, debugger | Not started |
 
 Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).

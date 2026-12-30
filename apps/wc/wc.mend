@@ -42,7 +42,7 @@ fn main() {
     print(total.bytes)
 }
 
-// What is true for every input. mend test looks for some that break it.
+// What is true for every input. mendlang test looks for some that break it.
 
 fn smaller(a: i64, b: i64) -> i64 {
     if a < b { return a }

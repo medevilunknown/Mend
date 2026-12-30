@@ -1,12 +1,12 @@
 # RFC 0011 · Packages
 
-Status: Draft, nothing is built · Date: 2026-12-30
+Status: Draft, implemented in part · Date: 2026-12-30
 
-The six [open questions](#open-questions) are decided. The examples use the new name of the command, `mendlang`.
+The first of the four [steps](#order-of-work) is done, and the [specification](../SPEC.md#packages) has its rules. The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
 
 ## Problem
 
-A program can use the library that comes with Mend, and its own files. Using Mend code that somebody else wrote means copying it by hand. We tried that with a folder `csv` of two files, where `rows.mend` has `import is_comma from "bytes.mend"`:
+A program can use the library that comes with Mend, and its own files. *This describes Mend before the first step.* Using Mend code that somebody else wrote means copying it by hand. We tried that with a folder `csv` of two files, where `rows.mend` has `import is_comma from "bytes.mend"`:
 
 - **Copied code breaks.** `mendlang check csv/rows.mend` accepts it. Copied into the folder of a program, it is rejected, because paths start at the folder of the program:
 
@@ -126,7 +126,7 @@ All six were decided on 31 December 2026, as suggested.
 
 Each step to the compiler goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
-1. **A folder that paths start from,** for each package. *Finished when* the folder `csv` above works in a program without a change to it, in both compilers, the language server and the interpreter.
+1. **A folder that paths start from,** for each package. *Finished when* the folder `csv` above works in a program without a change to it, in both compilers, the language server and the interpreter. *Done.*
 2. **`mendlang add` and `packages.json`,** for folders on the same computer. *Finished when* the update with the added `print` is stopped.
 3. **A first real use.** `apps/summary` reads CSV itself. *Finished when* that part is a package which a second program uses too.
 4. **Git repositories,** once the first three steps work.

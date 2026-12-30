@@ -31,7 +31,7 @@ On other systems, install the same three with your package manager. Nobody has r
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend
+./mendlang run examples/main.mend
 ```
 
 ```text
@@ -59,12 +59,12 @@ fn main() {
 Run it, or build a program that works without Mend:
 
 ```sh
-./mend run first.mend
-./mend build first.mend
+./mendlang run first.mend
+./mendlang build first.mend
 build/first
 ```
 
-`./mend check first.mend` reports mistakes without running anything, and `./mend test` runs the [tests](/mend/docs/#tests) in a file. Options stand before the name of the file, and everything after it goes to your program. `./mend --help` lists them.
+`./mendlang check first.mend` reports mistakes without running anything, and `./mendlang test` runs the [tests](/mend/docs/#tests) in a file. Options stand before the name of the file, and everything after it goes to your program. `./mendlang --help` lists them.
 
 ### Use it from any folder
 
@@ -72,10 +72,10 @@ This is optional. It makes one link to the folder you cloned, and deleting the l
 
 ```sh
 mkdir -p ~/.local/bin
-ln -s "$PWD/mend" ~/.local/bin/mend
+ln -s "$PWD/mendlang" ~/.local/bin/mendlang
 ```
 
-Then `mend run first.mend` works everywhere, if your `PATH` has `~/.local/bin`. The security scanner of Mend.io, which has nothing to do with this language, has a command with the same name. If you use it, choose another name for the link, such as `~/.local/bin/mend-lang`.
+Then `mendlang run first.mend` works everywhere, if your `PATH` has `~/.local/bin`. The command was called `mend` until 31 December 2026. If you made a link then, delete it and make this one. Mend.io, which has nothing to do with this language, has a security scanner with that name.
 
 ## 4. Errors and colours in VS Code
 
@@ -87,9 +87,9 @@ python3 editors/vscode/package.py
 
 It prints the path of a `.vsix` file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose **Extensions: Install from VSIX...** and select that file. It adds colours, brackets and a file icon.
 
-It also shows errors while you type, suggests names, explains one when you point at it, and goes to its definition. For that it starts the `mend` command. If VS Code says that `mend` cannot be started, open its settings, search for `mend.command` and write the full path of the file `mend` in the folder you cloned.
+It also shows errors while you type, suggests names, explains one when you point at it, and goes to its definition. For that it starts the `mendlang` command. If VS Code says that `mendlang` cannot be started, open its settings, search for `mend.command` and write the full path of the file `mendlang` in the folder you cloned.
 
-Other editors can start `mend serve` themselves. The [notes about editors](https://github.com/medevilunknown/Mend/blob/main/editors/README.md) say what it can do.
+Other editors can start `mendlang serve` themselves. The [notes about editors](https://github.com/medevilunknown/Mend/blob/main/editors/README.md) say what it can do.
 
 ## If something goes wrong
 

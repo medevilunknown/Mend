@@ -29,7 +29,7 @@
 <h2 id="2-get-mend">2. Get Mend</h2>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-./mend run examples/main.mend</code></pre>
+./mendlang run examples/main.mend</code></pre>
 <pre tabindex="0" data-language="text"><code>Hello, Mend!</code></pre>
 <h2 id="3-write-a-program">3. Write a program</h2>
 <p>Save this as <code>first.mend</code> in the same folder:</p>
@@ -42,21 +42,21 @@ cd Mend
 }</code></pre>
 <pre tabindex="0" data-language="output"><code>144</code></pre>
 <p>Run it, or build a program that works without Mend:</p>
-<pre tabindex="0" data-language="sh"><code>./mend run first.mend
-./mend build first.mend
+<pre tabindex="0" data-language="sh"><code>./mendlang run first.mend
+./mendlang build first.mend
 build/first</code></pre>
-<p><code>./mend check first.mend</code> reports mistakes without running anything, and <code>./mend test</code> runs the <a href="/mend/docs/#tests">tests</a> in a file. Options stand before the name of the file, and everything after it goes to your program. <code>./mend --help</code> lists them.</p>
+<p><code>./mendlang check first.mend</code> reports mistakes without running anything, and <code>./mendlang test</code> runs the <a href="/mend/docs/#tests">tests</a> in a file. Options stand before the name of the file, and everything after it goes to your program. <code>./mendlang --help</code> lists them.</p>
 <h3 id="use-it-from-any-folder">Use it from any folder</h3>
 <p>This is optional. It makes one link to the folder you cloned, and deleting the link undoes it:</p>
 <pre tabindex="0" data-language="sh"><code>mkdir -p ~/.local/bin
-ln -s "$PWD/mend" ~/.local/bin/mend</code></pre>
-<p>Then <code>mend run first.mend</code> works everywhere, if your <code>PATH</code> has <code>~/.local/bin</code>. The security scanner of Mend.io, which has nothing to do with this language, has a command with the same name. If you use it, choose another name for the link, such as <code>~/.local/bin/mend-lang</code>.</p>
+ln -s "$PWD/mendlang" ~/.local/bin/mendlang</code></pre>
+<p>Then <code>mendlang run first.mend</code> works everywhere, if your <code>PATH</code> has <code>~/.local/bin</code>. The command was called <code>mend</code> until 31 December 2026. If you made a link then, delete it and make this one. Mend.io, which has nothing to do with this language, has a security scanner with that name.</p>
 <h2 id="4-errors-and-colours-in-vs-code">4. Errors and colours in VS Code</h2>
 <p>The extension is not on the Marketplace yet. Build it from the same folder:</p>
 <pre tabindex="0" data-language="sh"><code>python3 editors/vscode/package.py</code></pre>
 <p>It prints the path of a <code>.vsix</code> file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose <strong>Extensions: Install from VSIX...</strong> and select that file. It adds colours, brackets and a file icon.</p>
-<p>It also shows errors while you type, suggests names, explains one when you point at it, and goes to its definition. For that it starts the <code>mend</code> command. If VS Code says that <code>mend</code> cannot be started, open its settings, search for <code>mend.command</code> and write the full path of the file <code>mend</code> in the folder you cloned.</p>
-<p>Other editors can start <code>mend serve</code> themselves. The <a href="https://github.com/medevilunknown/Mend/blob/main/editors/README.md">notes about editors</a> say what it can do.</p>
+<p>It also shows errors while you type, suggests names, explains one when you point at it, and goes to its definition. For that it starts the <code>mendlang</code> command. If VS Code says that <code>mendlang</code> cannot be started, open its settings, search for <code>mend.command</code> and write the full path of the file <code>mendlang</code> in the folder you cloned.</p>
+<p>Other editors can start <code>mendlang serve</code> themselves. The <a href="https://github.com/medevilunknown/Mend/blob/main/editors/README.md">notes about editors</a> say what it can do.</p>
 <h2 id="if-something-goes-wrong">If something goes wrong</h2>
 <div class="scroll" tabindex="0"><table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody><tr><td><code>cannot find the C compiler cc</code></td><td>Repeat step 1, or run <code>python3 compiler/anvil.py interpret first.mend</code>, which does not need one</td></tr><tr><td><code>git: command not found</code></td><td>Repeat step 1</td></tr><tr><td>Anything else</td><td><a href="https://github.com/medevilunknown/Mend/issues/new">Open an issue</a> with the message and your system. If you got stuck, the guide is wrong, not you</td></tr></tbody></table></div>
 <h2 id="next">Next</h2>

@@ -49,7 +49,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, List, Optional
 
 from . import ownership
-from .source import Source, Span, in_library
+from .source import Source, Span, in_library, package
 from .layout import FILE, SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, owned_by, owned_parts, split_array, target
 
 # The name of a slot for a value that has none in the source.
@@ -135,10 +135,10 @@ class Module:
 
 
 def tests(module):
-    """The names of the tests in the files of the program. Those of the library run only if the first file is one of it."""
-    source = module.source
-    return [f.name for f in module.functions
-            if f.test and not (source.file(f.span.start).start and in_library(source.file(f.span.start).name))]
+    """The names of the tests in the files of the program. Those of the library or a package run only if the first file is one of it."""
+    def own(file):
+        return not file.start or not (in_library(file.name) or package(file.name))
+    return [f.name for f in module.functions if f.test and own(module.source.file(f.span.start))]
 
 
 def used(module, starts=('main',)):

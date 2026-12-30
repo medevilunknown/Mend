@@ -8,6 +8,18 @@ kind: document
 
 Neither project has a release yet. Dates refer to changes on the main branch.
 
+## 31 December 2026
+
+**Mend**
+
+- The command is called `mendlang` now, so that nobody mixes it up with the security scanner `mend` of Mend.io. The language and its files are still Mend and `.mend`. If you made a link to the command, [make it again](/mend/install/#use-it-from-any-folder), and install version 0.4.0 of the VS Code extension
+- The [proposal for packages](/research/packages/) is decided, and its first step is built. A folder that you copy to `packages/csv` can be imported with [`import cells from csv`](/mend/docs/#packages), without a change to its files. A command that copies them comes next
+- The language server finds packages too
+
+**Anvil** · [pull request 56](https://github.com/medevilunknown/ANVIL/pull/56)
+
+- Packages in both compilers. If an imported name is not found, the message says both places that were searched
+
 ## 30 December 2026
 
 **Mend**

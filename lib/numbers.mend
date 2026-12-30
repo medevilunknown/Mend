@@ -259,7 +259,7 @@ pub fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
     }
 }
 
-// What is true for all values. mend test lib/numbers.mend looks for some that break it.
+// What is true for all values. mendlang test lib/numbers.mend looks for some that break it.
 
 // Whether they are the same, with -0.0 different from 0.0.
 fn same(a: f64, b: f64) -> bool { return a == b && 1.0 / a == 1.0 / b || a != a && b != b }

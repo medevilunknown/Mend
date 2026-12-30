@@ -32,7 +32,7 @@ This one is about goals. For measurements, see [Mend next to C, Rust, Python and
 | Functions list the services they use | Functions can also promise what they never do | Every contract result compared with real runs | Works for printing, checked arithmetic, recursion, copies, and making and freeing arrays. [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py) compares the claims with test runs, and those about memory with what the allocator saw. Nothing about waiting yet |
 | Fast | As fast as C that does the same checks, then faster by proving checks unnecessary | Mend Bench with raw runs | Within 5% of checked C and checked Rust on four of [five small loops](SCORECARD.md#speed), and faster on the fifth by luck. Against plain C, 30% to 56% slower on three with clang and 3 times slower on one with gcc |
 | Checks a one-line change in 0.2 s, in 3.6 million lines | Check fast enough to run on every key press | Time against file size, published with the method | Rust version: 10,002 lines to C in 25.8 ms. Nothing is reused between runs |
-| Property tests with shrinking and replay | `mend test` with the same | Each failure repeats from its printed token | Anvil has generated tests for itself. Nothing for users |
+| Property tests with shrinking and replay | `mendlang test` with the same | Each failure repeats from its printed token | Anvil has generated tests for itself. Nothing for users |
 | Model checking | Later, if a user needs it | | Not planned |
 | Structured concurrency | Waiting as an effect, so a contract can rule it out | Needs an RFC | Not started |
 | Compile-time code generation | Only if a real program needs it | | Not planned |
