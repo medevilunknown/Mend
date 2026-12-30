@@ -611,23 +611,26 @@
    "description": "One mend command with check, run and test",
    "category": "tools",
    "repository": "Mend",
-   "status": "RFC",
+   "status": "EXPERIMENTAL",
    "depends_on": [],
    "specification": "RFC",
-   "implementation": null,
-   "tests": null,
+   "implementation": "EXPERIMENTAL",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/rfcs/0010-command-and-tests.md"
+    "docs/rfcs/0010-command-and-tests.md",
+    "mend",
+    "tests/test_command.py"
    ],
    "limitations": [
-    "Programs run through compiler/anvil.py"
+    "No test command yet"
    ],
    "remaining": [
-    "Everything"
+    "@test, expect and mend test",
+    "Chosen values, seeds and smaller cases"
    ],
-   "next_action": "Decide the first four questions of RFC 0010, then start with check, run and build"
+   "next_action": "Add @test and expect to both compilers, then mend test"
   },
   {
    "id": "tools.library",

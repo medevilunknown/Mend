@@ -2,11 +2,11 @@
 
 Status: Draft · Date: 2026-12-30
 
-Nothing here is built yet. The [first four questions](#open-questions) need a decision.
+The first of three [steps](#order-of-work) is done: `check`, `run` and `build`. Tests are not built yet. The [first four questions](#open-questions) are decided.
 
 ## Problem
 
-Starting and testing a Mend program is harder than writing one:
+*This describes Mend before the first step.* Starting and testing a Mend program is harder than writing one:
 
 - **The command is long.** `python3 compiler/anvil.py run examples/main.mend` only works in the folder of this repository. From anywhere else it needs the full path.
 - **A test needs its own `main`.** It prints something, and another program has to compare that with what should have come. The tests of [`lib`](../../lib) are 341 lines of Python for that reason. Someone who only knows Mend cannot test a function.
@@ -148,7 +148,7 @@ A test that passes has not proven anything. It found no mistake in 1,000 tries, 
 
 ## Open questions
 
-The first four decide what people type and write.
+The first four decide what people type and write. They were decided on 30 December 2026, as suggested.
 
 1. **Is the command called `mend`?** Mend.io, which sells security scanners, already has [a command with this name](https://docs.mend.io/platform/latest/download-the-mend-cli), and its instructions put it at `/usr/local/bin/mend`. Suggested: keep `mend`, since nothing is installed without the person making the link, and they can choose another name for it. That has to be decided again before Mend is offered through a package manager. The other choice is a name that is still free, such as `mendc`, if a search confirms that. This is about avoiding confusion and is not legal advice about the name.
 2. **How is a test written?** Suggested: `@test fn`, in any file. The other choice is `test "a sentence" { }`.
@@ -163,6 +163,6 @@ Not part of this: measuring speed, measuring which lines ran, running tests side
 
 Each step goes to Anvil first where it changes the compiler, with programs that must run and programs that must be rejected.
 
-1. **`mend` with `check`, `run` and `build`.** *Finished when* the quick start in the README uses it, and it works from another folder and through a link.
+1. **`mend` with `check`, `run` and `build`.** *Done:* the quick start in the README uses it. Tests start it from another folder, through a link and by its name alone.
 2. **`@test`, `expect` and `mend test`** for tests without parameters. *Finished when* the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.
 3. **Parameters, seeds and smaller cases.** *Finished when* the search finds `[-1]` in the example above, a set of functions with known mistakes shows how many it finds, and the pasted test fails in the same way.

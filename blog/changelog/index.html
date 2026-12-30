@@ -23,7 +23,7 @@
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/49">pull request 49</a></p>
 <ul><li>Programs <a href="/mend/docs/#files">open and create files by name</a>, with <code>import create, is_open, open, problem from system</code>. If that fails, <code>problem</code> says why, in the same words on every system. The compiler closes a file where its owner ends. With this, all of the <a href="/research/files-and-arguments/">proposal for files</a> is built</li></ul>
 <p><strong>Mend</strong></p>
-<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps/summary"><code>summary my-table.csv</code></a> takes the name of a file</li></ul>
+<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps/summary"><code>summary my-table.csv</code></a> takes the name of a file</li><li>A <a href="/mend/install/#use-it-from-any-folder"><code>mend</code> command</a> with <code>check</code>, <code>run</code> and <code>build</code>, instead of <code>python3 compiler/anvil.py</code>. <code>check</code> also accepts a file without <code>main</code>. This is the first step of the <a href="/research/command-and-tests/">proposal for the command and tests</a></li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/48">pull request 48</a></p>
 <ul><li>Programs <a href="/mend/docs/#standard-input-and-output">read standard input and write standard output</a> without C code, with <code>import input, output, read, write from system</code>. The range is checked every time, and a file has one owner, like an array. <code>@deny(io)</code> now also rejects functions that read</li></ul>
 <p><strong>Mend</strong></p>

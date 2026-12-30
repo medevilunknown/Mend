@@ -11,7 +11,7 @@ You can follow along in the [playground](/playground/) without installing anythi
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-python3 compiler/anvil.py run examples/main.mend
+./mend run examples/main.mend
 ```
 
 ## Print something
