@@ -402,7 +402,7 @@ fn trimmed(digits: i64, count: i64, point: i64) -> Short {
 // Writes a fraction as print does, but a whole number without .0 at the end.
 fn add_fraction(mut text: Text, x: f64) {
     if x != x {
-        add_bytes(mut text, [u8(110), u8(97), u8(110)], 0, 3)
+        add_bytes(mut text, "nan".bytes, 0, 3)
         return
     }
     if x < 0.0 || 1.0 / x < 0.0 { add_byte(mut text, u8(45)) }
@@ -411,7 +411,7 @@ fn add_fraction(mut text: Text, x: f64) {
         return
     }
     if size(x) == infinity() {
-        add_bytes(mut text, [u8(105), u8(110), u8(102)], 0, 3)
+        add_bytes(mut text, "inf".bytes, 0, 3)
         return
     }
     let s = shortest(size(x))

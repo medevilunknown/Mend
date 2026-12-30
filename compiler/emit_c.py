@@ -510,6 +510,8 @@ def _definitions(module, structs):
             define(ty)
     for ty in (ty for e in module.externs for ty in e.params):
         define(target(ty) or ty)
+    if any(i.op == 'bytes' for f in module.functions for b in f.blocks for i in b.instructions):
+        define('[u8]')
     return ['typedef struct { %s } %s;' % (body, _c_type(ty)) for ty, body in found.items()]
 
 
@@ -745,6 +747,8 @@ def _instruction(item, f, types, source, structs, unneeded):
             value = '&%s[anvil_index(%s, %s, %d, %d)]' % (items, args[1], length, *source.position(item.span.start))
     elif item.op == 'view':
         value = f'({_c_type(item.ty)}){{{args[0]}->item, {split_array(target(types[item.args[0]]))[0]}}}'
+    elif item.op == 'bytes':
+        value = f'({_c_type(item.ty)}){{(uint8_t *){args[0]}.data, (int64_t){args[0]}.size}}'
     elif item.op == 'length':
         value = args[0] + '.size'
     elif item.op == 'part':

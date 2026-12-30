@@ -299,6 +299,8 @@ class _Lowerer:
         if isinstance(node, ast.Index):
             base = self.reference(node.base)
             return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
+        if isinstance(node, ast.Field) and node.base.ty == 'str':
+            return self.emit('bytes', node.span, '&' + node.ty, [self.value(node.base)])
         if isinstance(node, ast.Field):
             return self.part(self.reference(node.base), self.fields[node.base.ty][node.name], node.span)
         if any_length(node.ty):

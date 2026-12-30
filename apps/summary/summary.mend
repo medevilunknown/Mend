@@ -224,7 +224,7 @@ fn report(table: Table) -> Text {
         add_integer(mut out, table.others[i])
         if table.numbers[i] == 0 {
             // There is no average of nothing.
-            add_bytes(mut out, [comma, comma, comma, comma], 0, 4)
+            add_bytes(mut out, ",,,,".bytes, 0, 4)
         } else {
             let mut total = table.total[i]
             // An infinite total has no lost digits.
@@ -246,14 +246,8 @@ fn report(table: Table) -> Text {
 
 fn main() {
     let table = read_table()
-    // column,numbers,empty,other,sum,average,smallest,largest
-    let head = [
-        u8(99), u8(111), u8(108), u8(117), u8(109), u8(110), u8(44), u8(110), u8(117), u8(109), u8(98), u8(101), u8(114), u8(115), u8(44),
-        u8(101), u8(109), u8(112), u8(116), u8(121), u8(44), u8(111), u8(116), u8(104), u8(101), u8(114), u8(44), u8(115), u8(117), u8(109), u8(44),
-        u8(97), u8(118), u8(101), u8(114), u8(97), u8(103), u8(101), u8(44), u8(115), u8(109), u8(97), u8(108), u8(108), u8(101), u8(115), u8(116), u8(44),
-        u8(108), u8(97), u8(114), u8(103), u8(101), u8(115), u8(116), u8(10),
-    ]
-    write_output(head, head.len)
+    let head = "column,numbers,empty,other,sum,average,smallest,largest\n"
+    write_output(head.bytes, head.bytes.len)
     let out = report(table)
     write_output(out.bytes, out.used)
 }

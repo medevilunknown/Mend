@@ -70,7 +70,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | `f64` | [Fractions](#fractions) with 64 bits, as in IEEE 754 |
 | `u8` | [Bytes](#bytes): whole numbers from 0 to 255 |
 | `bool` | `true` and `false` |
-| `str` | Immutable UTF-8 text |
+| `str` | Immutable UTF-8 text, with its [bytes](#the-bytes-of-a-string) |
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
 | `[T]` | An array of `T` of [any length](#arrays-of-any-length), made with [`new`](#memory-and-owners) |
 | The name of a structure | [Structures](#structures) with one value for each field |
@@ -102,6 +102,37 @@ This prints `260` and `true`.
 - `i64(b)` makes a number from a byte. It always works.
 - There is no arithmetic on bytes. Convert to `i64` first.
 - Two bytes can be compared. A byte and a number cannot, so write `i64(b) == 10` or `b == u8(10)`.
+
+### The bytes of a string
+
+`text.bytes` is the UTF-8 encoding of a `str`, as an [array of any length](#arrays-of-any-length) with the type `[u8]`:
+
+```rust
+fn count(text: str, wanted: u8) -> i64 {
+    let mut found = 0
+    let mut i = 0
+    while i < text.bytes.len {
+        if text.bytes[i] == wanted { found = found + 1 }
+        i = i + 1
+    }
+    return found
+}
+
+fn main() {
+    print(count("banana", u8(97)))
+    print("é".bytes.len)
+    let mut own = new "new".bytes
+    own[0] = u8(78)
+    print(own[0])
+}
+```
+
+This prints `3`, `2` and `78`.
+
+- `text.bytes.len` counts bytes, not characters. The `é` above has two.
+- Nothing is copied. A function with a parameter `[u8]`, also one in C, can look at the bytes. There is no promise of a zero after the last one.
+- The bytes cannot change. Assigning to them, lending them with `mut` and giving them away with `move` are errors. `new text.bytes` makes a copy that can change.
+- A `str` is not a `[u8]`, so `.bytes` has to be written. There is no other field: `text.len` and `text[0]` are errors, because it would not be clear whether they mean bytes or characters.
 
 ### Fractions
 
@@ -497,6 +528,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

@@ -76,9 +76,8 @@ CC=gcc-15 python3 run.py my-results.csv
 
 ## What Mend still lacks
 
-Writing this showed what is missing most:
+Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). These are still missing:
 
-- **Text as bytes.** The heading `column,numbers,…` is a list of 56 byte values, because a program cannot get at the bytes of a string.
 - **Modules.** Three files have to be joined by hand.
 - **Files, arguments and errors.** The program reads only its standard input, and stops with an error through C.
 - **Names for states.** The reader is in state 0 to 4, and a comment says what they mean. C and Rust have enumerations.
