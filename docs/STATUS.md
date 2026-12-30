@@ -7,11 +7,12 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 | Language | [Specification 0.1 draft](SPEC.md): functions, recursion, `if`, `while`, `let mut`, `i64`, [`f64`](SPEC.md#fractions), `u8`, `bool`, `str`, arrays, parameters for [arrays of any length](SPEC.md#arrays-of-any-length), structures and [lending](SPEC.md#lending) them to a function. New and experimental: [arrays made while the program runs](SPEC.md#memory-and-owners), with one owner and freed by the compiler. A structure can own them too |
 | Calling C | [Experimental](SPEC.md#calling-c): `i64`, `f64`, `u8`, `bool` and arrays of numbers. Declarations are compared with the header. Not in the playground |
 | Applications | [`wc`](../apps/wc), which counts lines, words and bytes, compared with C, Rust, Go and Python. [`sort`](../apps/sort), which sorts the lines of an input of any size. A [round trip through zlib](../apps/zlib) |
+| Library | [Functions for fractions](../lib): square root, `exp`, `ln`, `tanh`, softmax, a loss and tables, with the same digits on every computer. There are no modules yet, so it is put in front of a program. [`classify`](../apps/classify) uses it to train a small network |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion`, `copy`, `alloc` and `free`. C functions need a claim, [`@assume`](SPEC.md#calling-c), and `--test-claims` stops a program when one about output or allocation is false. Waiting is a [draft RFC](rfcs/0001-resource-contracts.md) |
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
-| `mend` command, packages, standard library, formatter, linter, debugger | Not started |
+| `mend` command, packages, formatter, linter, debugger | Not started |
 
 Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).

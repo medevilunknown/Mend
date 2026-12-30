@@ -1,0 +1,293 @@
+// Functions for fractions, and small tools for lists and tables of them.
+//
+// Everything here is Mend, so every computer prints the same digits. There are no modules yet:
+// copy the functions that you need, together with those that they call.
+
+// Stops the program if something that has to hold does not. Mend has no better way to say so yet.
+fn require(holds: bool) {
+    let one = [1]
+    let mut index = 0
+    if !holds { index = 1 }
+    let stop = one[index]
+}
+
+fn size(x: f64) -> f64 {
+    if x < 0.0 { return -x }
+    return x
+}
+
+fn infinity() -> f64 { return 1.0 / 0.0 }
+
+fn not_a_number() -> f64 { return 0.0 / 0.0 }
+
+// 2 to the power of n, for n from -1022 to 1023, where it is exact.
+fn power_of_two(n: i64) -> f64 {
+    let mut left = n
+    let mut factor = 2.0
+    if n < 0 {
+        left = -n
+        factor = 0.5
+    }
+    let mut result = 1.0
+    while left > 0 {
+        if left % 2 == 1 { result = result * factor }
+        left = left / 2
+        // The last square is not used and could be too large.
+        if left > 0 { factor = factor * factor }
+    }
+    return result
+}
+
+// The square root, rounded correctly: no f64 is closer.
+fn root(x: f64) -> f64 {
+    if x < 0.0 { return not_a_number() }
+    if x == 0.0 || x != x || x == infinity() { return x }
+    // Find a number from 1 to 4 whose root is the same except for a power of two.
+    let mut near = x
+    let mut scale = 1.0
+    if near < 2.2250738585072014e-308 {
+        near = near * power_of_two(108)
+        scale = power_of_two(-54)
+    }
+    let mut n = 256
+    while n > 0 {
+        let step = power_of_two(2 * n)
+        if near >= step {
+            near = near / step
+            scale = scale * power_of_two(n)
+        } else if near * step < 4.0 {
+            near = near * step
+            scale = scale / power_of_two(n)
+        }
+        n = n / 2
+    }
+    // Newton's method doubles the number of correct digits in each round.
+    let mut y = 0.6 + 0.4 * near
+    let mut round = 0
+    while round < 5 {
+        y = (y + near / y) / 2.0
+        round = round + 1
+    }
+    // The last digit can be wrong by one. What is missing, near - y * y, is found without rounding.
+    let last = power_of_two(-52)
+    let product = y * y
+    let high = 134217729.0 * y - (134217729.0 * y - y)
+    let low = y - high
+    let lost = ((high * high - product) + 2.0 * high * low) + low * low
+    let missing = (near - product) - lost
+    if missing > y * last {
+        y = y + last
+    } else if missing <= -(y * last) {
+        y = y - last
+    }
+    return y * scale
+}
+
+// e to the power of x, minus 1, for an x from -0.35 to 0.35. The rest is a small correction of x.
+fn exp_near_zero(x: f64, rest: f64) -> f64 {
+    // The sum of x^n / (1 * 2 * ... * n), from the smallest part to the largest.
+    let mut sum = 0.0
+    let mut n = 14.0
+    while n > 2.0 {
+        sum = (sum + 1.0) * x / n
+        n = n - 1.0
+    }
+    return x + (x * x * (0.5 + 0.5 * sum) + rest)
+}
+
+// e to the power of x.
+fn exp(x: f64) -> f64 {
+    if x != x { return x }
+    if x > 709.782712893384 { return infinity() }
+    if x < -745.1332191019412 { return 0.0 }
+    // x is n * ln(2) + a small number. ln(2) is given in two parts, and n times the first is exact.
+    let mut half = 0.5
+    if x < 0.0 { half = -0.5 }
+    let n = i64(x * 1.4426950408889634 + half)
+    let high = x - f64(n) * 0.6931471803691238
+    let low = f64(n) * 0.00000000019082149292705877
+    let near = high - low
+    let result = 1.0 + exp_near_zero(near, (high - near) - low)
+    // In two steps, because one power of two could be too large or too small.
+    return result * power_of_two(n / 2) * power_of_two(n - n / 2)
+}
+
+// The logarithm to the base e.
+fn ln(x: f64) -> f64 {
+    if x < 0.0 { return not_a_number() }
+    if x == 0.0 { return -infinity() }
+    if x != x || x == infinity() { return x }
+    // x is near * 2^n, with near from 0.7 to 1.42.
+    let mut near = x
+    let mut n = 0
+    if near < 2.2250738585072014e-308 {
+        near = near * power_of_two(54)
+        n = -54
+    }
+    let mut part = 512
+    while part > 0 {
+        let step = power_of_two(part)
+        if near >= step {
+            near = near / step
+            n = n + part
+        } else if near * step < 2.0 {
+            near = near * step
+            n = n - part
+        }
+        part = part / 2
+    }
+    if near > 1.4142135623730951 {
+        near = near / 2.0
+        n = n + 1
+    }
+    // ln(1 + f) is 2 * (s + s^3 / 3 + s^5 / 5 + ...) with s = f / (2 + f).
+    let f = near - 1.0
+    let s = f / (2.0 + f)
+    let square = s * s
+    let mut sum = 0.0
+    let mut k = 25.0
+    while k > 1.0 {
+        sum = (sum + 2.0 / k) * square
+        k = k - 2.0
+    }
+    // Written so that the largest part, f, is added last.
+    let half = 0.5 * f * f
+    let low = s * (half + sum) + f64(n) * 0.00000000019082149292705877
+    return f64(n) * 0.6931471803691238 - ((half - low) - f)
+}
+
+// From -1 to 1, steepest at 0.
+fn tanh(x: f64) -> f64 {
+    if size(x) < 0.35 {
+        // Near 0, 1 - 2 / (...) would lose digits. This is e^(2 * x) - 1, from e^x - 1.
+        let t = exp_near_zero(x, 0.0)
+        let twice = t * (t + 2.0)
+        return twice / (twice + 2.0)
+    }
+    if x < 0.0 { return 2.0 / (exp(-2.0 * x) + 1.0) - 1.0 }
+    return 1.0 - 2.0 / (exp(2.0 * x) + 1.0)
+}
+
+// The sum. What each step rounds away is kept and added at the end (Neumaier's method).
+@deny(alloc, copy)
+fn sum(list: [f64]) -> f64 {
+    let mut total = 0.0
+    let mut lost = 0.0
+    let mut i = 0
+    while i < list.len {
+        let next = total + list[i]
+        if size(total) >= size(list[i]) {
+            lost = lost + ((total - next) + list[i])
+        } else {
+            lost = lost + ((list[i] - next) + total)
+        }
+        total = next
+        i = i + 1
+    }
+    // An infinite total has no lost digits.
+    if total - total != 0.0 { return total }
+    return total + lost
+}
+
+@deny(alloc, copy)
+fn dot(a: [f64], b: [f64]) -> f64 {
+    require(a.len == b.len)
+    let mut total = 0.0
+    let mut i = 0
+    while i < a.len {
+        total = total + a[i] * b[i]
+        i = i + 1
+    }
+    return total
+}
+
+@deny(alloc, copy)
+fn largest(list: [f64]) -> f64 {
+    let mut found = list[0]
+    let mut i = 1
+    while i < list.len {
+        if list[i] > found { found = list[i] }
+        i = i + 1
+    }
+    return found
+}
+
+// Turns scores into chances that add up to 1. Large scores are fine, because only differences count.
+@deny(alloc, copy)
+fn softmax(mut scores: [f64]) {
+    let most = largest(scores)
+    let mut i = 0
+    while i < scores.len {
+        scores[i] = exp(scores[i] - most)
+        i = i + 1
+    }
+    let total = sum(scores)
+    i = 0
+    while i < scores.len {
+        scores[i] = scores[i] / total
+        i = i + 1
+    }
+}
+
+// How surprising it is that the right answer is number wanted: -ln of its chance after softmax.
+// It is found from the scores, so it is right even if the chance is too small for an f64.
+@deny(alloc, copy)
+fn loss(scores: [f64], wanted: i64) -> f64 {
+    let most = largest(scores)
+    let mut total = 0.0
+    let mut i = 0
+    while i < scores.len {
+        total = total + exp(scores[i] - most)
+        i = i + 1
+    }
+    return ln(total) + (most - scores[wanted])
+}
+
+// A table of numbers. The value in a row and a column is values[row * columns + column].
+struct Matrix { values: [f64], rows: i64, columns: i64 }
+
+fn matrix(rows: i64, columns: i64) -> Matrix {
+    require(rows >= 0 && columns >= 0)
+    return Matrix(values: new [rows * columns of 0.0], rows: rows, columns: columns)
+}
+
+fn transposed(a: Matrix) -> Matrix {
+    let mut out = matrix(a.columns, a.rows)
+    let mut row = 0
+    while row < a.rows {
+        let mut column = 0
+        while column < a.columns {
+            out.values[column * a.rows + row] = a.values[row * a.columns + column]
+            column = column + 1
+        }
+        row = row + 1
+    }
+    return out
+}
+
+// Writes a * b to out, which must have the right size. Allocates nothing.
+@deny(alloc, copy)
+fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
+    require(a.columns == b.rows && out.rows == a.rows && out.columns == b.columns)
+    let mut i = 0
+    while i < out.values.len {
+        out.values[i] = 0.0
+        i = i + 1
+    }
+    let mut row = 0
+    while row < a.rows {
+        // Going along the rows of b reads its memory in order.
+        let mut k = 0
+        while k < b.rows {
+            let factor = a.values[row * a.columns + k]
+            let mut column = 0
+            while column < b.columns {
+                let at = row * out.columns + column
+                out.values[at] = out.values[at] + factor * b.values[k * b.columns + column]
+                column = column + 1
+            }
+            k = k + 1
+        }
+        row = row + 1
+    }
+}

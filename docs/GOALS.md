@@ -36,7 +36,7 @@ This one is about goals. For measurements, see [Mend next to C, Rust, Python and
 | Model checking | Later, if a user needs it | | Not planned |
 | Structured concurrency | Waiting as an effect, so a contract can rule it out | Needs an RFC | Not started |
 | Compile-time code generation | Only if a real program needs it | | Not planned |
-| Batteries included | A small standard library, then packages | Each part used by a real program | Not started |
+| Batteries included | A small standard library, then packages | Each part used by a real program | Started: [functions for fractions](../lib), used by [`classify`](../apps/classify) |
 | Small WebAssembly | Through C at first | Size of the same module in Mend, C and Rust | Not tested |
 
 What Mend has that is not on that list: two compilers in two languages that must produce the same C, and traps for runaway recursion.
