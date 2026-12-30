@@ -39,6 +39,7 @@ read_file reads from a file into an array of bytes from an index on, and gives h
 write_file writes the bytes of an array from an index up to another one, after what was printed
 A File is owned like an array. For it, and for a structure with one, free and drop also close the file.
 stop ends the program with a status, after what was printed. Nothing after it runs.
+expect   traps if a bool is false. If that compares two values, they come after it, and imm is the comparison
 foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, List, Optional
 
 from . import ownership
-from .source import Source, Span
+from .source import Source, Span, in_library
 from .layout import FILE, SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, owned_by, owned_parts, split_array, target
 
 # The name of a slot for a value that has none in the source.
@@ -60,7 +61,7 @@ EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
 # Closing a file is not included either, because it depends on the type.
 EFFECTS = {'print': ('io',), 'stop': ('io',), 'standard': ('io',), 'open_file': ('io',), 'read_file': ('io', 'trap'), 'write_file': ('io', 'trap'), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
-           'truncate': ('trap',), 'new': ('trap',), 'clone': ('trap',),
+           'truncate': ('trap',), 'expect': ('trap',), 'new': ('trap',), 'clone': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -104,6 +105,7 @@ class Function:
     slots: List[Slot]
     blocks: List[Block]
     span: Span
+    test: bool
 
 
 @dataclass
@@ -132,10 +134,20 @@ class Module:
     source: Source
 
 
-def used(module):
-    """The module with only the functions that main can reach, for the C. Others are checked before that."""
+def tests(module):
+    """The names of the tests in the files of the program. Those of the library run only if the first file is one of it."""
+    source = module.source
+    return [f.name for f in module.functions
+            if f.test and not (source.file(f.span.start).start and in_library(source.file(f.span.start).name))]
+
+
+def used(module, starts=('main',)):
+    """The module with only the functions that main can reach, for the C. Others are checked before that.
+
+    A program for tests starts at each of them instead.
+    """
     functions = {f.name: f for f in module.functions}
-    reached, waiting = {'main'}, ['main']
+    reached, waiting = set(starts), list(starts)
     while waiting:
         called = {i.imm for b in functions[waiting.pop()].blocks for i in b.instructions if i.op == 'call'} - reached
         reached |= called
@@ -364,6 +376,12 @@ class _Validator:
             wanted, result = ['&' + FILE, '&[u8]', 'i64', 'i64'], None
         elif op == 'stop':
             wanted, result = ['u8'], None
+        elif op == 'expect':
+            wanted, result = ['bool'], None
+            if item.imm is not None:
+                if item.imm not in ORDERED + EQUALITY or args[1:2] not in (['i64'], ['u8'], ['f64'], ['bool']):
+                    self.fail(n, f'expect {item.imm} of {args[1:]}')
+                wanted += [args[1]] * 2
         elif op == 'print':
             wanted, result = args[:1] if args and not target(args[0]) and not is_composite(args[0]) else ['value'], None
         elif op == 'call':
@@ -424,7 +442,7 @@ def to_text(module):
         lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
         params = ', '.join('move ' * taken + 'mut ' * lent + f'${n} {s.name}: {s.ty}' for n, (s, taken, lent) in enumerate(zip(f.slots, f.takes, f.lends)))
-        lines.append(f'fn {f.name}({params}) -> {f.result or "unit"} {{')
+        lines.append('test ' * f.test + f'fn {f.name}({params}) -> {f.result or "unit"} {{')
         for n, slot in enumerate(f.slots[f.params:], f.params):
             lines.append(f'  slot ${n} {slot.name}: {slot.ty}')
         for n, block in enumerate(f.blocks):
@@ -451,7 +469,7 @@ def to_json(module):
                 for e in module.externs],
             'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
             'functions': [{
-        'name': f.name, 'params': f.params, 'takes': f.takes, 'lends': f.lends, 'result': f.result, 'span': span(f.span),
+        'name': f.name, 'test': f.test, 'params': f.params, 'takes': f.takes, 'lends': f.lends, 'result': f.result, 'span': span(f.span),
         'slots': named(f.slots),
         'blocks': [{
             'instructions': [{

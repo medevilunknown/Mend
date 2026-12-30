@@ -64,7 +64,7 @@ Run it, or build a program that works without Mend:
 build/first
 ```
 
-`./mend check first.mend` reports mistakes without running anything. Options stand before the name of the file, and everything after it goes to your program. `./mend --help` lists them.
+`./mend check first.mend` reports mistakes without running anything, and `./mend test` runs the [tests](/mend/docs/#tests) in a file. Options stand before the name of the file, and everything after it goes to your program. `./mend --help` lists them.
 
 ### Use it from any folder
 

@@ -45,7 +45,7 @@ cd Mend
 <pre tabindex="0" data-language="sh"><code>./mend run first.mend
 ./mend build first.mend
 build/first</code></pre>
-<p><code>./mend check first.mend</code> reports mistakes without running anything. Options stand before the name of the file, and everything after it goes to your program. <code>./mend --help</code> lists them.</p>
+<p><code>./mend check first.mend</code> reports mistakes without running anything, and <code>./mend test</code> runs the <a href="/mend/docs/#tests">tests</a> in a file. Options stand before the name of the file, and everything after it goes to your program. <code>./mend --help</code> lists them.</p>
 <h3 id="use-it-from-any-folder">Use it from any folder</h3>
 <p>This is optional. It makes one link to the folder you cloned, and deleting the link undoes it:</p>
 <pre tabindex="0" data-language="sh"><code>mkdir -p ~/.local/bin

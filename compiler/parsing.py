@@ -116,11 +116,10 @@ class Parser:
                 externs.append(self.extern(self.token, []))
             elif self.token.kind == '@':
                 start = self.advance()
-                if self.at_word('deny'):
-                    deny = self.effects()
-                    if self.at_word('extern'):
-                        self.fail('a C function cannot be checked, so it takes @assume instead of @deny')
-                    functions.append(self.function(start, deny))
+                if self.at_word('test'):
+                    functions.append(self.test(start))
+                elif self.at_word('deny'):
+                    functions.append(self.function(start, self.denied()))
                 elif self.at_word('assume'):
                     assume = self.effects(claims=True)
                     if self.token.kind == 'fn':
@@ -131,10 +130,27 @@ class Parser:
                         self.fail('expected extern')
                     externs.append(self.extern(start, assume))
                 else:
-                    self.fail('expected deny or assume after @')
+                    self.fail('expected deny, assume or test after @')
             else:
                 self.fail('expected fn, struct or extern')
         return ast.Program(Span(self.start, self.token.span.end), imports, externs, structs, functions, self.source, self.references)
+
+    def test(self, start):
+        self.advance()
+        if self.at_word('extern'):
+            self.fail('a C function cannot be a test, write a test that calls it')
+        contract = self.accept('@')
+        if contract and not self.at_word('deny'):
+            self.fail('expected deny after @')
+        return self.function(start, self.denied() if contract else [], True)
+
+    def denied(self):
+        deny = self.effects()
+        if self.at_word('extern'):
+            self.fail('a C function cannot be checked, so it takes @assume instead of @deny')
+        if self.token.kind == '@' and self.tokens[self.at + 1].value == 'test':
+            self.fail('write @test before the contract')
+        return deny
 
     def imported(self):
         start, names = self.advance(), []
@@ -199,7 +215,7 @@ class Parser:
                 break
         return found
 
-    def function(self, start, deny):
+    def function(self, start, deny, test=False):
         public = self.accept('pub') is not None
         if public and self.token.kind == '@':
             self.fail('write pub after the contract, right before fn')
@@ -208,7 +224,7 @@ class Parser:
         self.expect('fn')
         name, params, _, result = self.signature()
         body = self.block()
-        return ast.Function(_span(start, body), deny, public, name.value, name.span, params, result, body)
+        return ast.Function(_span(start, body), test, deny, public, name.value, name.span, params, result, body)
 
     def effects(self, claims=False):
         """The effects after deny, or after assume, where each has a no in front."""

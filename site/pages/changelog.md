@@ -10,6 +10,15 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 51](https://github.com/medevilunknown/ANVIL/pull/51)
+
+- [Tests](/mend/docs/#tests) stand next to the code: `@test` in front of a function, and `import expect from system`. A comparison that fails shows both values. A program with tests is not larger or slower
+
+**Mend**
+
+- `mend test` runs them, each in a process of its own. This is the second step of the [proposal for the command and tests](/research/command-and-tests/)
+- [`numbers`](/mend/docs/#modules) says `expected 1 == 2` when two lists should have the same length, and not `index out of range`
+
 **Anvil** · [pull request 49](https://github.com/medevilunknown/ANVIL/pull/49)
 
 - Programs [open and create files by name](/mend/docs/#files), with `import create, is_open, open, problem from system`. If that fails, `problem` says why, in the same words on every system. The compiler closes a file where its owner ends. With this, all of the [proposal for files](/research/files-and-arguments/) is built

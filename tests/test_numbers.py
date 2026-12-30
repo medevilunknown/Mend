@@ -140,16 +140,18 @@ class Numbers(unittest.TestCase):
         self.assertEqual(numbers(main), [product[i][j] for j in range(columns) for i in range(rows)] + [columns])
 
     def test_wrong_sizes_stop_the_program(self):
-        for body in ('print(dot([1.0], [1.0, 2.0]))', 'let m = matrix(-1, 2)',
-                     'let mut c = matrix(2, 2) multiply(matrix(2, 3), matrix(2, 2), mut c)',
-                     'let mut c = matrix(2, 3) multiply(matrix(2, 2), matrix(2, 2), mut c)', 'print(largest(new [0 of 1.0]))'):
+        sizes = 'expect(a.columns == b.rows'
+        for body, place, why in (
+                ('print(dot([1.0], [1.0, 2.0]))', 'expect(a.len == b.len)', 'expected 1 == 2'),
+                ('let m = matrix(-1, 2)', 'expect(rows >= 0', 'expectation failed'),
+                ('let mut c = matrix(2, 2) multiply(matrix(2, 3), matrix(2, 2), mut c)', sizes, 'expectation failed'),
+                ('let mut c = matrix(2, 3) multiply(matrix(2, 2), matrix(2, 2), mut c)', sizes, 'expectation failed'),
+                ('print(largest(new [0 of 1.0]))', 'let mut found = list[0]', 'index out of range')):
             with self.subTest(body):
                 done = run(f'fn main() {{ {body} }}')
                 self.assertEqual((done.returncode, done.stdout), (101, ''))
-                # The first is in largest, the second in require.
-                place = 'let mut found = list[0]' if 'largest' in body else 'let stop = one[index]'
                 line = LIBRARY[:LIBRARY.index(place)].count('\n') + 1
-                self.assertIn(f'trap: index out of range at numbers:{line}:', done.stderr)
+                self.assertIn(f'trap: {why} at numbers:{line}:', done.stderr)
 
 
 if __name__ == '__main__':

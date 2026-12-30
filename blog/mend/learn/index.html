@@ -156,6 +156,29 @@ area.mend:3:5: note: area prints
   3 |     print("measuring")
     |     ^^^^^^^^^^^^^^^^^^</code></pre>
 <p>The promise also covers every function that <code>area</code> calls. <a href="/promises.html">Can a function promise not to print?</a> has a longer example.</p>
+<h2 id="test-it">Test it</h2>
+<p>A function marked with <code>@test</code> is a test. It stands next to what it checks:</p>
+<pre tabindex="0" data-language="mend"><code><i class="key">import</i> expect from system
+
+<i class="key">fn</i> area(width: <i class="type">i64</i>, height: <i class="type">i64</i>) -&gt; <i class="type">i64</i> {
+    <i class="key">return</i> width * height
+}
+
+<i class="key">@test</i>
+<i class="key">fn</i> area_of_a_square() {
+    expect(area(<i class="num">5</i>, <i class="num">5</i>) == <i class="num">25</i>)
+}
+
+<i class="key">fn</i> main() {
+    <i class="key">print</i>(area(<i class="num">12</i>, <i class="num">5</i>))
+}</code></pre>
+<pre tabindex="0" data-language="output"><code>60</code></pre>
+<p>Save it as <code>area.mend</code> and run the test:</p>
+<pre tabindex="0" data-language="sh"><code>./mend test area.mend</code></pre>
+<pre tabindex="0" data-language="text"><code>area.mend  area_of_a_square  passed
+
+1 passed</code></pre>
+<p>If you change <code>25</code> to <code>26</code>, the test fails and shows both numbers: <code>trap: expected 25 == 26 at 9:5</code>. <code>run</code> and <code>build</code> leave tests out of the program.</p>
 <h2 id="next">Next</h2>
 <p>Ask the compiler what it sees:</p>
 <pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py effects examples/primes.mend

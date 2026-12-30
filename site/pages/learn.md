@@ -237,6 +237,45 @@ area.mend:3:5: note: area prints
 
 The promise also covers every function that `area` calls. [Can a function promise not to print?](/promises.html) has a longer example.
 
+## Test it
+
+A function marked with `@test` is a test. It stands next to what it checks:
+
+```mend
+import expect from system
+
+fn area(width: i64, height: i64) -> i64 {
+    return width * height
+}
+
+@test
+fn area_of_a_square() {
+    expect(area(5, 5) == 25)
+}
+
+fn main() {
+    print(area(12, 5))
+}
+```
+
+```output
+60
+```
+
+Save it as `area.mend` and run the test:
+
+```sh
+./mend test area.mend
+```
+
+```text
+area.mend  area_of_a_square  passed
+
+1 passed
+```
+
+If you change `25` to `26`, the test fails and shows both numbers: `trap: expected 25 == 26 at 9:5`. `run` and `build` leave tests out of the program.
+
 ## Next
 
 Ask the compiler what it sees:

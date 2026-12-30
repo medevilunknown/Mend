@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from . import ir, syntax as ast
 from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, is_composite, owned_by, split_array
-from .modules import IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
+from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
 from .source import Span
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
@@ -51,7 +51,7 @@ class _Lowerer:
             self.free(self.full, _end(f.body))
             self.end('return', f.body.span)
         return ir.Function(f.name, len(f.params), [p.taken for p in f.params], [p.mutable for p in f.params], f.result.ty if f.result else None,
-                           self.slots, self.blocks, f.span)
+                           self.slots, self.blocks, f.span, f.test)
 
     def new_slot(self, name, ty):
         self.slots.append(ir.Slot(name, ty))
@@ -367,6 +367,8 @@ class _Lowerer:
             return self.emit('fsqrt', node.span, node.ty, [self.value(node.args[0])])
         if isinstance(node, ast.Call) and node.name == STOP:
             return self.emit('stop', node.span, args=[self.value(node.args[0])])
+        if isinstance(node, ast.Call) and node.name == EXPECT:
+            return self.expect(node)
         if isinstance(node, ast.Call) and node.name in (IS_OPEN, PROBLEM):
             return self.emit('is_open' if node.name == IS_OPEN else 'problem', node.span, node.ty, self.arguments(node))
         if isinstance(node, ast.Call) and node.name == READ:
@@ -394,6 +396,15 @@ class _Lowerer:
             return self.short_circuit(node)
         left = self.value(node.left)
         return self.emit('f' * (node.ty == 'f64') + OPS[node.op], node.span, node.ty, [left, self.value(node.right)])
+
+    def expect(self, node):
+        condition = node.args[0]
+        op = OPS.get(condition.op) if isinstance(condition, ast.Binary) else None
+        if op not in ir.ORDERED + ir.EQUALITY:
+            return self.emit('expect', node.span, args=[self.value(condition)])
+        left = self.value(condition.left)
+        right = self.value(condition.right)
+        return self.emit('expect', node.span, args=[self.emit(op, condition.span, 'bool', [left, right]), left, right], imm=op)
 
     def short_circuit(self, node):
         result = self.new_slot(node.op, 'bool')

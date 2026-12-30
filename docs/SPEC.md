@@ -24,7 +24,7 @@ import     = "import" imported { "," imported } "from" ( name | string )
 imported   = name [ "as" name ]
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = [ "pub" ] "struct" name "{" param { "," param } [ "," ] "}"
-function   = [ contract ] [ "pub" ] signature block
+function   = [ "@" "test" ] [ contract ] [ "pub" ] signature block
 signature  = "fn" name "(" [ marked { "," marked } [ "," ] ] ")" [ "->" type ]
 marked     = [ "mut" | "move" ] param
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
@@ -436,7 +436,7 @@ fn main(arguments: [str]) {
 - A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
 - With the `mend` command, the arguments follow the file, as in `mend run hello.mend Asha "Rao Vikram"`. With `anvil`, they follow `--`.
 
-`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the function `stop`, and what is needed for [standard input and output](#standard-input-and-output) and for [files](#files). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
+`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the functions `stop` and [`expect`](#tests), and what is needed for [standard input and output](#standard-input-and-output) and for [files](#files). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
 
 ### Standard input and output
 
@@ -563,7 +563,42 @@ fn last(move a: [i64]) -> i64 {
 
 This is accepted. With `@deny(alloc, free)` it is rejected, because `last` frees `a`. An implementation may do the work of a caller a little earlier or later, as long as the program behaves the same.
 
-`arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8` or `i64` when it is converted, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
+`arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8` or `i64` when it is converted, a failed [`expect`](#tests), too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
+
+## Tests
+
+`@test` before a function makes it a test. It can stand in any file and use the private functions there:
+
+```rust
+import expect from system
+
+fn largest(values: [i64]) -> i64 {
+    let mut best = values[0]
+    let mut i = 1
+    while i < values.len {
+        if values[i] > best { best = values[i] }
+        i = i + 1
+    }
+    return best
+}
+
+@test
+fn finds_the_largest() {
+    expect(largest([1, 5, 3]) == 5)
+    expect(largest([-1]) == -1)
+}
+```
+
+`mend test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library run only if the library file is named. No `main` is needed, and it does not run.
+
+- **`expect`** takes a `bool`. If it is `false`, the program stops with a [trap](#evaluation). If the argument is a comparison, the message has both values as `print` shows them, as in `trap: expected 0 == -1 at 14:5`. Both sides are evaluated once. `expect` works in every function, not only in tests, and is never left out. It has none of the [effects](#contracts).
+- **What a test looks like.** It has no parameters, no result and no `pub`, and is not `main`. A contract comes after `@test`, as in `@test @deny(alloc) fn`. `test` is not a reserved word.
+- **Calls.** Only a test can call a test, and no other file can import one.
+- **Passing.** A test passes if it returns. It fails if it traps, calls [`stop`](#arguments-and-exit-status), ends in another way or takes longer than ten seconds. `--seconds` changes that limit.
+- **Running.** Each test is a process of its own with empty standard input, in the current folder. One that fails does not stop the others. What a test writes is shown only if it fails.
+- **Exit status.** 0 if every test passed. 1 if one failed, if a file has none, or if a program was rejected.
+
+Tests are checked like all other code, also by `check`, `run` and `build`, but they are not part of the program.
 
 ## Calling C
 
@@ -626,6 +661,8 @@ These stop the program with a **trap**:
 | `read` from or `write` to a [file](#files) that could not be opened | `file is not open` |
 | `read` from a file for writing | `file is not open for reading` |
 | `write` to a file for reading | `file is not open for writing` |
+| `expect` with a comparison that is `false` | `expected LEFT == RIGHT`, with the values and the operator |
+| `expect` with anything else that is `false` | `expectation failed` |
 | `new [n of x]` with `n` below 0 | `negative array length` |
 | `new` when the system refuses the memory | `not enough memory` |
 | `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
@@ -666,6 +703,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |
 | E0207 | Unknown field |
 | E0208 | A structure contains itself |
+| E0209 | A [test](#tests) is `main`, or has `pub`, a parameter or a result, or something that is not a test calls it |
 | E0300 | Type mismatch |
 | E0301 | Wrong number of arguments, or a field is missing or given twice |
 | E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array |
@@ -686,7 +724,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0500 | A file to import cannot be read, its path is not allowed, or a file of the library imports one by path |
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
-| E0503 | The imported name is private to its file |
+| E0503 | The imported name is private to its file, or is a test |
 | E0504 | A public function or structure mentions a private structure |
 
 ## Not in the language yet

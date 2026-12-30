@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check, run and build Mend programs."""
+"""Check, run, test and build Mend programs."""
 import argparse
 import os
 from pathlib import Path
@@ -10,12 +10,13 @@ import sys
 ROOT = Path(__file__).resolve().parent
 sys.path[0] = str(ROOT)
 
-from compiler import anvil, checker, parsing
+from compiler import anvil, checker, parsing, testing
 from compiler.source import Diagnostic, Source
 
 ACTIONS = {
     'check': 'report errors without running anything. The file needs no main',
     'run': 'compile and run. Everything after the file goes to the program',
+    'test': 'run every function marked with @test, in one or more files',
     'build': 'write an executable to build/',
 }
 
@@ -41,7 +42,7 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser(
         prog='mend', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False,
-        usage='%(prog)s action [options] file [arguments of the program]',
+        usage='%(prog)s action [options] file [arguments of the program, or more files for test]',
         epilog='actions:\n' + '\n'.join(f'  {name:<6} {text}' for name, text in ACTIONS.items())
                + f'\n\nFor everything else, such as the generated C: python3 {ROOT / "compiler/anvil.py"} --help')
     parser.add_argument('action', choices=ACTIONS, metavar='action')
@@ -49,15 +50,37 @@ def main():
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'), help='C11 compiler executable, defaults to CC or cc')
     parser.add_argument('--with', type=Path, action='append', default=[], dest='sources', metavar='FILE.c',
                         help='compile this C file into the program. Can be repeated')
+    parser.add_argument('--seconds', type=anvil.positive, metavar='N',
+                        help=f'for test: how long each one can take, default {testing.SECONDS}')
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
     front, arguments = split(sys.argv[1:])
     args = parser.parse_args(front)
-    if arguments and args.action != 'run':
-        print('mend: only run takes something after the file. Options stand before it', file=sys.stderr)
+    if arguments and args.action not in ('run', 'test'):
+        print('mend: only run and test take something after the file. Options stand before it', file=sys.stderr)
         return 2
+    files = [args.file]
+    if args.action == 'test':
+        if any(word.startswith('-') for word in arguments):
+            print('mend: options stand before the first file', file=sys.stderr)
+            return 2
+        files, arguments = files + [Path(word) for word in arguments], []
     # What only anvil can change.
-    vars(args).update(arguments=arguments, library=ROOT / 'lib', json=False, public=False, keep_checks=False, test_claims=False)
+    vars(args).update(arguments=arguments, library=ROOT / 'lib', json=False, public=False, keep_checks=False, test_claims=False, tests=False)
+    status, reported = 0, False
+    try:
+        for args.file in files:
+            if reported:
+                print(flush=True)
+            result = attempt(args)
+            status, reported = status or (1 if result is None else result), reported or result is not None
+    except KeyboardInterrupt:
+        return 130
+    return status
+
+
+def attempt(args):
+    """The status of the program or of its tests, or None if there is nothing to run and the reason was written."""
     try:
         return execute(args)
     except Diagnostic as error:
@@ -66,9 +89,6 @@ def main():
         print(f'mend: {error.filename}: {error.strerror}' if error.filename else f'mend: {error}', file=sys.stderr)
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f'mend: {error}', file=sys.stderr)
-    except KeyboardInterrupt:
-        return 130
-    return 1
 
 
 if __name__ == '__main__':

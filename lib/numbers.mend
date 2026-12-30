@@ -3,13 +3,7 @@
 // Everything here is Mend, so every computer prints the same digits. A program takes what it
 // needs with an import, such as: import exp, sum from numbers
 
-// Stops the program if something that has to hold does not. Mend has no better way to say so yet.
-fn require(holds: bool) {
-    let one = [1]
-    let mut index = 0
-    if !holds { index = 1 }
-    let stop = one[index]
-}
+import expect from system
 
 pub fn size(x: f64) -> f64 {
     if x < 0.0 { return -x }
@@ -146,7 +140,7 @@ pub fn sum(list: [f64]) -> f64 {
 
 @deny(alloc, copy)
 pub fn dot(a: [f64], b: [f64]) -> f64 {
-    require(a.len == b.len)
+    expect(a.len == b.len)
     let mut total = 0.0
     let mut i = 0
     while i < a.len {
@@ -202,7 +196,7 @@ pub fn loss(scores: [f64], wanted: i64) -> f64 {
 pub struct Matrix { values: [f64], rows: i64, columns: i64 }
 
 pub fn matrix(rows: i64, columns: i64) -> Matrix {
-    require(rows >= 0 && columns >= 0)
+    expect(rows >= 0 && columns >= 0)
     return Matrix(values: new [rows * columns of 0.0], rows: rows, columns: columns)
 }
 
@@ -223,7 +217,7 @@ pub fn transposed(a: Matrix) -> Matrix {
 // Writes a * b to out, which must have the right size. Allocates nothing.
 @deny(alloc, copy)
 pub fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
-    require(a.columns == b.rows && out.rows == a.rows && out.columns == b.columns)
+    expect(a.columns == b.rows && out.rows == a.rows && out.columns == b.columns)
     let mut i = 0
     while i < out.values.len {
         out.values[i] = 0.0
@@ -242,7 +236,7 @@ pub fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
             let from_end = from + width
             // This cannot happen. Testing it here means that the loop needs no index checks.
             if start < 0 || end > out.values.len || from < 0 || from_end > b.values.len {
-                require(false)
+                expect(false)
                 return
             }
             let mut at = start

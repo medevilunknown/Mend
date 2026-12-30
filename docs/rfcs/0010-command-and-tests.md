@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-The first of three [steps](#order-of-work) is done: `check`, `run` and `build`. Tests are not built yet. The [first four questions](#open-questions) are decided.
+The first two of three [steps](#order-of-work) are done: the `mend` command, and tests with fixed values. Tests with parameters are not built yet. The [first four questions](#open-questions) are decided.
 
 ## Problem
 
@@ -125,7 +125,7 @@ A test that passes has not proven anything. It found no mistake in 1,000 tries, 
 | --- | --- |
 | E0209 | *New.* A test has a result, `pub`, or a parameter for which no value can be chosen, or something that is not a test calls it |
 | E0100 | `@` with another word than `deny`, `assume` or `test` |
-| E0502 | A test is imported |
+| E0503 | A test is imported. It is private to its file |
 
 ## Costs
 
@@ -164,5 +164,5 @@ Not part of this: measuring speed, measuring which lines ran, running tests side
 Each step goes to Anvil first where it changes the compiler, with programs that must run and programs that must be rejected.
 
 1. **`mend` with `check`, `run` and `build`.** *Done:* the quick start in the README uses it. Tests start it from another folder, through a link and by its name alone.
-2. **`@test`, `expect` and `mend test`** for tests without parameters. *Finished when* the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.
+2. **`@test`, `expect` and `mend test`** for tests without parameters. *Done:* the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.
 3. **Parameters, seeds and smaller cases.** *Finished when* the search finds `[-1]` in the example above, a set of functions with known mistakes shows how many it finds, and the pasted test fails in the same way.

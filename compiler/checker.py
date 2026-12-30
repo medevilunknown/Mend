@@ -14,7 +14,7 @@ from .layout import CONVERSIONS, FILE, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, 
 from .parsing import MAX_DEPTH
 
 # Functions of the compiler with one value: its type, and that of the result.
-BUILT_IN = {SQUARE_ROOT: ('f64', 'f64'), modules.STOP: ('u8', UNIT)}
+BUILT_IN = {SQUARE_ROOT: ('f64', 'f64'), modules.STOP: ('u8', UNIT), modules.EXPECT: ('bool', UNIT)}
 # Those with other parameters: the type of each and what is written before it, and the type of the result.
 SYSTEM = {**{name: ((), FILE) for name in modules.STANDARD}, **{name: ((('[u8]', ''),), FILE) for name in modules.OPENING},
           modules.IS_OPEN: (((FILE, ''),), 'bool'), modules.PROBLEM: (((FILE, ''),), 'str'),
@@ -106,7 +106,9 @@ class Checker:
             if function.result:
                 self.annotation(function.result)
             self.effects(function.deny, 'denied')
-        if main:
+            if function.test:
+                self.test(function)
+        if main and not main.test:
             self.entry(main)
         for function in self.program.functions:
             self.check_function(function)
@@ -116,6 +118,14 @@ class Checker:
         fits = all(param.type.ty in ('[str]', None) and not param.mutable and not param.taken for param in main.params)
         if len(main.params) > 1 or main.result or not fits:
             self.fail('E0204', main.name_span, 'main takes nothing or one [str], and returns nothing')
+
+    def test(self, function):
+        wrong = ('main cannot be a test' if function.name == 'main' else
+                 'a test is private to its file, remove pub' if function.public else
+                 'a test has no parameters yet' if function.params else
+                 'a test returns nothing, use expect to check something' if function.result else None)
+        if wrong:
+            self.fail('E0209', function.name_span, wrong)
 
     def effects(self, effects, verb):
         seen = set()
@@ -605,7 +615,7 @@ class Checker:
         return self.unsized(element_of(ty), node.span)
 
     def convert(self, node):
-        """Check a call with one value: u8(n), f64(n), i64(b), i64(x), sqrt(x) or stop(status)."""
+        """Check a call with one value: u8(n), f64(n), i64(b), i64(x), sqrt(x), stop(status) or expect(condition)."""
         for arg in node.args[:1]:
             self.require(arg, *(CONVERSIONS.get(node.name) or BUILT_IN[node.name][:1]))
             if isinstance(arg, ast.Lend):
@@ -638,6 +648,8 @@ class Checker:
                       (function.name_span, 'defined here'))
         elif function is None:
             pass
+        elif isinstance(function, ast.Function) and function.test and not self.function.test:
+            self.fail('E0209', node.name_span, f'{node.name} is a test, so only a test can call it', (function.name_span, 'defined here'))
         elif len(function.params) != found:
             self.fail('E0301', node.name_span, f'{node.name} takes {len(function.params)} arguments, found {found}',
                       (function.name_span, 'defined here'))
