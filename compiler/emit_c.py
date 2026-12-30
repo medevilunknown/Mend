@@ -644,6 +644,61 @@ static _Noreturn void anvil_stop(uint8_t status) {
 PASSED = 100
 
 
+# Values for tests with parameters. The file has two numbers, how many cases were started and how many there are, and then
+# the values of each case. The first number is changed before each run, so that it names the case that ended the program.
+CASES = '''\
+#include <string.h>
+static FILE *anvil_cases;
+static char *anvil_bytes;
+static const char *anvil_values;
+static uint64_t anvil_started, anvil_all;
+
+static void anvil_take(void *to, size_t size) {
+  memcpy(to, anvil_values, size);
+  anvil_values += size;
+}
+
+static bool anvil_open_cases(const char *path) {
+  long size = 0;
+  anvil_cases = fopen(path, "r+b");
+  if (!anvil_cases || fseek(anvil_cases, 0, SEEK_END) != 0 || (size = ftell(anvil_cases)) < 16) return false;
+  anvil_bytes = malloc((size_t)size);
+  if (!anvil_bytes || fseek(anvil_cases, 0, SEEK_SET) != 0 || fread(anvil_bytes, 1, (size_t)size, anvil_cases) != (size_t)size) return false;
+  anvil_values = anvil_bytes;
+  anvil_take(&anvil_started, sizeof anvil_started);
+  anvil_take(&anvil_all, sizeof anvil_all);
+  return true;
+}
+
+static bool anvil_another(void) {
+  if (anvil_started == anvil_all) {
+    free(anvil_bytes);
+    fclose(anvil_cases);
+    return false;
+  }
+  anvil_started++;
+  if (fseek(anvil_cases, 0, SEEK_SET) != 0 || fwrite(&anvil_started, sizeof anvil_started, 1, anvil_cases) != 1 || fflush(anvil_cases) != 0) exit(2);
+  return true;
+}'''
+
+TAKE_STR = '''\
+static anvil_str anvil_take_str(void) {
+  int64_t size;
+  anvil_str text;
+  anvil_take(&size, sizeof size);
+  text = (anvil_str){anvil_values, (size_t)size};
+  anvil_values += size;
+  return text;
+}'''
+
+TAKE_ROOM = '''\
+static void *anvil_take_room(int64_t size, size_t each) {
+  void *room = malloc(size > 0 ? (size_t)size * each : 1);
+  if (!room) exit(2);
+  return room;
+}'''
+
+
 def _helper(function, item):
     """Name of the runtime helper an instruction needs, if any."""
     if item.op == 'print':
@@ -759,6 +814,52 @@ def _free(value, ty, structs, opens):
     return ';\n  '.join(calls)
 
 
+def _taken(params, structs):
+    """Functions that read a value of each type with parts, those for its parts first."""
+    found, strings = {}, False
+
+    def take(ty, place):
+        nonlocal strings
+        if ty == 'str':
+            strings = True
+            return f'{place} = anvil_take_str();'
+        if not is_composite(ty):
+            return f'anvil_take(&{place}, sizeof {place});'
+        if ty not in found:
+            array, element = split_array(ty), any_length(ty)
+            if array:
+                body = f'  for (size_t n = 0; n < {array[0]}; n++) {take(array[1], "to->item[n]")}\n'
+            elif element:
+                body = (f'  {_declare("&" + element, "item")};\n  anvil_take(&to->size, sizeof to->size);\n'
+                        f'  item = anvil_take_room(to->size, sizeof *item);\n'
+                        f'  for (int64_t n = 0; n < to->size; n++) {take(element, "item[n]")}\n  to->item = item;\n')
+            else:
+                body = ''.join(f'  {take(field.ty, "to->mend_" + field.name)}\n' for field in structs[ty])
+            found[ty] = f'static void anvil_take_{_c_type(ty)}({_c_type(ty)} *to) {{\n{body}}}'
+        return f'anvil_take_{_c_type(ty)}(&{place});'
+
+    for ty in params:
+        take(ty, '')
+    return [CASES] + [TAKE_STR] * strings + [TAKE_ROOM] * any(map(any_length, found)) + list(found.values())
+
+
+def _cases(f, structs, opens):
+    """Run a test with parameters once for each case in the file."""
+    params = [slot.ty for slot in f.slots[:f.params]]
+    lines = ['if (count < 3 || !anvil_open_cases(words[2])) return 2;', 'while (anvil_another()) {']
+    # Large values would not fit on the stack.
+    lines += [f'  static {_declare(ty, f"v{n}")};' for n, ty in enumerate(params)]
+    for n, ty in enumerate(params):
+        lines.append('  ' + (f'anvil_take_{_c_type(ty)}(&v{n});' if is_composite(ty) else
+                             f'v{n} = anvil_take_str();' if ty == 'str' else f'anvil_take(&v{n}, sizeof v{n});'))
+    given = ', '.join(f'&v{n}' if in_place(ty) else f'v{n}' for n, ty in enumerate(params))
+    lines.append(f'  mend_{modules.in_c(f.name)}({given});')
+    for n, ty in enumerate(params):
+        end = _free(f'(&v{n})' if in_place(ty) else f'v{n}', ty, structs, opens)
+        lines += [f'  {end};'] if end else []
+    return ''.join(f'  {line}\n' for line in lines + ['}'])
+
+
 def _literal(value):
     if value is True or value is False:
         return 'true' if value else 'false'
@@ -860,7 +961,11 @@ def emit(module, test_claims=False, keep_checks=False, tests=()):
     room = {f.name: '  anvil_call(%d, %d, %d);\n' % (arrays[f.name], *module.source.flat(f.span.start)) if arrays[f.name] >= LARGE else ''
             for f in starts}
     if tests:
-        cases = ''.join(f'  case {n}:\n{room[name]}  mend_{modules.in_c(name)}();\n  break;\n' for n, name in enumerate(tests))
+        ordered = [next(f for f in starts if f.name == name) for name in tests]
+        chosen = [slot.ty for f in ordered for slot in f.slots[:f.params]]
+        parts += _taken(chosen, structs) if chosen else []
+        cases = ''.join(f'  case {n}:\n{room[f.name]}' + (_cases(f, structs, opens) if f.params else f'  mend_{modules.in_c(f.name)}();\n')
+                        + '  break;\n' for n, f in enumerate(ordered))
         parts.append(f'int main(int count, char **words) {{\n{start}  switch (count > 1 ? atoi(words[1]) : -1) {{\n{cases}'
                      f'  default:\n  return 2;\n  }}\n  return fflush(stdout) != 0 ? 1 : {PASSED};\n}}')
         return '\n\n'.join(parts) + '\n'

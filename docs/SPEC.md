@@ -592,13 +592,68 @@ fn finds_the_largest() {
 `mend test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library run only if the library file is named. No `main` is needed, and it does not run.
 
 - **`expect`** takes a `bool`. If it is `false`, the program stops with a [trap](#evaluation). If the argument is a comparison, the message has both values as `print` shows them, as in `trap: expected 0 == -1 at 14:5`. Both sides are evaluated once. `expect` works in every function, not only in tests, and is never left out. It has none of the [effects](#contracts).
-- **What a test looks like.** It has no parameters, no result and no `pub`, and is not `main`. A contract comes after `@test`, as in `@test @deny(alloc) fn`. `test` is not a reserved word.
+- **What a test looks like.** It has no result and no `pub`, and is not `main`. A contract comes after `@test`, as in `@test @deny(alloc) fn`. `test` is not a reserved word.
+- **Parameters.** A test can have them, and then `mend test` [chooses the values](#tests-that-search-for-a-mistake). They have no `mut` or `move`, and no `File` in them.
 - **Calls.** Only a test can call a test, and no other file can import one.
 - **Passing.** A test passes if it returns. It fails if it traps, calls [`stop`](#arguments-and-exit-status), ends in another way or takes longer than ten seconds. `--seconds` changes that limit.
 - **Running.** Each test is a process of its own with empty standard input, in the current folder. One that fails does not stop the others. What a test writes is shown only if it fails.
 - **Exit status.** 0 if every test passed. 1 if one failed, if a file has none, or if a program was rejected.
 
 Tests are checked like all other code, also by `check`, `run` and `build`, but they are not part of the program.
+
+### Tests that search for a mistake
+
+A test with parameters says what has to be true for all values:
+
+```rust
+import expect from system
+
+fn largest(values: [i64]) -> i64 {
+    let mut best = 0
+    let mut i = 0
+    while i < values.len {
+        if values[i] > best { best = values[i] }
+        i = i + 1
+    }
+    return best
+}
+
+@test
+fn none_is_larger_or_missing(values: [i64]) {
+    if values.len == 0 { return }
+    let best = largest(values)
+    let mut found = false
+    let mut i = 0
+    while i < values.len {
+        expect(values[i] <= best)
+        if values[i] == best { found = true }
+        i = i + 1
+    }
+    expect(found)
+}
+```
+
+`largest` is wrong if all numbers are negative. `mend test` finds that and writes a test for it:
+
+```text
+rows.mend  none_is_larger_or_missing  failed
+    trap: expectation failed at 24:5
+
+    the smallest case found, from seed 1:
+
+    @test
+    fn none_is_larger_or_missing_again() {
+        none_is_larger_or_missing([-1])
+    }
+
+0 passed, 1 failed
+```
+
+- **Values.** They are chosen from the types: numbers, `bool`, `str`, structures, and arrays of these. Small values and those at the edges come more often, such as the smallest `i64`, infinity, `nan`, an empty text and an empty array.
+- **Runs.** 1,000, or as many as `--runs` says. The time limit is for all of them together. If it ends them early, the test passes and the report says how many there were. A single run that does not finish is a failure.
+- **Seed.** The values depend on the seed, the name of the test and the number of the run, and are the same on every computer. The seed is 1 unless `--seed` gives another.
+- **A smaller case.** After a failure, `mend test` tries simpler values as long as the test still fails, with any message. The result is the smallest case found, which need not be the smallest there is.
+- **What it means.** A test that passes has found no mistake in that many runs. It has not proven that there is none.
 
 ## Calling C
 
@@ -703,7 +758,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |
 | E0207 | Unknown field |
 | E0208 | A structure contains itself |
-| E0209 | A [test](#tests) is `main`, or has `pub`, a parameter or a result, or something that is not a test calls it |
+| E0209 | A [test](#tests) is `main`, or has `pub`, a result, a parameter with `mut` or `move`, or one with a file in it, or something that is not a test calls it |
 | E0300 | Type mismatch |
 | E0301 | Wrong number of arguments, or a field is missing or given twice |
 | E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array |

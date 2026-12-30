@@ -10,6 +10,14 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 53](https://github.com/medevilunknown/ANVIL/pull/53)
+
+- [Tests that search for a mistake](/mend/docs/#tests-that-search-for-a-mistake): a test with parameters runs with 1,000 chosen values. If one fails, the report has the smallest case found, written as a test to paste
+
+**Mend**
+
+- `mend test` has `--runs` and `--seed`. With this, all of the [proposal for the command and tests](/research/command-and-tests/) is built
+
 **Anvil** · [pull request 51](https://github.com/medevilunknown/ANVIL/pull/51)
 
 - [Tests](/mend/docs/#tests) stand next to the code: `@test` in front of a function, and `import expect from system`. A comparison that fails shows both values. A program with tests is not larger or slower

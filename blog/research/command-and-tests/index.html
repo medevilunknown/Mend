@@ -18,8 +18,8 @@
 <header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
 <main id="content" class="document">
 <h1 id="rfc-0010-the-mend-command-and-tests">RFC 0010 · The mend command and tests</h1>
-<p>Status: Draft · Date: 2026-12-30</p>
-<p>The first two of three <a href="#order-of-work">steps</a> are done: the <code>mend</code> command, and tests with fixed values. Tests with parameters are not built yet. The <a href="#open-questions">first four questions</a> are decided.</p>
+<p>Status: Draft, implemented · Date: 2026-12-30</p>
+<p>The three <a href="#order-of-work">steps</a> are done. The <a href="#open-questions">first four questions</a> are decided.</p>
 <h2 id="problem">Problem</h2>
 <p><em>This describes Mend before the first step.</em> Starting and testing a Mend program is harder than writing one:</p>
 <ul><li><strong>The command is long.</strong> <code>python3 compiler/anvil.py run examples/main.mend</code> only works in the folder of this repository. From anywhere else it needs the full path.</li><li><strong>A test needs its own <code>main</code>.</strong> It prints something, and another program has to compare that with what should have come. The tests of <a href="https://github.com/medevilunknown/Mend/blob/main/lib"><code>lib</code></a> are 341 lines of Python for that reason. Someone who only knows Mend cannot test a function.</li><li><strong>Private functions cannot be tested</strong> from another file, because only <code>pub</code> functions can be imported.</li><li><strong>Examples miss cases.</strong> This function looks right, and gives the right answer for <code>[1, 5, 3]</code>:</li></ul>
@@ -63,10 +63,11 @@
     expect(contains(values, largest(values)))
 }</code></pre>
 <p>The test says what has to be true for every array. It runs 1,000 times with different ones. For the function above, the report would be:</p>
-<pre tabindex="0" data-language="text"><code>rows.mend  finds_the_largest   passed
-rows.mend  largest_is_inside   failed
-  trap: expectation failed at 24:5
-  the smallest case found, from seed 1:
+<pre tabindex="0" data-language="text"><code>rows.mend  finds_the_largest  passed
+rows.mend  largest_is_inside  failed
+    trap: expectation failed at 27:5
+
+    the smallest case found, from seed 1:
 
     @test
     fn largest_is_inside_again() {
@@ -89,7 +90,7 @@ rows.mend  largest_is_inside   failed
 <p>Not part of this: measuring speed, measuring which lines ran, running tests side by side, formatting, and packages.</p>
 <h2 id="order-of-work">Order of work</h2>
 <p>Each step goes to Anvil first where it changes the compiler, with programs that must run and programs that must be rejected.</p>
-<ol><li><strong><code>mend</code> with <code>check</code>, <code>run</code> and <code>build</code>.</strong> <em>Done:</em> the quick start in the README uses it. Tests start it from another folder, through a link and by its name alone.</li><li><strong><code>@test</code>, <code>expect</code> and <code>mend test</code></strong> for tests without parameters. <em>Done:</em> the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.</li><li><strong>Parameters, seeds and smaller cases.</strong> <em>Finished when</em> the search finds <code>[-1]</code> in the example above, a set of functions with known mistakes shows how many it finds, and the pasted test fails in the same way.</li></ol>
+<ol><li><strong><code>mend</code> with <code>check</code>, <code>run</code> and <code>build</code>.</strong> <em>Done:</em> the quick start in the README uses it. Tests start it from another folder, through a link and by its name alone.</li><li><strong><code>@test</code>, <code>expect</code> and <code>mend test</code></strong> for tests without parameters. <em>Done:</em> the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.</li><li><strong>Parameters, seeds and smaller cases.</strong> <em>Done:</em> the search finds <code>[-1]</code> in the example above. It finds the mistakes in all of the <a href="https://github.com/medevilunknown/ANVIL/blob/main/tests/test_choosing.py">twelve small functions</a> with known ones, and the tests that it writes for them fail too. Ten tests of 1,000 runs took 0.62 to 0.81 seconds in five tries, on an M2 with clang and with compiling. Mistakes that people did not plant are the better measure, and there are no numbers for that yet.</li></ol>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0010-command-and-tests.md">Edit this page on GitHub</a></p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
