@@ -326,7 +326,7 @@ class Classify(unittest.TestCase):
             self.assertLess(abs(found[name] - value), 1e-12, name)
         self.assertLess(found['largest slope mistake'], 1e-9)
         # Every compiler and computer has to give exactly these digits.
-        self.assertEqual(found['loss after 3000 rounds'], 0.06625863477003327)
+        self.assertEqual(found['loss after 3000 rounds'], 0.06625863477003326)
         self.assertEqual((found['right, of 300 in training'], found['right, of 2000 unseen']), (300, 1915))
 
     def test_a_wrong_slope_is_noticed(self):

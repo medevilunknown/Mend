@@ -627,15 +627,16 @@
    "evidence": [
     "docs/rfcs/0010-command-and-tests.md",
     "mend",
-    "tests/test_command.py"
+    "tests/test_command.py",
+    "lib/README.md"
    ],
    "limitations": [
-    "Tests with parameters are measured only on planted mistakes"
+    "Tests with parameters are used only for the library so far"
    ],
    "remaining": [
     "@test(trap), when a library needs it"
    ],
-   "next_action": "Use tests with parameters for the library and record what they find"
+   "next_action": "Use tests with parameters for the applications"
   },
   {
    "id": "tools.library",

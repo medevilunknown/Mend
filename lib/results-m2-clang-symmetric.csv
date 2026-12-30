@@ -1,0 +1,11 @@
+function,language,nanoseconds
+sqrt,Mend,-0.03
+sqrt,C,-0.01
+exp,Mend,14.54
+exp,C,1.37
+ln,Mend,49.07
+ln,C,1.71
+tanh,Mend,14.77
+tanh,C,2.88
+multiply,Mend,0.15
+multiply,C,0.15
