@@ -2,7 +2,7 @@
 
 Status: Draft, implemented in part · Date: 2026-12-30
 
-The first two of the four [steps](#order-of-work) are done, and the [specification](../SPEC.md#packages) has the rules. The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
+The first three of the four [steps](#order-of-work) are done, and the [specification](../SPEC.md#packages) has the rules. The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
 
 ## Problem
 
@@ -128,5 +128,5 @@ Each step to the compiler goes to Anvil first, in Python and Rust, with programs
 
 1. **A folder that paths start from,** for each package. *Finished when* the folder `csv` above works in a program without a change to it, in both compilers, the language server and the interpreter. *Done.*
 2. **`mendlang add` and `packages.json`,** for folders on the same computer. *Finished when* the update with the added `print` is stopped. *Done.* It also stops if another package in the program does more because of the update.
-3. **A first real use.** `apps/summary` reads CSV itself. *Finished when* that part is a package which a second program uses too.
+3. **A first real use.** `apps/summary` reads CSV itself. *Finished when* that part is a package which a second program uses too. *Done.* It is [`shared/csv`](../../shared), and [`columns`](../../apps/columns) is the second program. The part could not be moved as it was, because it filled the table of `summary` itself and a Mend function cannot take another function. So the package gives back one cell at a time. `summary` [takes the same time](../../apps/README.md#with-a-package) with clang, and less with gcc.
 4. **Git repositories,** once the first three steps work.

@@ -180,6 +180,7 @@
     "docs/rfcs/0006-memory.md",
     "apps/sort/README.md",
     "apps/summary/README.md",
+    "apps/README.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_ownership.py",
     "https://github.com/medevilunknown/ANVIL/blob/main/compiler/ownership.py"
    ],
