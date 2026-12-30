@@ -126,7 +126,7 @@ This prints `7.5`, `2` and `0.30000000000000004`.
 - Each step is rounded on its own, to the nearest `f64`. An implementation must not combine steps or use more digits in between, so the result is the same on every computer.
 - Arithmetic on fractions never stops the program. A result that is too large is `inf` or `-inf`, and so is a number divided by zero. `0.0 / 0.0` is `nan`.
 - `nan` is not equal to anything, itself included, and `<`, `<=`, `>` and `>=` are false for it. `0.0` and `-0.0` are equal.
-- `print` shows the fewest digits that give the same number when read back. It uses a power of ten below 0.00001 and from 10000000000000000: `1.5e-07`, `1.0e+16`.
+- `print` rounds to the fewest digits that give the same number when read back. It uses a power of ten below 0.00001 and from 10000000000000000: `1.5e-07`, `1.0e+16`.
 
 ## Arrays
 

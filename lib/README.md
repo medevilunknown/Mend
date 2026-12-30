@@ -1,4 +1,4 @@
-# Functions for fractions
+# Functions for fractions and text
 
 [`numbers.mend`](numbers.mend) has the functions that a program with fractions usually needs. They are written in Mend and use only `+`, `-`, `*` and `/`, which, like `sqrt(x)` in the language itself, give the same result on every computer. So these functions do too.
 
@@ -54,3 +54,20 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 `python3 lib/measure.py` repeats the measurement. All numbers: [clang](results-m2-clang-relations.csv), [gcc](results-m2-gcc-relations.csv). Before the test in `multiply`: [clang](results-m2-clang-sqrt.csv), [gcc](results-m2-gcc-sqrt.csv). Before `sqrt` was part of the language, the library had a square root written in Mend. It gave the same digits and took 56 ns with [clang](results-m2-clang.csv) and 59 ns with [gcc](results-m2-gcc.csv).
 
 [A program that learns to classify points](../apps/classify) uses most of these functions.
+
+## Text
+
+[`text.mend`](text.mend) has text that grows, and turns numbers into text and back. It needs `numbers.mend` in front of it.
+
+| Function | Result |
+| --- | --- |
+| `empty_text()`, `make_room(mut text, more)` | A `Text` with its `bytes`, of which the first `used` count |
+| `add_byte(mut text, byte)`, `add_bytes(mut text, bytes, from, end)` | Adds at the end |
+| `add_integer(mut text, n)`, `add_fraction(mut text, x)` | Adds a number with the digits of `print`, but a whole one without `.0` |
+| `read_number(bytes, from, end)` | A `Parsed` with the nearest `f64` as `value`, and `good` if the text is a number |
+
+`read_number` takes any number of digits and never allocates. [The tests](../tests/test_text.py) compare it with Python for almost 10,000 texts, among them the hardest ones: numbers in the middle between two fractions, or as close to it as 18 digits allow, and some with hundreds of digits.
+
+A price such as `1234.56` takes less than 0.1 microseconds. Numbers with more than 18 digits, or with 17 or 18 and a power of ten outside the usual range, need long arithmetic and take 1 microsecond or more.
+
+[A summary of CSV files](../apps/summary) uses all of this.

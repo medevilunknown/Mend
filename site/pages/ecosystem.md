@@ -37,4 +37,4 @@ Until then GitHub treats `.mend` files as plain text. We will apply when other p
 
 ## What can be built today
 
-A Mend program is one file. It can calculate with whole numbers and print. It cannot read input, open files, use the network or work with lists. So number puzzles and small simulations are possible, while a JSON parser, a web server or a game are not. The [roadmap](/roadmap/) has the order in which that changes.
+A Mend program is one file. It can calculate with whole numbers and fractions, and work with lists of any length. For reading input it calls a few lines of C. So small command line tools are possible, such as one that [sorts lines](https://github.com/medevilunknown/Mend/tree/main/apps/sort) or [sums up a CSV file](https://github.com/medevilunknown/Mend/tree/main/apps/summary). Mend itself cannot open files or use the network, and it has no modules, so a web server or a game is out of reach. The [roadmap](/roadmap/) has the order in which that changes.

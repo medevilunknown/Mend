@@ -1,0 +1,461 @@
+// Text that grows, and numbers as text. Needs numbers.mend in front of it. See README.md.
+
+// Only the first bytes are used. The others are room to grow.
+struct Text { bytes: [u8], used: i64 }
+
+fn empty_text() -> Text { return Text(bytes: new [64 of u8(0)], used: 0) }
+
+fn make_room(mut text: Text, more: i64) {
+    let needed = text.used + more
+    if needed <= text.bytes.len { return }
+    let mut length = 2 * text.bytes.len
+    if length < needed { length = needed }
+    let mut larger = new [length of u8(0)]
+    let mut i = 0
+    while i < text.used {
+        larger[i] = text.bytes[i]
+        i = i + 1
+    }
+    text.bytes = move larger
+}
+
+fn add_byte(mut text: Text, byte: u8) {
+    make_room(mut text, 1)
+    text.bytes[text.used] = byte
+    text.used = text.used + 1
+}
+
+// Adds the bytes from the first position up to, but not including, the second.
+fn add_bytes(mut text: Text, bytes: [u8], from: i64, end: i64) {
+    make_room(mut text, end - from)
+    let mut to = text.used
+    let mut i = from
+    while i < end {
+        text.bytes[to] = bytes[i]
+        to = to + 1
+        i = i + 1
+    }
+    text.used = to
+}
+
+fn add_integer(mut text: Text, n: i64) {
+    let mut digits = [20 of u8(0)]
+    let mut from = digits.len
+    let mut left = n
+    // The digits come from the last to the first. A negative number stays negative, so the smallest one works too.
+    while left != 0 || from == digits.len {
+        from = from - 1
+        let digit = left % 10
+        if digit < 0 { digits[from] = u8(48 - digit) } else { digits[from] = u8(48 + digit) }
+        left = left / 10
+    }
+    if n < 0 { add_byte(mut text, u8(45)) }
+    add_bytes(mut text, digits, from, digits.len)
+}
+
+// The number 0.ddd * 10^point, with so many digits d. The first and the last digit are not 0.
+// 768 digits are enough to tell on which side of the middle between two f64 a number is. If there are more,
+// the last place holds a 1 for "and something more".
+struct Decimal { digits: [800 of i64], count: i64, point: i64 }
+
+fn empty_decimal() -> Decimal { return Decimal(digits: [800 of 0], count: 0, point: 0) }
+
+fn add_digit(mut d: Decimal, digit: i64) {
+    if d.count == 0 && digit == 0 {
+        d.point = d.point - 1
+        return
+    }
+    if d.count < d.digits.len {
+        d.digits[d.count] = digit
+        d.count = d.count + 1
+    } else if digit != 0 {
+        d.digits[d.count - 1] = 1
+    }
+}
+
+fn drop_zeros(mut d: Decimal) {
+    while d.count > 0 && d.digits[d.count - 1] == 0 { d.count = d.count - 1 }
+}
+
+fn whole_power_of_two(n: i64) -> i64 {
+    let mut result = 1
+    let mut i = 0
+    while i < n {
+        result = 2 * result
+        i = i + 1
+    }
+    return result
+}
+
+// Multiplies by 2^n, for n from 0 to 50.
+fn multiply_by_power(mut d: Decimal, n: i64) {
+    let factor = whole_power_of_two(n)
+    let old = d
+    // First find what is carried out at the front, then write everything from the front.
+    let mut carry = 0
+    let mut i = old.count
+    while i > 0 {
+        i = i - 1
+        let value = old.digits[i] * factor + carry
+        d.digits[i] = value % 10
+        carry = value / 10
+    }
+    let low = d.digits
+    let mut front = [20 of 0]
+    let mut from = front.len
+    while carry > 0 {
+        from = from - 1
+        front[from] = carry % 10
+        carry = carry / 10
+    }
+    d.count = 0
+    d.point = old.point + front.len - from
+    while from < front.len {
+        add_digit(mut d, front[from])
+        from = from + 1
+    }
+    i = 0
+    while i < old.count {
+        add_digit(mut d, low[i])
+        i = i + 1
+    }
+    drop_zeros(mut d)
+}
+
+// Divides by 2^n, for n from 0 to 50.
+fn divide_by_power(mut d: Decimal, n: i64) {
+    let divisor = whole_power_of_two(n)
+    let old = d
+    d.count = 0
+    let mut rest = 0
+    let mut i = 0
+    while i < old.count || rest > 0 {
+        rest = 10 * rest
+        if i < old.count { rest = rest + old.digits[i] }
+        add_digit(mut d, rest / divisor)
+        rest = rest % divisor
+        i = i + 1
+    }
+    drop_zeros(mut d)
+}
+
+// The nearest whole number, and the even one from the middle. For numbers below 10^18.
+fn nearest_whole(d: Decimal) -> i64 {
+    let mut whole = 0
+    let mut i = 0
+    while i < d.point {
+        whole = 10 * whole
+        if i < d.count { whole = whole + d.digits[i] }
+        i = i + 1
+    }
+    if d.point < 0 || d.point >= d.count { return whole }
+    let next = d.digits[d.point]
+    if next > 5 || next == 5 && (d.count > d.point + 1 || whole % 2 == 1) { whole = whole + 1 }
+    return whole
+}
+
+fn smaller(a: i64, b: i64) -> i64 {
+    if a < b { return a }
+    return b
+}
+
+// The nearest f64, and infinity if the number is too large.
+fn nearest_fraction(decimal: Decimal) -> f64 {
+    let mut d = decimal
+    if d.count == 0 || d.point < -330 { return 0.0 }
+    if d.point > 310 { return infinity() }
+    // Bring it to at least 0.5 and less than 1. The number is d * 2^power.
+    let mut power = 0
+    while d.point > 0 {
+        let n = smaller(3 * d.point - 2, 50)
+        divide_by_power(mut d, n)
+        power = power + n
+    }
+    while d.point < 0 || d.digits[0] < 5 {
+        let n = smaller(1 - 3 * d.point, 50)
+        if d.point < 0 {
+            multiply_by_power(mut d, n - 1)
+            power = power - (n - 1)
+        } else {
+            multiply_by_power(mut d, 1)
+            power = power - 1
+        }
+    }
+    // An f64 has 53 binary digits, and fewer below 2^-1022.
+    let mut bits = 53
+    if power < -1021 { bits = power + 1074 }
+    if bits < 0 { return 0.0 }
+    multiply_by_power(mut d, smaller(bits, 50))
+    if bits > 50 { multiply_by_power(mut d, bits - 50) }
+    let whole = f64(nearest_whole(d))
+    power = power - bits
+    // In two steps, because one power of two could be too large or too small.
+    return whole * power_of_two(power / 2) * power_of_two(power - power / 2)
+}
+
+struct Parsed { value: f64, good: bool }
+
+// The f64 nearest to digits / 10^places, for up to 18 digits and 22 places. If that is too close to call,
+// the result is not good.
+fn divided(digits: i64, places: i64) -> Parsed {
+    let mut divisor = 1.0
+    let mut i = 0
+    while i < places {
+        divisor = divisor * 10.0
+        i = i + 1
+    }
+    // The digits are exactly high + low.
+    let high = f64(digits)
+    let low = f64(digits - i64(high))
+    let first = high / divisor
+    // first * divisor is exactly product - more: both factors are cut into halves that multiply exactly (Dekker's method).
+    let product = first * divisor
+    let a = 134217729.0 * first
+    let a_high = a - (a - first)
+    let a_low = first - a_high
+    let b = 134217729.0 * divisor
+    let b_high = b - (b - divisor)
+    let b_low = divisor - b_high
+    let more = ((product - a_high * b_high) - a_low * b_high - a_high * b_low) - a_low * b_low
+    // So the result is first + rest, and only rest is rounded, by less than one part in 2^50.
+    let rest = (high - product + more + low) / divisor
+    let margin = size(rest) * power_of_two(-50)
+    let result = first + (rest - margin)
+    return Parsed(value: result, good: result == first + (rest + margin))
+}
+
+// The f64 nearest to digits * 10^power, for digits that are not negative.
+fn scaled(digits: i64, power: i64) -> f64 {
+    // Both numbers are exact here, so there is only one rounding.
+    if digits <= 9007199254740992 && power >= -22 && power <= 22 {
+        let mut factor = 1.0
+        let mut i = 0
+        while i < power || i < -power {
+            factor = factor * 10.0
+            i = i + 1
+        }
+        if power < 0 { return f64(digits) / factor }
+        return f64(digits) * factor
+    }
+    if power < 0 && power >= -22 {
+        let near = divided(digits, -power)
+        if near.good { return near.value }
+    }
+    return nearest_fraction(decimal_of(digits, power))
+}
+
+fn decimal_of(digits: i64, power: i64) -> Decimal {
+    let mut d = empty_decimal()
+    let mut unit = 1000000000000000000
+    d.point = 19 + power
+    while unit > 0 {
+        add_digit(mut d, digits / unit % 10)
+        unit = unit / 10
+    }
+    drop_zeros(mut d)
+    return d
+}
+
+fn is_digit(byte: u8) -> bool { return byte >= u8(48) && byte <= u8(57) }
+
+fn is_blank(byte: u8) -> bool { return byte == u8(32) || byte == u8(9) }
+
+// Reads a number such as 12, -0.5, .5 or 1.5e-7, with spaces around it. The result is the nearest f64.
+// It is not good if there is anything else, or if the number is too large.
+@deny(io, alloc, recursion)
+fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
+    let bad = Parsed(value: 0.0, good: false)
+    if from < 0 || end > bytes.len { return bad }
+    let mut i = from
+    let mut last = end
+    while i < last && is_blank(bytes[i]) { i = i + 1 }
+    while last > i && is_blank(bytes[last - 1]) { last = last - 1 }
+    let mut negative = false
+    if i < last && (bytes[i] == u8(45) || bytes[i] == u8(43)) {
+        negative = bytes[i] == u8(45)
+        i = i + 1
+    }
+    let start = i
+    // The first 18 digits that count, and the power of ten that belongs to them.
+    let mut digits = 0
+    let mut power = 0
+    let mut some = false
+    let mut long = false
+    let mut after_point = false
+    while i < last && (is_digit(bytes[i]) || bytes[i] == u8(46) && !after_point) {
+        if bytes[i] == u8(46) {
+            after_point = true
+        } else {
+            some = true
+            if digits < 100000000000000000 {
+                digits = 10 * digits + i64(bytes[i]) - 48
+                if after_point { power = power - 1 }
+            } else {
+                if bytes[i] != u8(48) { long = true }
+                if !after_point { power = power + 1 }
+            }
+        }
+        i = i + 1
+    }
+    if !some { return bad }
+    let stop = i
+    let mut exponent = 0
+    if i < last && (bytes[i] == u8(101) || bytes[i] == u8(69)) {
+        i = i + 1
+        let mut down = false
+        if i < last && (bytes[i] == u8(45) || bytes[i] == u8(43)) {
+            down = bytes[i] == u8(45)
+            i = i + 1
+        }
+        if i == last { return bad }
+        while i < last && is_digit(bytes[i]) {
+            // A larger one is infinity or 0 for every text that fits into memory.
+            if exponent < 100000000000000 { exponent = 10 * exponent + i64(bytes[i]) - 48 }
+            i = i + 1
+        }
+        if down { exponent = -exponent }
+    }
+    if i < last { return bad }
+    let mut value = 0.0
+    if long {
+        let mut d = empty_decimal()
+        let mut before = true
+        d.point = exponent
+        i = start
+        while i < stop {
+            if bytes[i] == u8(46) {
+                before = false
+            } else {
+                if before { d.point = d.point + 1 }
+                add_digit(mut d, i64(bytes[i]) - 48)
+            }
+            i = i + 1
+        }
+        drop_zeros(mut d)
+        value = nearest_fraction(d)
+    } else if digits > 0 {
+        value = scaled(digits, power + exponent)
+    }
+    if negative { value = -value }
+    return Parsed(value: value, good: size(value) < infinity())
+}
+
+// The digits of a fraction and where the point is: 0.digits * 10^point.
+struct Short { digits: i64, count: i64, point: i64 }
+
+// The fewest digits that give the same f64 when they are read. For x above 0 and below infinity.
+fn shortest(x: f64) -> Short {
+    // x is whole * 2^power, exactly.
+    let mut whole = x
+    let mut power = 0
+    while whole < 4503599627370496.0 {
+        whole = whole * 2.0
+        power = power - 1
+    }
+    while whole >= 9007199254740992.0 {
+        whole = whole / 2.0
+        power = power + 1
+    }
+    let mut exact = decimal_of(i64(whole), 0)
+    while power > 0 {
+        let n = smaller(power, 50)
+        multiply_by_power(mut exact, n)
+        power = power - n
+    }
+    while power < 0 {
+        let n = smaller(-power, 50)
+        divide_by_power(mut exact, n)
+        power = power + n
+    }
+    let point = exact.point
+    let mut count = 1
+    while count < 17 {
+        exact.point = count
+        let digits = nearest_whole(exact)
+        if scaled(digits, point - count) == x { return trimmed(digits, count, point) }
+        count = count + 1
+    }
+    exact.point = 17
+    return trimmed(nearest_whole(exact), 17, point)
+}
+
+// Rounding up can give one digit more, as in 9.9 to 10.
+fn trimmed(digits: i64, count: i64, point: i64) -> Short {
+    let mut s = Short(digits: digits, count: count, point: point)
+    let mut limit = 1
+    let mut i = 0
+    while i < count {
+        limit = 10 * limit
+        i = i + 1
+    }
+    if digits >= limit {
+        s.count = count + 1
+        s.point = point + 1
+    }
+    while s.count > 1 && s.digits % 10 == 0 {
+        s.digits = s.digits / 10
+        s.count = s.count - 1
+    }
+    return s
+}
+
+// Writes a fraction as print does, but a whole number without .0 at the end.
+fn add_fraction(mut text: Text, x: f64) {
+    if x != x {
+        add_bytes(mut text, [u8(110), u8(97), u8(110)], 0, 3)
+        return
+    }
+    if x < 0.0 || 1.0 / x < 0.0 { add_byte(mut text, u8(45)) }
+    if x == 0.0 {
+        add_byte(mut text, u8(48))
+        return
+    }
+    if size(x) == infinity() {
+        add_bytes(mut text, [u8(105), u8(110), u8(102)], 0, 3)
+        return
+    }
+    let s = shortest(size(x))
+    let mut digits = empty_text()
+    add_integer(mut digits, s.digits)
+    let dot = u8(46)
+    let zero = u8(48)
+    if s.point < -3 || s.point > 16 {
+        add_byte(mut text, digits.bytes[0])
+        if s.count > 1 {
+            add_byte(mut text, dot)
+            add_bytes(mut text, digits.bytes, 1, s.count)
+        }
+        add_byte(mut text, u8(101))
+        let mut power = s.point - 1
+        if power < 0 {
+            add_byte(mut text, u8(45))
+            power = -power
+        } else {
+            add_byte(mut text, u8(43))
+        }
+        if power < 10 { add_byte(mut text, zero) }
+        add_integer(mut text, power)
+        return
+    }
+    if s.point <= 0 {
+        add_byte(mut text, zero)
+        add_byte(mut text, dot)
+        let mut i = s.point
+        while i < 0 {
+            add_byte(mut text, zero)
+            i = i + 1
+        }
+        add_bytes(mut text, digits.bytes, 0, s.count)
+        return
+    }
+    add_bytes(mut text, digits.bytes, 0, smaller(s.point, s.count))
+    let mut i = s.count
+    while i < s.point {
+        add_byte(mut text, zero)
+        i = i + 1
+    }
+    if s.point < s.count {
+        add_byte(mut text, dot)
+        add_bytes(mut text, digits.bytes, s.point, s.count)
+    }
+}
