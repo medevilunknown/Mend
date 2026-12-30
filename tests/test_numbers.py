@@ -94,7 +94,7 @@ class Numbers(unittest.TestCase):
                 code = run(main, ('emit-c',)).stdout
                 for level in '-O0', '-O3':
                     exe = str(Path(tmp) / 'program')
-                    subprocess.run([CC, '-std=c11', level, '-w', '-x', 'c', '-', '-o', exe], input=code, text=True, check=True)
+                    subprocess.run([CC, '-std=c11', level, '-w', '-x', 'c', '-', '-o', exe, '-lm'], input=code, text=True, check=True)
                     self.assertEqual(subprocess.check_output([exe], text=True), native.stdout, (name, level))
 
     def test_edges(self):
