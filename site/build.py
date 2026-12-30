@@ -48,7 +48,8 @@ DOCS = {'docs/SCORECARD.md': '/scorecard/', 'docs/SPEC.md': '/mend/docs/',
         'docs/rfcs/0007-fractions.md': '/research/fractions/',
         'docs/rfcs/0008-modules.md': '/research/modules/',
         'docs/rfcs/0009-files-and-arguments.md': '/research/files-and-arguments/',
-        'docs/rfcs/0010-command-and-tests.md': '/research/command-and-tests/'}
+        'docs/rfcs/0010-command-and-tests.md': '/research/command-and-tests/',
+        'docs/rfcs/0011-packages.md': '/research/packages/'}
 # Published before this generator existed. The HTML files stay as they were written.
 OLD_ARTICLES = [
     {'title': 'How Anvil turns a greeting into a program', 'number': '002', 'topic': 'Anvil',
