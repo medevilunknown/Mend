@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from . import syntax as ast
-from .layout import CONVERSIONS, FILE, SCALARS, SQUARE_ROOT, UNIT
+from .layout import CONVERSIONS, ENUM, FILE, SCALARS, SQUARE_ROOT, UNIT
 from .source import SYSTEM, Diagnostic, package
 
 _UNIQUE = re.compile(rf'([A-Za-z_0-9]+)@([0-9]+|{SYSTEM})')
@@ -48,11 +48,12 @@ def reader(source, names):
     def show(match):
         name, number = match.groups()
         return f'{name} of {SYSTEM if number == SYSTEM else source.files[int(number)].name}' if name in several else name
-    return lambda text: _UNIQUE.sub(show, text)
+    kind = re.compile(ENUM + r'(?=[A-Za-z_])')
+    return lambda text: _UNIQUE.sub(show, kind.sub('', text))
 
 
 def declarations(program):
-    return program.externs + program.structs + program.functions
+    return program.externs + program.structs + program.enums + program.functions
 
 
 def names(program):
@@ -141,7 +142,7 @@ class _Resolver:
         target = self.source.target(number, path)
         item = None if target is None else self.wanted(target, path, name)
         found = self.built_in(name) if path == SYSTEM else item and unique(item.name, target)
-        if local in CONVERSIONS or (isinstance(item, ast.Struct) or found == FILE) and (local in SCALARS or local == UNIT):
+        if local in CONVERSIONS or (isinstance(item, (ast.Struct, ast.Enum)) or found == FILE) and (local in SCALARS or local == UNIT):
             self.fail('E0203', span, f'{local} is a built-in type')
             return
         if local == SQUARE_ROOT:
@@ -166,8 +167,8 @@ class _Resolver:
         return SYSTEM_NAMES.get(name.name)
 
     def absent(self, path, name, others):
-        near = _nearest(name.name, others)
-        self.fail('E0502', name.name_span, f'{path} has no function or structure {name.name}' + (f', did you mean {near}?' if near else ''))
+        near = nearest(name.name, others)
+        self.fail('E0502', name.name_span, f'{path} has no function or type {name.name}' + (f', did you mean {near}?' if near else ''))
 
     def wanted(self, target, path, name):
         """The declaration that an import names, or None after reporting that there is none."""
@@ -194,17 +195,21 @@ class _Resolver:
             while isinstance(node, ast.ArrayType):
                 node = node.element
             inside = self.declared[self.number(item)].get(node.name)
-            if isinstance(inside, ast.Struct) and not inside.public and node.name not in seen:
+            if isinstance(inside, (ast.Struct, ast.Enum)) and not inside.public and node.name not in seen:
                 seen.add(node.name)
                 self.fail('E0504', node.span, f'the public {kind} {item.name} mentions {node.name}, which is private',
                           (inside.name_span, 'write pub before it'))
 
     def rename(self):
         for item in declarations(self.program):
-            built_in = item.name in SCALARS or item.name == UNIT if isinstance(item, ast.Struct) else item.name in CONVERSIONS
+            built_in = item.name in SCALARS or item.name == UNIT if isinstance(item, (ast.Struct, ast.Enum)) else item.name in CONVERSIONS
             if not built_in and item.name != SQUARE_ROOT:
                 item.name = unique(item.name, self.number(item))
         for node in self.program.references:
+            if isinstance(node, ast.Field):
+                number = self.number(node)
+                node.owner = self.meanings[number].get(node.owner) or unique(node.owner, number)
+                continue
             if node.name not in (SCALARS if isinstance(node, ast.Type) else (*CONVERSIONS, SQUARE_ROOT)):
                 number = self.number(node)
                 node.name = self.meanings[number].get(node.name) or unique(node.name, number)
@@ -214,7 +219,7 @@ def _public(item):
     return not isinstance(item, ast.Extern) and item.public
 
 
-def _nearest(name, others):
+def nearest(name, others):
     """The name that needs the fewest letters added, removed or replaced, if they are few."""
     best, least = None, max(1, len(name) // 3) + 1
     for other in others:

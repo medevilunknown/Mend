@@ -162,6 +162,37 @@
    "next_action": "Add f32 when a program needs it"
   },
   {
+   "id": "language.enumerations",
+   "description": "Enumerations without fields, and match",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "TESTED",
+   "depends_on": [
+    "language.structures"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "docs/rfcs/0012-enumerations.md",
+    "shared/csv/csv.mend",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
+   ],
+   "limitations": [
+    "Cases have no fields",
+    "A match gives no value",
+    "A test cannot have one as a parameter"
+   ],
+   "remaining": [
+    "Cases with fields",
+    "Cases that own arrays"
+   ],
+   "next_action": "Build cases with fields, step 2 of RFC 0012"
+  },
+  {
    "id": "language.memory",
    "description": "Arrays made while the program runs, with one owner and freed by the compiler",
    "category": "language",

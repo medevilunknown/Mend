@@ -9,7 +9,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 **Next**
 
 2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. Its four steps are done: [`mendlang add`](SPEC.md#packages) copies a package from a folder or a Git repository into a program and stops an update that can do more, and two programs use the package [`csv`](../shared). Nobody else has made or used a package yet.
-3. **Enumerations.** Values that are one of a few cases, and `match`, which has to handle each of them. [RFC 0012](rfcs/0012-enumerations.md) is a draft with open questions.
+3. **Enumerations.** Values that are one of a few cases, and `match`, which has to handle each of them. The first of three steps of [RFC 0012](rfcs/0012-enumerations.md) works: cases without fields, and [`csv`](../shared) uses them. Next are cases with fields, such as a place or nothing.
 
 **Later**
 
@@ -21,7 +21,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 - **A `mendlang` command and tests.** All steps of [RFC 0010](rfcs/0010-command-and-tests.md): `mendlang check`, `run`, `build` and `test`. Tests stand next to the code. One with parameters runs with 1,000 chosen values, and `mendlang test` shows the smallest case that fails, as a test to paste.
 - **Files and arguments** without C code. All steps of [RFC 0009](rfcs/0009-files-and-arguments.md): a program gets its arguments, chooses its exit status, reads and writes standard input and output, and opens files by name. [`wc`, `sort` and `summary`](../apps) have no C left.
 - **Modules.** All steps of [RFC 0008](rfcs/0008-modules.md): `import` and `pub`, a [library](../lib) that is imported by its name, and functions that nobody calls are checked but left out of the program.
-- **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now. Enumerations are still missing.
+- **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now.
 - **Functions for fractions.** [A library in Mend](../lib) with `exp`, `ln`, `tanh`, softmax and tables, next to `sqrt` in the language. It is checked against 60-digit arithmetic, and [`classify`](../apps/classify) trains a small network with it.
 - **Ownership and heap allocation.** All steps of [RFC 0006](rfcs/0006-memory.md). A structure can own arrays, `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program, and [`sort`](../apps/sort) reads input of any size.
 - **Arrays made while the program runs.** `new [n of 0]` has one owner, `move` gives it away, and the compiler frees it. A second check follows every path and rejects a wrong or missing free.

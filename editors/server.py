@@ -17,16 +17,16 @@ import traceback
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from compiler import anvil, checker, effects, modules, parsing, syntax
+from compiler import anvil, checker, effects, layout, modules, parsing, syntax
 from compiler.layout import CONVERSIONS, FILE, SCALARS, UNIT, element_of
 from compiler.lexer import KEYWORDS
 from compiler.source import PACKAGES, SYSTEM, Diagnostic, Source, Span, _read
 
 # Numbers of the protocol.
 PARSE, INVALID, NO_METHOD, PARAMS, INTERNAL, EARLY = -32700, -32600, -32601, -32602, -32603, -32002
-ERROR, FUNCTION, STRUCT, FIELD = 1, 12, 23, 8
+ERROR, FUNCTION, STRUCT, FIELD, ENUM, CASE = 1, 12, 23, 8, 10, 22
 # Kinds of suggestions, which have other numbers.
-CALLED, PART, VARIABLE, FILES, WORD, MADE = 3, 5, 6, 9, 14, 22
+CALLED, PART, VARIABLE, FILES, WORD, MADE, ONE_OF, CHOICE = 3, 5, 6, 9, 14, 22, 13, 20
 CAPABILITIES = {'textDocumentSync': {'openClose': True, 'change': 1}, 'hoverProvider': True, 'definitionProvider': True,
                 'documentSymbolProvider': True, 'completionProvider': {'triggerCharacters': ['.']}}
 
@@ -35,7 +35,7 @@ CAPABILITIES = {'textDocumentSync': {'openClose': True, 'change': 1}, 'hoverProv
 HERE = 'here_'
 ENDINGS = ('', '()', ' = 0', ': 0', ' { }')
 # Words at the start of a statement or a value. The others belong to declarations.
-WORDS = sorted(KEYWORDS - {'fn', 'struct', 'import', 'pub'})
+WORDS = sorted(KEYWORDS - {'fn', 'struct', 'enum', 'import', 'pub'})
 CLOSING = {'(': ')', '[': ']', '{': '}'}
 
 
@@ -191,10 +191,15 @@ class Program:
         found = []
         for item in sorted(modules.declarations(self.tree), key=lambda item: item.span.start):
             if self.source.number(item.span.start) == 0:
-                fields = item.fields if isinstance(item, syntax.Struct) else []
-                found.append({'name': modules.plain(item.name), 'kind': STRUCT if fields else FUNCTION, **self.ranges(item.span, item.name_span),
-                              'children': [{'name': field.name, 'kind': FIELD, 'detail': self.written(field.type.span),
-                                            **self.ranges(field.span, _name(field))} for field in fields]})
+                kind, inside = FUNCTION, []
+                if isinstance(item, syntax.Struct):
+                    kind = STRUCT
+                    inside = [{'name': field.name, 'kind': FIELD, 'detail': self.written(field.type.span),
+                               **self.ranges(field.span, _name(field))} for field in item.fields]
+                elif isinstance(item, syntax.Enum):
+                    kind = ENUM
+                    inside = [{'name': case.name, 'kind': CASE, **self.ranges(case.span, case.span)} for case in item.cases]
+                found.append({'name': modules.plain(item.name), 'kind': kind, **self.ranges(item.span, item.name_span), 'children': inside})
         return found
 
     def ranges(self, whole, name):
@@ -208,7 +213,7 @@ class Program:
         if isinstance(meaning, Span):
             return None
         parts = [_code(self.declaration(meaning))]
-        if isinstance(meaning, (syntax.Function, syntax.Struct, syntax.Extern)):
+        if isinstance(meaning, (syntax.Function, syntax.Struct, syntax.Enum, syntax.Case, syntax.Extern)):
             parts += [self.comment(meaning), self.effects(meaning)]
         return '\n\n'.join(part for part in parts if part)
 
@@ -218,6 +223,9 @@ class Program:
         if isinstance(meaning, checker.Binding):
             word = ('mut ' if meaning.mutable else 'move ' if meaning.taken else '') if meaning.param else 'let mut ' if meaning.mutable else 'let '
             return word + meaning.name + (f': {self.shown(meaning.ty)}' if meaning.ty else '')
+        if isinstance(meaning, syntax.Case):
+            enum = next(enum for enum in self.tree.enums if meaning in enum.cases)
+            return f'{modules.plain(enum.name)}.{meaning.name}'
         end = meaning.body.span.start if isinstance(meaning, syntax.Function) else meaning.span.end
         return self.written(Span(meaning.span.start, end))
 
@@ -226,7 +234,11 @@ class Program:
         names = Names(self.tree)
         for node in names.nodes:
             if isinstance(node, syntax.Field) and node.name == HERE:
-                return self.parts(names, node.base.ty)
+                enum = names.enum(node)
+                return [self.item(case.name, case) for case in enum.cases] if enum else self.parts(names, node.base.ty)
+            if isinstance(node, syntax.Match) and any(arm.name == HERE for arm in node.arms):
+                given = [arm.name for arm in node.arms]
+                return [self.item(case.name, case) for case in names.cases(node) if case.name not in given] + [_word('else')] * (node.otherwise is None)
             if isinstance(node, syntax.Make) and any(init.name == HERE for init in node.fields):
                 given = [init.name for init in node.fields]
                 return [item for item in self.parts(names, node.name) if item['label'] not in given]
@@ -247,9 +259,9 @@ class Program:
 
     def item(self, label, meaning):
         kind = VARIABLE if isinstance(meaning, checker.Binding) else MADE if isinstance(meaning, syntax.Struct) \
-            else PART if isinstance(meaning, syntax.Param) else CALLED
+            else ONE_OF if isinstance(meaning, syntax.Enum) else CHOICE if isinstance(meaning, syntax.Case) else PART if isinstance(meaning, syntax.Param) else CALLED
         found = {'label': label, 'kind': kind, 'detail': self.declaration(meaning)}
-        comment = self.comment(meaning) if kind in (CALLED, MADE) and not isinstance(meaning, str) else ''
+        comment = self.comment(meaning) if kind in (CALLED, MADE, ONE_OF, CHOICE) and not isinstance(meaning, str) else ''
         return {**found, 'documentation': {'kind': 'markdown', 'value': comment}} if comment else found
 
     def parts(self, names, ty):
@@ -271,7 +283,7 @@ class Program:
         return [self.item(name, item) for name, item in found if name not in given]
 
     def types(self, names):
-        return [self.item(name, item) for name, item in names.top() if isinstance(item, syntax.Struct)] \
+        return [self.item(name, item) for name, item in names.top() if isinstance(item, (syntax.Struct, syntax.Enum))] \
             + [_word(name) for name, item in names.top() if item == FILE]
 
     def values(self, names, at):
@@ -324,6 +336,8 @@ def _declared(meaning):
         return None
     if isinstance(meaning, (checker.Binding, Span)):
         return meaning if isinstance(meaning, Span) else meaning.span
+    if isinstance(meaning, syntax.Case):
+        return meaning.span
     return _name(meaning) if isinstance(meaning, syntax.Param) else meaning.name_span
 
 
@@ -427,6 +441,15 @@ class Names:
         struct = self.items.get(struct)
         return next((field for field in struct.fields if field.name == name), None) if isinstance(struct, syntax.Struct) else None
 
+    def enum(self, node):
+        """The enumeration in front of the dot of State.start, or None if it is something else."""
+        found = self.items.get(node.owner) if isinstance(node.base, syntax.Name) and node.base.binding is None else None
+        return found if isinstance(found, syntax.Enum) else None
+
+    def cases(self, match):
+        ty = match.value.ty
+        return self.items[ty[len(layout.ENUM):]].cases if layout.is_enum(ty) else []
+
     def visit(self, node):
         if isinstance(node, syntax.Name):
             self.add(node.span, node.binding)
@@ -436,12 +459,21 @@ class Names:
             self.add(_name(node), node.binding or node)
         elif isinstance(node, syntax.Type):
             self.add(node.span, self.named(node.name))
-        elif isinstance(node, (syntax.Call, syntax.Function, syntax.Struct, syntax.Extern)):
+        elif isinstance(node, (syntax.Call, syntax.Function, syntax.Struct, syntax.Enum, syntax.Extern)):
             self.add(node.name_span, self.named(node.name))
         elif isinstance(node, syntax.Make):
             self.add(node.name_span, self.named(node.name))
             for init in node.fields:
                 self.add(init.name_span, self.field(node.name, init.name))
+        elif isinstance(node, syntax.Case):
+            self.add(node.span, node)
+        elif isinstance(node, syntax.Match):
+            for arm in node.arms:
+                self.add(arm.name_span, next((case for case in self.cases(node) if case.name == arm.name), None))
+        elif isinstance(node, syntax.Field) and self.enum(node):
+            enum = self.enum(node)
+            self.add(node.base.span, enum)
+            self.add(node.name_span, next((case for case in enum.cases if case.name == node.name), None))
         elif isinstance(node, syntax.Field) and node.ty:
             self.add(node.name_span, self.field(node.base.ty, node.name) or PARTS.get(node.name))
         elif isinstance(node, syntax.Import):

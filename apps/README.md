@@ -42,3 +42,19 @@ CC=gcc-15 python3 apps/compare.py 2bba1d595e54 my-results.csv
 The gain with gcc is not a property of packages. The loop over the bytes was written anew, because the package gives back one cell at a time, and gcc makes faster code from it. `wc` and `sort` did not change, and differ by up to 1.1%.
 
 Every run: [clang](results-m2-clang-package.csv), [gcc](results-m2-gcc-package.csv).
+
+## With names for states
+
+The reader in `csv` kept where it is as a number from 0 to 4. Since 31 December 2026 it uses an [enumeration](../docs/SPEC.md#enumerations). Median processor time, measured in the same way against commit `5d05f4de04de`:
+
+| Program | clang 21 before | after | gcc 15.2 before | after |
+| --- | ---: | ---: | ---: | ---: |
+| `summary` | 142.8 ms | 146.0 ms (+2.2%) | 148.9 ms | 148.2 ms (-0.4%) |
+| `wc`, not changed | 144.6 ms | 144.3 ms (-0.2%) | 120.1 ms | 120.0 ms (-0.1%) |
+| `sort`, not changed | 190.2 ms | 178.3 ms (-6.2%) | 185.5 ms | 186.2 ms (+0.4%) |
+
+The machine was not idle. `sort` did not change and still differs by 6.2% in one run, so the 2.2% of `summary` says nothing.
+
+The first version was 15% slower with both compilers. Its `match` added a plain byte to the cell in two places, through a function. The old steps with only the numbers replaced took as long as before, and so does the `match` that adds the byte in one place. So the order of the steps had cost the time, not the enumeration.
+
+Every run: [clang](results-m2-clang-state.csv), [gcc](results-m2-gcc-state.csv). The slower version: [clang](results-m2-clang-state-first.csv), [gcc](results-m2-gcc-state-first.csv).

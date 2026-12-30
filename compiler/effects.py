@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import ir
-from .layout import FILE, measure, measure_all, owned_types, target
+from .layout import ENUM, FILE, measure, measure_all, owned_types, target
 from .modules import OPENING, STANDARD, names, plain, reader
 from .source import Diagnostic
 
@@ -332,8 +332,8 @@ def to_graph(program, module):
     found, silent, reached = summarize(module), unclaimed(module), foreign(module)
     return {'schema': 'anvil-graph/0', 'file': module.source.name, 'functions': [{
         'name': tree.name, **place(tree.name_span), 'body': place(tree.span)['span'],
-        'params': [{'name': slot.name, 'type': slot.ty} for slot in function.slots[:function.params]],
-        'result': function.result,
+        'params': [{'name': param.name, 'type': param.type.ty.replace(ENUM, '')} for param in tree.params],
+        'result': tree.result and tree.result.ty.replace(ENUM, ''),
         'denies': [contract(tree.name, effect) for effect in tree.deny],
         'effects': [{'effect': effect, 'path': [
             {'function': step.function, 'reason': show(_reason(step)), 'bytes': step.bytes, **place(step.item.span)}

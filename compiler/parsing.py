@@ -39,6 +39,7 @@ def parse(source):
         program.references += other.references
         program.externs += other.externs
         program.structs += other.structs
+        program.enums += other.enums
         program.functions += other.functions
     return program
 
@@ -62,7 +63,7 @@ class Parser:
         self.references = []
 
     def refer(self, node):
-        """Remember a node with the name of a type, a function or a structure."""
+        """Remember a node with the name of a type or a function."""
         self.references.append(node)
         return node
 
@@ -96,20 +97,24 @@ class Parser:
         self.fail(f'nesting exceeds {MAX_DEPTH} levels', span, 'E0101')
 
     def program(self):
-        imports, externs, structs, functions = [], [], [], []
+        imports, externs, structs, enums, functions = [], [], [], [], []
         while self.token.kind != 'end':
             if self.token.kind == 'import':
-                if externs or structs or functions:
+                if externs or structs or enums or functions:
                     self.fail('imports stand at the top of a file')
                 imports.append(self.imported())
             elif self.token.kind == 'struct':
                 structs.append(self.struct(self.token, False))
+            elif self.token.kind == 'enum':
+                enums.append(self.enum(self.token, False))
             elif self.token.kind == 'fn':
                 functions.append(self.function(self.token, []))
             elif self.token.kind == 'pub':
                 start = self.token
                 if self.tokens[self.at + 1].kind == 'struct':
                     structs.append(self.struct(start, True))
+                elif self.tokens[self.at + 1].kind == 'enum':
+                    enums.append(self.enum(start, True))
                 else:
                     functions.append(self.function(start, []))
             elif self.at_word('extern'):
@@ -132,8 +137,8 @@ class Parser:
                 else:
                     self.fail('expected deny, assume or test after @')
             else:
-                self.fail('expected fn, struct or extern')
-        return ast.Program(Span(self.start, self.token.span.end), imports, externs, structs, functions, self.source, self.references)
+                self.fail('expected fn, struct, enum or extern')
+        return ast.Program(Span(self.start, self.token.span.end), imports, externs, structs, enums, functions, self.source, self.references)
 
     def test(self, start):
         self.advance()
@@ -202,6 +207,23 @@ class Parser:
             self.fail('a structure needs at least one field')
         fields = self.declarations('}')
         return ast.Struct(_span(start, self.expect('}')), public, name.value, name.span, fields)
+
+    def enum(self, start, public):
+        if public:
+            self.expect('pub')
+        self.expect('enum')
+        name, cases = self.expect('name'), []
+        self.expect('{')
+        if self.token.kind == '}':
+            self.fail('an enumeration needs at least one case')
+        while self.token.kind != '}':
+            case = self.expect('name')
+            cases.append(ast.Case(case.span, case.value))
+            if self.token.kind == '(':
+                self.fail('a case cannot have fields yet')
+            if not self.accept(','):
+                break
+        return ast.Enum(_span(start, self.expect('}')), public, name.value, name.span, cases)
 
     def declarations(self, end):
         """Names with their types, up to a closing token."""
@@ -298,6 +320,8 @@ class Parser:
             return ast.Print(_span(start, self.expect(')')), value)
         if start.kind == 'if':
             return self.conditional()
+        if start.kind == 'match':
+            return self.match()
         if self.accept('while'):
             condition = self.expression()
             body = self.block()
@@ -339,6 +363,31 @@ class Parser:
                 otherwise = self.block()
             last = otherwise
         return ast.If(_span(start, last), condition, then, otherwise)
+
+    def match(self):
+        start = self.expect('match')
+        value = self.expression()
+        self.enter()
+        self.expect('{')
+        arms, otherwise = [], None
+        while self.token.kind not in ('}', 'end'):
+            if self.accept('else'):
+                otherwise = self.block()
+                if self.token.kind != '}':
+                    self.fail('else is the last part of a match')
+                break
+            if self.token.kind != 'name':
+                self.fail('expected the name of a case, else or }')
+            name = self.advance()
+            if self.token.kind == '.':
+                self.fail('in a match, a case is written without its type')
+            if self.token.kind == '(':
+                self.fail('a case cannot have fields yet')
+            body = self.block()
+            arms.append(ast.Arm(_span(name, body), name.value, name.span, body))
+        end = self.expect('}')
+        self.leave()
+        return ast.Match(_span(start, end), value, arms, otherwise)
 
     # Expression methods return (node, tree depth). Operator chains build deep
     # trees without recursion, so nesting alone does not bound later passes.
@@ -404,7 +453,10 @@ class Parser:
                 if self.token.kind != 'name':
                     self.fail('expected the name of a field')
                 name = self.advance()
-                node, depth = ast.Field(_span(node, name), node, name.value, name.span), depth + 1
+                base, node, depth = node, ast.Field(_span(node, name), node, name.value, name.span), depth + 1
+                if isinstance(base, ast.Name):
+                    node.owner = base.name
+                    self.refer(node)
             if depth > MAX_DEPTH:
                 self.too_deep(node.span)
         return node, depth

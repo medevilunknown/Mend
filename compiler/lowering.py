@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, is_composite, owned_by, split_array
+from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, in_ir, is_composite, is_enum, owned_by, split_array
 from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
 from .source import Span
 
@@ -11,7 +11,7 @@ OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '
 
 
 def lower(program):
-    structs = [ir.Struct(s.name, [ir.Slot(f.name, f.type.ty) for f in s.fields]) for s in program.structs]
+    structs = [ir.Struct(s.name, [ir.Slot(f.name, in_ir(f.type.ty)) for f in s.fields]) for s in program.structs]
     # The number and type of each field, by the names of the structure and the field.
     fields = {s.name: {f.name: (n, f.ty) for n, f in enumerate(s.fields)} for s in structs}
     externs = [ir.Extern(e.name, e.header, [ir.passed(p.type.ty) for p in e.params],
@@ -50,11 +50,11 @@ class _Lowerer:
         if self.block:
             self.free(self.full, _end(f.body))
             self.end('return', f.body.span)
-        return ir.Function(f.name, len(f.params), [p.taken for p in f.params], [p.mutable for p in f.params], f.result.ty if f.result else None,
+        return ir.Function(f.name, len(f.params), [p.taken for p in f.params], [p.mutable for p in f.params], in_ir(f.result.ty) if f.result else None,
                            self.slots, self.blocks, f.span, f.test)
 
     def new_slot(self, name, ty):
-        self.slots.append(ir.Slot(name, ty))
+        self.slots.append(ir.Slot(name, in_ir(ty)))
         return len(self.slots) - 1
 
     def bind(self, binding):
@@ -76,7 +76,7 @@ class _Lowerer:
         dst = None
         if ty is not None:
             dst, self.registers = self.registers, self.registers + 1
-        self.block.instructions.append(ir.Instruction(op, ty, dst, tuple(args), imm, span))
+        self.block.instructions.append(ir.Instruction(op, in_ir(ty), dst, tuple(args), imm, span))
         return dst
 
     def free(self, slots, span):
@@ -100,7 +100,7 @@ class _Lowerer:
             self.free({n for n in self.full if n >= first}, _end(block))
 
     def condition(self, node):
-        """A bool, after freeing what was made only for it."""
+        """A value without parts, after freeing what was made only for it."""
         first = len(self.slots)
         value = self.value(node)
         self.free_unnamed(first, node.span)
@@ -150,6 +150,8 @@ class _Lowerer:
             self.operand(node.call)
         elif isinstance(node, ast.If):
             self.conditional(node)
+        elif isinstance(node, ast.Match):
+            self.match(node)
         elif isinstance(node, ast.While):
             head, before = self.new_block(), set(self.full)
             self.end('jump', node.span, targets=[head])
@@ -198,6 +200,32 @@ class _Lowerer:
                 exits.append((self.block, self.full, _end(node)))
         else:
             exits.append((None, before, None))
+        self.join(exits, node, origin)
+
+    def match(self, node):
+        """Compare with one case after the other. The last block needs no comparison, because the checker found every case."""
+        value, before, exits = self.condition(node.value), set(self.full), []
+        blocks = [(arm, arm.body) for arm in node.arms] + ([(None, node.otherwise)] if node.otherwise else [])
+        for arm, body in blocks:
+            other = None
+            if body is not blocks[-1][1]:
+                same = self.emit('eq', arm.name_span, 'bool', [value, self.case(arm.case, arm.name_span)])
+                then, other = self.new_block(), self.new_block()
+                self.end('branch', arm.name_span, [same], [then, other])
+                self.start(then)
+            self.full = set(before)
+            self.statements(body)
+            if self.block:
+                exits.append((self.block, self.full, _end(body)))
+            if other is not None:
+                self.start(other)
+        self.join(exits, node)
+
+    def case(self, number, span):
+        return self.emit('narrow', span, 'u8', [self.emit('const', span, 'i64', imm=number)])
+
+    def join(self, exits, node, origin=None):
+        """Go on after the blocks of a statement. origin is the block before them, if it can go on without any."""
         # The join block exists only when some path reaches it.
         self.block = None
         if exits:
@@ -361,6 +389,8 @@ class _Lowerer:
     def value(self, node):
         if isinstance(node, (ast.Int, ast.Float, ast.Bool, ast.Str)):
             return self.emit('const', node.span, node.ty, imm=node.value)
+        if isinstance(node, ast.Field) and node.case is not None:
+            return self.case(node.case, node.span)
         if isinstance(node, ast.Name):
             return self.emit('load', node.span, node.ty, imm=self.index[node.binding])
         if isinstance(node, ast.Call) and node.name == SQUARE_ROOT:
@@ -400,7 +430,8 @@ class _Lowerer:
     def expect(self, node):
         condition = node.args[0]
         op = OPS.get(condition.op) if isinstance(condition, ast.Binary) else None
-        if op not in ir.ORDERED + ir.EQUALITY:
+        # The numbers of cases would say nothing in a message.
+        if op not in ir.ORDERED + ir.EQUALITY or is_enum(condition.left.ty):
             return self.emit('expect', node.span, args=[self.value(condition)])
         left = self.value(condition.left)
         right = self.value(condition.right)

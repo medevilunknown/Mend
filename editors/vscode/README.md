@@ -6,7 +6,7 @@ For [Mend](https://github.com/medevilunknown/Mend), an experimental systems lang
 - **Hover** shows the type of a name. For a function it shows the declaration, the comment above it and its effects
 - **Go to definition** works across files and into the library
 - **Completion** of variables, functions, fields, types and imports
-- **Outline** of functions and structures
+- **Outline** of functions, structures and enumerations
 - Colours, bracket matching, comment toggling, indentation and a file icon
 
 There is no renaming yet, and the extension does not run your code. For that, use the [`mendlang` command](https://github.com/medevilunknown/Mend#quick-start).

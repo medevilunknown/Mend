@@ -1,6 +1,6 @@
 # Mend language specification
 
-Version 0.1 draft, 2026-12-30. This describes what the pinned [Anvil](https://github.com/medevilunknown/ANVIL) compiler accepts and does. It can change without notice until a release. [Not in the language yet](#not-in-the-language-yet) lists what is missing.
+Version 0.1 draft, 2026-12-31. This describes what the pinned [Anvil](https://github.com/medevilunknown/ANVIL) compiler accepts and does. It can change without notice until a release. [Not in the language yet](#not-in-the-language-yet) lists what is missing.
 
 Every rule here is covered by a program in Anvil's [conformance corpus](https://github.com/medevilunknown/ANVIL/tree/main/tests/conformance).
 
@@ -11,7 +11,7 @@ A source file is UTF-8 and ends in `.mend`. Spaces, tabs, carriage returns and l
 An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:
 
 ```text
-fn let mut print if else while return true false struct new move import pub
+fn let mut print if else while return true false struct new move import pub enum match
 ```
 
 `i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. The same goes for `sqrt`, the [square root](#fractions). `deny` and the names of effects are special only in a [contract](#contracts), `of` only after the length of an [array](#arrays), and `from` and `as` only in an [import](#modules).
@@ -19,11 +19,12 @@ fn let mut print if else while return true false struct new move import pub
 ## Grammar
 
 ```text
-program    = { import } ( foreign | structure | function )*
+program    = { import } ( foreign | structure | enumeration | function )*
 import     = "import" imported { "," imported } "from" ( name | string )
 imported   = name [ "as" name ]
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = [ "pub" ] "struct" name "{" param { "," param } [ "," ] "}"
+enumeration = [ "pub" ] "enum" name "{" name { "," name } [ "," ] "}"
 function   = [ "@" "test" ] [ contract ] [ "pub" ] signature block
 signature  = "fn" name "(" [ marked { "," marked } [ "," ] ] ")" [ "->" type ]
 marked     = [ "mut" | "move" ] param
@@ -38,12 +39,14 @@ statement  = "let" [ "mut" ] name [ ":" type ] "=" given
            | "print" "(" expression ")"
            | call
            | if
+           | match
            | "while" expression block
            | "return" [ given ]
 given      = expression | "move" ( name | place )
 place      = name ( "[" expression "]" | "." name ) { "[" expression "]" | "." name }
 if         = "if" expression block [ "else" ( if | block ) ]
 
+match      = "match" expression "{" { name block } [ "else" block ] "}"
 expression = and { "||" and }
 and        = compare { "&&" compare }
 compare    = sum [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) sum ]
@@ -76,6 +79,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
 | `[T]` | An array of `T` of [any length](#arrays-of-any-length), made with [`new`](#memory-and-owners) |
 | The name of a structure | [Structures](#structures) with one value for each field |
+| The name of an enumeration | One of the cases of the [enumeration](#enumerations) |
 
 There are no implicit conversions. A function without `->` returns nothing, and its call cannot be used as a value.
 
@@ -311,13 +315,44 @@ fn main() {
 }
 ```
 
-This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. A structure and a function cannot share a name, and a structure cannot be called `i64`, `f64`, `u8`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
+This prints `3`. A structure has at least one field, and its field names are all different. It can be used before it is declared. Structures, functions and [enumerations](#enumerations) cannot share a name, and a structure cannot be called `i64`, `f64`, `u8`, `bool`, `str` or `unit`. It cannot contain itself, directly or through other structures and arrays.
 
 `Point(x: 1, y: 2)` makes a value. It gives every field once, by name, in any order. `p.x` is a field, and `p.x = value` changes it if `p` is `let mut`. Fields and elements can be combined, as in `robot.seen[1].x = 5`.
 
 Structures are values like arrays: `let b = a` makes `b` independent, a function can change only what is [lent](#lending) to it, and `==`, `!=` and `print` do not take them.
 
 A type can take up at most 268435456 bytes and can be nested 128 levels deep. For this count an `i64` or `f64` takes 8 bytes, a `u8` or `bool` 1, and a `str` or a field for an array of any length 16. Fields lie in the order written, aligned as in C.
+
+## Enumerations
+
+An enumeration is a type whose values are one of a few named cases:
+
+```rust
+enum Light { red, green, yellow }
+
+fn next(light: Light) -> Light {
+    match light {
+        red { return Light.green }
+        green { return Light.yellow }
+        yellow { return Light.red }
+    }
+}
+
+fn main() {
+    let mut light = Light.red
+    light = next(light)
+    print(light == Light.green)
+}
+```
+
+This prints `true`. `Light.red` is a value, written with its type. In a `match`, a case is written without it.
+
+- **`match` runs the block of the case that the value has.** Every case is there once, in any order. `else { }` at the end stands for all that are left, and there has to be at least one. If every block returns, nothing has to follow the `match`. It gives no value.
+- **`==` and `!=` compare two values of the same enumeration.** There is no order, so `<` is an error.
+- **No number is behind a case.** `i64(Light.red)` and `light = 1` are errors, and `print` does not take one. [`expect`](#tests) says only that the comparison failed.
+- **They are values.** Structures and arrays can have them, functions can take, return and [lend](#lending) them. They cannot be passed to C. A [test](#tests) cannot have a parameter with one yet.
+
+An enumeration has 1 to 256 cases with different names, and a value takes 1 byte. It can be used before it is declared. Its name follows the same rules as that of a structure. If a variable has the same name as an enumeration, `name.part` means the variable. Cases with fields are [planned](rfcs/0012-enumerations.md).
 
 ## Bindings
 
@@ -333,7 +368,7 @@ A binding is visible from the end of its `let` to the end of its block. A name c
 
 ## Functions
 
-A program has one `main`, which returns nothing and can take the [arguments](#arguments-and-exit-status) of the program. Functions can be called before they are defined and can be recursive. In one [file](#modules), no two functions or structures have the same name.
+A program has one `main`, which returns nothing and can take the [arguments](#arguments-and-exit-status) of the program. Functions can be called before they are defined and can be recursive. In one [file](#modules), no two functions, structures or enumerations have the same name.
 
 A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a `return`, or an `if` whose two branches both return. A `while` never counts. A statement after one that always returns is an error.
 
@@ -367,7 +402,7 @@ Lending has no effect of its own in a [contract](#contracts).
 
 ## Modules
 
-A program can have several files. Each one lists the functions and structures that it takes from others:
+A program can have several files. Each one lists the functions, structures and enumerations that it takes from others:
 
 ```rust
 import read_row, Row as Line from "lib/rows.mend"
@@ -397,7 +432,7 @@ fn twice(n: i64) -> i64 {
 
 - Imports stand before everything else in a file. An imported name is used like one that the file declares. `as` gives it another name in this file, and is needed if the name is already used there. An import that nothing uses is allowed.
 - The path is in quotes and ends in `.mend`. It starts at the folder of the file given to the compiler, in every file of the program, uses `/` and has no `..`. Upper and lower case count, also on systems that ignore them.
-- Without `pub`, a function or structure is private to its file. The fields of a public structure are visible wherever a value of it is. A public function or structure cannot mention a private structure of its file. C functions are always private, so a `pub fn` has to call them for others.
+- Without `pub`, a function, structure or enumeration is private to its file. The fields of a public structure are visible wherever a value of it is, and the cases of a public enumeration wherever it is imported. A public function or structure cannot mention a private structure or enumeration of its file. C functions are always private, so a `pub fn` has to call them for others.
 - An import is not passed on: another file cannot take from this one what this one imported.
 - A file is read once, however many files import it. Files cannot import each other in a circle.
 - `main` belongs to the file given to the compiler, and no other file has a function with that name.
@@ -759,7 +794,7 @@ An implementation can offer a build that tests claims. Anvil does with `--test-c
 
 Operands and arguments are evaluated left to right. `&&` and `||` skip the right operand when the left decides the result. The fields of a new structure are evaluated in the order written. In `a[i].x = value`, the place comes first, from left to right and with its index checks, then the value.
 
-Arithmetic takes and returns `i64`, or [`f64`](#fractions). Ordering compares two values of the same number type. `==` and `!=` also compare two `bool` values. Division of whole numbers truncates toward zero, and the remainder has the sign of the dividend.
+Arithmetic takes and returns `i64`, or [`f64`](#fractions). Ordering compares two values of the same number type. `==` and `!=` also compare two `bool` values, or two values of one [enumeration](#enumerations). Division of whole numbers truncates toward zero, and the remainder has the sign of the dividend.
 
 These stop the program with a **trap**:
 
@@ -773,7 +808,7 @@ These stop the program with a **trap**:
 | `read` from a file for writing | `file is not open for reading` |
 | `write` to a file for reading | `file is not open for writing` |
 | `expect` with a comparison that is `false` | `expected LEFT == RIGHT`, with the values and the operator |
-| `expect` with anything else that is `false` | `expectation failed` |
+| `expect` with a comparison of [cases](#enumerations) that is `false`, or with anything else that is `false` | `expectation failed` |
 | `new [n of x]` with `n` below 0 | `negative array length` |
 | `new` when the system refuses the memory | `not enough memory` |
 | `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
@@ -806,22 +841,23 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0100 | Syntax error |
 | E0101 | Nesting limit exceeded |
 | E0200 | Unknown binding |
-| E0201 | Duplicate binding or field |
+| E0201 | Duplicate binding, field or case |
 | E0202 | Unknown function or structure |
-| E0203 | Duplicate function or structure, an imported name that is already used, or a name that belongs to a built-in type or function |
+| E0203 | Duplicate function, structure or enumeration, an imported name that is already used, or a name that belongs to a built-in type or function |
 | E0204 | Missing or invalid `main`, or one in an imported file |
 | E0205 | Unknown type |
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |
-| E0207 | Unknown field |
+| E0207 | Unknown field or case |
 | E0208 | A structure contains itself |
-| E0209 | A [test](#tests) is `main`, or has `pub`, a result, a parameter with `mut` or `move`, or one with a file in it, or something that is not a test calls it |
+| E0209 | A [test](#tests) is `main`, or has `pub`, a result, a parameter with `mut` or `move`, or one with a file or an enumeration in it, or something that is not a test calls it |
+| E0210 | A `match` does not handle every case and has no `else` |
 | E0300 | Type mismatch |
-| E0301 | Wrong number of arguments, or a field is missing or given twice |
-| E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array |
+| E0301 | Wrong number of arguments, a field is missing or given twice, or an enumeration is used like a structure |
+| E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array or to a case |
 | E0303 | A path does not return a value |
-| E0304 | Unreachable statement |
+| E0304 | Unreachable statement, or a case of a `match` that was handled before |
 | E0305 | A literal index is outside the array |
-| E0306 | An array length is not from 1 to 16777216, a type is too large, or a structure owns too many arrays and files |
+| E0306 | An array length is not from 1 to 16777216, a type is too large, a structure owns too many arrays and files, or an enumeration has more than 256 cases |
 | E0307 | `mut` or `move` is missing, not allowed or used with a type that does not have it |
 | E0308 | A variable that is lent or given away is used in another part of the same call or assignment |
 | E0309 | A type that cannot be passed to C or returned from it |
@@ -836,12 +872,12 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
 | E0503 | The imported name is private to its file, or is a test |
-| E0504 | A public function or structure mentions a private structure |
+| E0504 | A public function or structure mentions a private structure or enumeration |
 | E0505 | The library and `packages` both have the imported name |
 | E0506 | A package declares a C function |
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations whose cases have fields, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.
