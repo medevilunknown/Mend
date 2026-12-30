@@ -628,15 +628,16 @@
     "docs/rfcs/0010-command-and-tests.md",
     "mend",
     "tests/test_command.py",
-    "lib/README.md"
+    "lib/README.md",
+    "apps/summary/summary.mend"
    ],
    "limitations": [
-    "Tests with parameters are used only for the library so far"
+    "Tests with parameters are used only in this repository so far"
    ],
    "remaining": [
     "@test(trap), when a library needs it"
    ],
-   "next_action": "Use tests with parameters for the applications"
+   "next_action": "Let people who did not write them try the tests"
   },
   {
    "id": "tools.library",

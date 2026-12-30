@@ -13,6 +13,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 **Mend**
 
 - The [library](https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are) has tests that search for mistakes, and they found three. `size(-0.0)` has no sign now, `largest` gives `nan` wherever the `nan` stands in the list, and `tanh(-x)` is exactly `-tanh(x)`
+- [`wc`, `sort` and `summary`](https://github.com/medevilunknown/Mend/tree/main/apps) have such tests too. They found an average in `summary` that was below the smallest number, for `24.96` three times
 
 **Anvil** · [pull request 54](https://github.com/medevilunknown/ANVIL/pull/54)
 

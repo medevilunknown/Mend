@@ -1,5 +1,5 @@
 // Counts the lines, words and bytes of standard input, like wc.
-import input, read from system
+import expect, input, read from system
 
 struct Counts {
     lines: i64,
@@ -40,4 +40,55 @@ fn main() {
     print(total.lines)
     print(total.words)
     print(total.bytes)
+}
+
+// What is true for every input. mend test looks for some that break it.
+
+fn smaller(a: i64, b: i64) -> i64 {
+    if a < b { return a }
+    return b
+}
+
+// Counts the bytes in two parts, the first one with so many of them.
+fn counted(bytes: [u8], first: i64) -> Counts {
+    let mut total = Counts(lines: 0, words: 0, bytes: 0, in_word: false)
+    let mut block = [65536 of u8(0)]
+    let mut from = 0
+    let mut end = first
+    let mut part = 0
+    while part < 2 {
+        let mut i = from
+        while i < end {
+            block[i - from] = bytes[i]
+            i = i + 1
+        }
+        count(block, end - from, mut total)
+        from = first
+        end = bytes.len
+        part = part + 1
+    }
+    return total
+}
+
+@test fn parts_count_like_the_whole(bytes: [u8], n: u8) {
+    let first = smaller(i64(n), bytes.len)
+    let whole = counted(bytes, 0)
+    let parts = counted(bytes, first)
+    expect(whole.lines == parts.lines)
+    expect(whole.words == parts.words)
+    expect(parts.bytes == bytes.len)
+}
+
+@test fn a_word_ends_at_a_space_or_at_the_end(letters: [bool]) {
+    let mut bytes = new [letters.len of u8(32)]
+    let mut ends = 0
+    let mut i = 0
+    while i < letters.len {
+        if letters[i] {
+            bytes[i] = u8(97)
+            if i + 1 == letters.len || !letters[i + 1] { ends = ends + 1 }
+        }
+        i = i + 1
+    }
+    expect(counted(bytes, 0).words == ends)
 }

@@ -43,7 +43,11 @@ class Column:
         if not self.numbers:
             return [*found, '', '', '', '']
         total = self.total + self.lost if math.isfinite(self.total) else self.total
-        return [*found, *map(text, (total, total / self.numbers, self.smallest, self.largest))]
+        average = total / self.numbers
+        if math.isfinite(total):
+            # The total is rounded, so the average can be just outside of the numbers.
+            average = min(max(average, self.smallest), self.largest)
+        return [*found, *map(text, (total, average, self.smallest, self.largest))]
 
 
 def main():

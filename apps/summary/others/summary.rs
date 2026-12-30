@@ -222,7 +222,13 @@ fn main() {
             continue;
         }
         let total = if column.total.is_finite() { column.total + column.lost } else { column.total };
-        for x in [total, total / column.numbers as f64, column.smallest, column.largest] {
+        let mut average = total / column.numbers as f64;
+        if total.is_finite() {
+            // The total is rounded, so the average can be just outside of the numbers.
+            if average < column.smallest { average = column.smallest }
+            if average > column.largest { average = column.largest }
+        }
+        for x in [total, average, column.smallest, column.largest] {
             out.extend(format!(",{}", fraction(x)).bytes());
         }
         out.push(b'\n');
