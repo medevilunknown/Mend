@@ -624,12 +624,12 @@
     "tests/test_command.py"
    ],
    "limitations": [
-    "Tests have no parameters"
+    "Tests with parameters are measured only on planted mistakes"
    ],
    "remaining": [
-    "Chosen values, seeds and smaller cases"
+    "@test(trap), when a library needs it"
    ],
-   "next_action": "Let mend test choose values from the types of the parameters"
+   "next_action": "Use tests with parameters for the library and record what they find"
   },
   {
    "id": "tools.library",

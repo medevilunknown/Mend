@@ -1,8 +1,8 @@
 # RFC 0010 · The mend command and tests
 
-Status: Draft · Date: 2026-12-30
+Status: Draft, implemented · Date: 2026-12-30
 
-The first two of three [steps](#order-of-work) are done: the `mend` command, and tests with fixed values. Tests with parameters are not built yet. The [first four questions](#open-questions) are decided.
+The three [steps](#order-of-work) are done. The [first four questions](#open-questions) are decided.
 
 ## Problem
 
@@ -96,10 +96,11 @@ fn largest_is_inside(values: [i64]) {
 The test says what has to be true for every array. It runs 1,000 times with different ones. For the function above, the report would be:
 
 ```text
-rows.mend  finds_the_largest   passed
-rows.mend  largest_is_inside   failed
-  trap: expectation failed at 24:5
-  the smallest case found, from seed 1:
+rows.mend  finds_the_largest  passed
+rows.mend  largest_is_inside  failed
+    trap: expectation failed at 27:5
+
+    the smallest case found, from seed 1:
 
     @test
     fn largest_is_inside_again() {
@@ -165,4 +166,4 @@ Each step goes to Anvil first where it changes the compiler, with programs that 
 
 1. **`mend` with `check`, `run` and `build`.** *Done:* the quick start in the README uses it. Tests start it from another folder, through a link and by its name alone.
 2. **`@test`, `expect` and `mend test`** for tests without parameters. *Done:* the examples of this proposal are under test, and a program with tests produces the same C as without them, apart from positions.
-3. **Parameters, seeds and smaller cases.** *Finished when* the search finds `[-1]` in the example above, a set of functions with known mistakes shows how many it finds, and the pasted test fails in the same way.
+3. **Parameters, seeds and smaller cases.** *Done:* the search finds `[-1]` in the example above. It finds the mistakes in all of the [twelve small functions](https://github.com/medevilunknown/ANVIL/blob/main/tests/test_choosing.py) with known ones, and the tests that it writes for them fail too. Ten tests of 1,000 runs took 0.62 to 0.81 seconds in five tries, on an M2 with clang and with compiling. Mistakes that people did not plant are the better measure, and there are no numbers for that yet.

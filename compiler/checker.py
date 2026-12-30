@@ -61,6 +61,8 @@ class Checker:
         self.sizes = {}
         # How many arrays and files each type with a name owns, for those that own any, and which of them own only files.
         self.owned_parts, self.only_files = {FILE: 1}, {FILE}
+        # Every type with a file in it.
+        self.with_file = {FILE}
         self.scopes = []
         self.function = None
         # Reported once: unknown functions and structures in the program, unknown bindings in a function.
@@ -122,7 +124,8 @@ class Checker:
     def test(self, function):
         wrong = ('main cannot be a test' if function.name == 'main' else
                  'a test is private to its file, remove pub' if function.public else
-                 'a test has no parameters yet' if function.params else
+                 'a test takes its parameters without mut or move' if any(p.mutable or p.taken for p in function.params) else
+                 'no value can be chosen for a File' if any(p.type.ty in self.with_file for p in function.params) else
                  'a test returns nothing, use expect to check something' if function.result else None)
         if wrong:
             self.fail('E0209', function.name_span, wrong)
@@ -216,6 +219,8 @@ class Checker:
             self.owned_parts[struct.name] = owned
             if all(ty in self.only_files for ty in types if self.owns(ty)):
                 self.only_files.add(struct.name)
+            if self.with_file.intersection(types):
+                self.with_file.add(struct.name)
         found = measure_struct([field.type.ty for field in struct.fields if field.type.ty], self.sizes)
         return found if self.within_limits(struct.name, found, struct.name_span) else (0, 1, 0)
 

@@ -69,7 +69,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, and a [small library](lib) | Packages |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
-| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mend test` | Tests that choose their own values |
+| [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mend test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |
 | Native executables on macOS and Linux | Windows support, a language server |
 
 [Status](docs/STATUS.md) has the details.
@@ -100,7 +100,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/fcf2951c1ee44e16ded25e621650e28217de2b7eaea34091b0ec307bbce74a53) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/568f7ebff7e3757f380fde2023e75f19df33528de46ecb5d0e2bc1f124666c78) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

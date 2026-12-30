@@ -73,11 +73,13 @@ def check_options(args):
         raise ValueError('--tests and --test-claims do not work together')
     if args.seconds is not None and args.action != 'test':
         raise ValueError('--seconds is only for test')
+    if (args.runs is not None or args.seed is not None) and args.action != 'test':
+        raise ValueError('--runs and --seed are only for test')
     if args.arguments and args.action not in ('run', 'interpret'):
         raise ValueError('arguments after -- are only for run and interpret')
 
 
-def native(module, args, tests=()):
+def native(module, args, tests=(), program=None):
     # Headers can be next to the program or to a C file that comes with it. No path can look like an option.
     folders = [word for path in [args.file, *args.sources] for word in ('-iquote', os.path.join('.', path.parent))]
     files, libs = [os.path.join('.', path) for path in args.sources], ['-l' + lib for lib in args.libs]
@@ -97,7 +99,8 @@ def native(module, args, tests=()):
             raise ValueError(f'{args.cc} did not accept the program. Compare its extern declarations with the headers, '
                              'and check --with and --lib') from None
         if tests:
-            return 0 if testing.run(module, tests, str(output), args.seconds or testing.SECONDS) else 1
+            return 0 if testing.run(module, tests, str(output), args.seconds or testing.SECONDS, testing.RUNS if args.runs is None else args.runs,
+                                    testing.SEED if args.seed is None else args.seed, program) else 1
         if args.action == 'run':
             status = subprocess.run([str(output), *args.arguments]).returncode
             return status if status >= 0 else 128 - status
@@ -181,12 +184,19 @@ def execute(args):
     if args.action == 'emit-c':
         print(emit_c.emit(module, args.test_claims, args.keep_checks, tests), end='')
         return 0
-    return native(module, args, tests)
+    return native(module, args, tests, program)
 
 
 def positive(text):
     value = float(text)
     if not 0 < value < float('inf'):
+        raise ValueError
+    return value
+
+
+def whole(text):
+    value = int(text)
+    if value < 0:
         raise ValueError
     return value
 
@@ -214,6 +224,8 @@ def main():
                         help='keep the checks that are proven unnecessary. The program must behave the same')
     parser.add_argument('--tests', action='store_true', help='for emit-c: the program that runs the tests instead of main')
     parser.add_argument('--seconds', type=positive, metavar='N', help=f'for test: how long each one can take, default {testing.SECONDS}')
+    parser.add_argument('--runs', type=whole, metavar='N', help=f'for test: how often one with parameters runs, default {testing.RUNS}')
+    parser.add_argument('--seed', type=whole, metavar='N', help=f'for test: chooses other values, default {testing.SEED}')
     parser.add_argument('--public', action='store_true',
                         help='for effects: one line for each public function of the file, which needs no main')
     words = sys.argv[1:]

@@ -52,6 +52,8 @@ def main():
                         help='compile this C file into the program. Can be repeated')
     parser.add_argument('--seconds', type=anvil.positive, metavar='N',
                         help=f'for test: how long each one can take, default {testing.SECONDS}')
+    parser.add_argument('--runs', type=anvil.whole, metavar='N', help=f'for test: how often one with parameters runs, default {testing.RUNS}')
+    parser.add_argument('--seed', type=anvil.whole, metavar='N', help=f'for test: chooses other values, default {testing.SEED}')
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
     front, arguments = split(sys.argv[1:])

@@ -142,6 +142,26 @@ class Command(unittest.TestCase):
         self.write('area.mend', program.replace('25', '26'))
         self.assertIn(re.search(r'`(trap: [^`]*)`', section)[1], self.mend('test', 'area.mend')[1])
 
+    def test_a_test_that_searches(self):
+        """The examples in the specification and in RFC 0010, with the reports that are printed there."""
+        section = (ROOT / 'docs/SPEC.md').read_text(encoding='utf8').split('### Tests that search for a mistake\n')[1]
+        program, report = re.search(r'```rust\n(.*?)```.*?```text\n(.*?)```', section, re.S).groups()
+        self.write('rows.mend', program)
+        self.assertEqual(self.mend('test', 'rows.mend'), (1, report, ''))
+        self.assertIn('from seed 4:\n', self.mend('test', '--seed', '4', 'rows.mend')[1])
+        self.write('rows.mend', program.replace('let mut best = 0', 'if values.len == 0 { return 0 }\n    let mut best = values[0]'))
+        self.assertEqual(self.mend('test', '--runs', '20', 'rows.mend'), (0, 'rows.mend  none_is_larger_or_missing  passed  20 runs\n\n1 passed\n', ''))
+        blocks = re.findall(r'```(\w+)\n(.*?)```', (ROOT / 'docs/rfcs/0010-command-and-tests.md').read_text(encoding='utf8'), re.S)
+        largest, example, search = (next(text for kind, text in blocks if kind == 'mend' and start in text)
+                                    for start in ('fn largest(', '@test\nfn finds_the_largest', '@test\nfn largest_is_inside'))
+        report = next(text for kind, text in blocks if kind == 'text' and text.startswith('rows.mend'))
+        contains = ('fn contains(values: [i64], wanted: i64) -> bool {\n    let mut i = 0\n    while i < values.len {\n'
+                    '        if values[i] == wanted { return true }\n        i = i + 1\n    }\n    return false\n}\n')
+        self.write('rows.mend', example + largest + search + contains)
+        status, output, _ = self.mend('test', 'rows.mend')
+        place = re.compile(r' at \d+:')
+        self.assertEqual((status, place.sub(' at N:', output)), (1, place.sub(' at N:', report)))
+
     def test_test_takes_several_files_and_goes_on_after_a_failure(self):
         self.write('good.mend', 'import expect from system\nimport half from "half.mend"\n@test fn four() { expect(half(8) == 4) }\n')
         self.write('half.mend', 'pub fn half(n: i64) -> i64 { return n / 2 }\n@test fn quiet() { print("not shown") }\n')

@@ -276,6 +276,8 @@ area.mend  area_of_a_square  passed
 
 If you change `25` to `26`, the test fails and shows both numbers: `trap: expected 25 == 26 at 9:5`. `run` and `build` leave tests out of the program.
 
+A test can also have parameters, such as `fn area_has_a_sign(width: i64)`. Then `mend test` runs it with 1,000 values of its own and shows the [smallest case that fails](/mend/docs/#tests-that-search-for-a-mistake).
+
 ## Next
 
 Ask the compiler what it sees:
