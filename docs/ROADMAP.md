@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
+2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) is a proposal with open questions.
 
 **Later**
 

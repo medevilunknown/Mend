@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0011 · Packages · Mend and Anvil</title>
+<meta name="description" content="RFC 0011 · Packages, from the Mend repository.">
+<meta property="og:title" content="RFC 0011 · Packages">
+<meta property="og:description" content="RFC 0011 · Packages, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0011-packages">RFC 0011 · Packages</h1>
+<p>Status: Draft, nothing is built · Date: 2026-12-30</p>
+<p>The <a href="#open-questions">first five questions</a> need a decision before work starts.</p>
+<h2 id="problem">Problem</h2>
+<p>A program can use the library that comes with Mend, and its own files. Using Mend code that somebody else wrote means copying it by hand. We tried that with a folder <code>csv</code> of two files, where <code>rows.mend</code> has <code>import is_comma from &quot;bytes.mend&quot;</code>:</p>
+<ul><li><strong>Copied code breaks.</strong> <code>mend check csv/rows.mend</code> accepts it. Copied into the folder of a program, it is rejected, because paths start at the folder of the program:
+
+  ``<code>text
+  app/csv/rows.mend:1:22: error[E0500]: cannot read bytes.mend in the folder of main.mend
+  </code>``
+
+  Every path in the copy has to be changed, and again after each update.</li><li><strong>Nobody knows where a copy came from,</strong> which version it is, or whether somebody changed it.</li><li><strong>A new version can do more than the old one.</strong> We added one line that prints to a function of <code>rows.mend</code>. Its name and types stay the same, so a program that uses it still builds, and now prints. Anvil already sees the difference:
+
+  ``<code>text
+  &lt; cells: arithmetic
+  &gt; cells: io, arithmetic
+  </code>``
+
+  Nothing shows that to the person who updates.</li></ul>
+<h2 id="proposal">Proposal</h2>
+<p>A package is a folder of Mend files. A program has its own copy of each package that it uses, and <code>mend</code> keeps a record of where it came from and what it can do. There is no server, and nothing in a package runs when it is added.</p>
+<pre tabindex="0" data-language="sh"><code>mend add csv ../shared/csv</code></pre>
+<pre tabindex="0" data-language="mend"><code><i class="key">import</i> cells from csv
+
+<i class="key">fn</i> main() { <i class="key">print</i>(cells(<i class="text">"a,b"</i>.bytes)) }</code></pre>
+<h3 id="where-packages-are">Where packages are</h3>
+<pre tabindex="0" data-language="text"><code>main.mend
+packages.json       what was added, written by mend
+packages/csv/       the copy, kept in the repository of the program
+    csv.mend        what "import ... from csv" means
+    bytes.mend</code></pre>
+<ul><li><code>packages</code> is next to the file given to the compiler. The copy belongs to the program, so it builds without a network, and a change to a package shows up in review like any other change.</li><li><code>import cells from csv</code> reads <code>packages/csv/csv.mend</code>. Other files of a package cannot be imported from outside, so <code>csv.mend</code> decides what is offered. As it cannot pass on an import, it declares those functions itself.</li><li>A name without quotes is one of the library first. <code>mend add</code> refuses a name that the library has. If a later Mend has a new library file with the name of a package, the compiler reports an error and does not choose.</li><li>A name has lower-case letters, digits and <code>_</code>, and starts with a letter.</li></ul>
+<h3 id="inside-a-package">Inside a package</h3>
+<ul><li>Paths in quotes start at the folder of the package. This repairs the first problem.</li><li>A package can import the library and other packages. Those have to be in <code>packages</code> of the program too, and <code>mend add</code> says which are missing. A program has one copy of each package, never two versions.</li><li>A package has no <code>main</code>. Its tests stay in it: <code>mend test packages/csv/csv.mend</code> runs them.</li></ul>
+<h3 id="the-record">The record</h3>
+<p><code>packages.json</code> has for each package its name, where it was copied from, a SHA-256 checksum of its files, and the effects of its public functions:</p>
+<pre tabindex="0" data-language="json"><code>{"schema": "mend-packages/0",
+ "packages": {"csv": {"from": "../shared/csv", "sha256": "…", "effects": {"cells": ["arithmetic"]}}}}</code></pre>
+<p><code>mend add csv ../shared/csv</code> for a package that is there already is an update. It compares first:</p>
+<pre tabindex="0" data-language="text"><code>csv: 1 function can do more than before
+  cells: io, through print at rows.mend:6
+Nothing was changed. To accept this: mend add --accept csv ../shared/csv</code></pre>
+<p>It also stops if a public function is gone or has other types, or if somebody changed the copy by hand, because an update would lose that change. An effect that disappears is only reported.</p>
+<p><code>mend packages</code> checks that every copy still has its checksum and effects. It is meant for the tests of a program.</p>
+<h3 id="what-this-does-not-promise">What this does not promise</h3>
+<p>Effects say what code <em>can do</em>, not that it is right. A function with the same effects can still give wrong results, and <a href="/mend/docs/#contracts">effects are coarse</a>: <code>io</code> covers printing a line and deleting the content of a file. A program that needs more certainty puts <code>@deny(io)</code> on its own function, and then the compiler rejects every package below it that breaks this.</p>
+<p>The checksum shows that a copy changed. It does not show who wrote it.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Case</th><th>Hint</th></tr></thead><tbody><tr><td>E0500</td><td>A name without quotes is neither in the library nor in <code>packages</code></td><td>Both folders that were searched, and <code>mend add</code></td></tr><tr><td>E0505</td><td>The library and <code>packages</code> both have the name</td><td>Rename the package</td></tr><tr><td>E0506</td><td>A package declares a C function</td><td>The <a href="#open-questions">question about C</a></td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>To learn:</strong> one command and one folder.</li><li><strong>To store:</strong> each program has its own copy of the source.</li><li><strong>To compile:</strong> imported files are parsed and checked with their tests, as in the library, where both files take <a href="https://github.com/medevilunknown/Mend/blob/main/lib/results-m2-clang-build-time-tests.csv">about 32 ms</a> of a build.</li><li><strong>In the compiler:</strong> a file has to know the folder that its paths start from. Today there is one such folder for the program and one for the library. The Python and Rust compilers, the language server and the playground all find files that way.</li><li><strong>To maintain:</strong> the format of <code>packages.json</code>. Its schema has the number 0 until somebody outside of this repository uses it.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing, but repair the paths.</strong> If paths started at the folder of each file, copies would work. But then one file could have several paths, which <a href="/research/modules/#finding-a-file">RFC 0008</a> avoids, and the other two problems stay.</li><li><strong>A shared folder for all programs,</strong> filled by downloads. It saves space, but a program then depends on something outside of its repository. Go has both: with a <a href="https://go.dev/ref/mod#vendoring"><code>vendor</code> folder</a> it uses neither the network nor its cache.</li><li><strong>Several versions of a package in one program.</strong> Two packages could then need different versions of a third. But <code>Row</code> of one version would not be <code>Row</code> of the other, and errors would have to explain that. One version is easier to understand, and harder to keep up to date.</li><li><strong>Scripts that run when a package is added or built.</strong> Cargo <a href="https://doc.rust-lang.org/cargo/reference/build-scripts.html">compiles and runs <code>build.rs</code></a>, and npm runs <a href="https://docs.npmjs.com/cli/v11/using-npm/scripts"><code>install</code> scripts</a>. They make difficult packages possible, such as those that build a C library. They also run foreign code before anybody has read it. Mend would not have them.</li><li><strong>A server with names for everybody.</strong> It needs accounts, rules for names, and people who react to abuse. There is no package to put on it yet.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>What is the command called?</strong> <a href="/research/command-and-tests/#open-questions">RFC 0010</a> keeps <code>mend</code> until there are packages. Mend.io, which sells security scanners, already has <a href="https://docs.mend.io/platform/latest/download-the-mend-cli">a command with this name</a>. A command that also handles packages would make a mix-up more likely. Suggested: decide now, before anybody depends on it. Keep <code>mend</code> for the language and its files, and rename only the command, for example to <code>mendlang</code>.</li><li><strong>Where do packages live?</strong> Suggested: as copies in the repository of the program. The other choice is a shared folder with downloads.</li><li><strong>How is a package imported?</strong> Suggested: without quotes, like the library, <code>import cells from csv</code>. The other choice shows at each import that the code is from somebody else, <code>import cells from package csv</code>.</li><li><strong>Does an update stop when a function can do more?</strong> Suggested: yes, until the person writes <code>--accept</code>. The other choice is to report it and go on.</li><li><strong>Can a package call C?</strong> Suggested: not at first. What a C function does is only <a href="/mend/docs/#calling-c">claimed</a>, so the list of effects would no longer be something that the compiler knows. The cost is that a package for zlib is not possible.</li><li><strong>Can a package come from the network?</strong> Suggested: later, from a commit of a Git repository, once copying folders works. The record then has the commit as well.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<p>Each step to the compiler goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.</p>
+<ol><li><strong>A folder that paths start from,</strong> for each package. <em>Finished when</em> the folder <code>csv</code> above works in a program without a change to it, in both compilers, the language server and the interpreter.</li><li><strong><code>mend add</code> and <code>packages.json</code>,</strong> for folders on the same computer. <em>Finished when</em> the update with the added <code>print</code> is stopped.</li><li><strong>A first real use.</strong> <code>apps/summary</code> reads CSV itself. <em>Finished when</em> that part is a package which a second program uses too.</li><li><strong>Git repositories,</strong> if question 6 is decided that way.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0011-packages.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
