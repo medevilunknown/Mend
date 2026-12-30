@@ -1,0 +1,140 @@
+// Writes some columns of a CSV file, in the order that the arguments name them.
+import File, errors, is_open, open, output, problem, stop, read, write from system
+import Reader, add_cell, last_cell, new_reader, next_cell from csv
+import Text, add_byte, add_bytes, add_integer, empty_text from text
+
+// Says what is wrong, after the place where it is, and stops the program.
+fn fail(place: Text, reason: str) {
+    let mut text = empty_text()
+    add_string(mut text, "columns: ")
+    add_bytes(mut text, place.bytes, 0, place.used)
+    add_string(mut text, reason)
+    add_byte(mut text, u8(10))
+    let mut to = errors()
+    write(mut to, text.bytes, 0, text.used)
+    stop(u8(1))
+}
+
+fn refuse(reason: str, line: i64) {
+    let mut place = empty_text()
+    add_string(mut place, "line ")
+    add_integer(mut place, line)
+    add_string(mut place, ": ")
+    fail(place, reason)
+}
+
+fn new_place(name: str) -> Text {
+    let mut place = empty_text()
+    add_string(mut place, name)
+    add_string(mut place, ": ")
+    return place
+}
+
+fn add_string(mut text: Text, more: str) { add_bytes(mut text, more.bytes, 0, more.bytes.len) }
+
+// The cells of one line stand one after the other. ends says where each of them stops.
+struct Line { text: Text, ends: [i64], count: i64 }
+
+fn add(mut line: Line, cell: Text) {
+    if line.count == line.ends.len {
+        let mut larger = new [2 * line.count of 0]
+        let mut i = 0
+        while i < line.count {
+            larger[i] = line.ends[i]
+            i = i + 1
+        }
+        line.ends = move larger
+    }
+    add_bytes(mut line.text, cell.bytes, 0, cell.used)
+    line.ends[line.count] = line.text.used
+    line.count = line.count + 1
+}
+
+fn start_of(line: Line, column: i64) -> i64 {
+    if column == 0 { return 0 }
+    return line.ends[column - 1]
+}
+
+fn is_called(line: Line, column: i64, name: [u8]) -> bool {
+    let from = start_of(line, column)
+    if line.ends[column] - from != name.len { return false }
+    let mut i = 0
+    while i < name.len {
+        if line.text.bytes[from + i] != name[i] { return false }
+        i = i + 1
+    }
+    return true
+}
+
+// The number of the first column with this name, or -1.
+fn find(line: Line, name: [u8]) -> i64 {
+    let mut i = 0
+    while i < line.count {
+        if is_called(line, i, name) { return i }
+        i = i + 1
+    }
+    return -1
+}
+
+// The chosen cells of a line. One that the line does not have is empty.
+@deny(io, recursion, copy)
+fn add_line(mut out: Text, line: Line, chosen: [i64]) {
+    let mut i = 0
+    while i < chosen.len {
+        if i > 0 { add_byte(mut out, u8(44)) }
+        let column = chosen[i]
+        if column < line.count { add_cell(mut out, line.text.bytes, start_of(line, column), line.ends[column]) }
+        i = i + 1
+    }
+    // A line with nothing in it would not count as one.
+    if chosen.len == 1 && (out.used == 0 || out.bytes[out.used - 1] == u8(10)) { add_bytes(mut out, "\"\"".bytes, 0, 2) }
+    add_byte(mut out, u8(10))
+}
+
+struct Work { line: Line, columns: i64, chosen: [i64] }
+
+// Takes the cell that the reader is at, and writes the line if it is the last one.
+fn take(mut work: Work, mut out: Text, reader: Reader, arguments: [str]) {
+    if work.columns > 0 && reader.column >= work.columns { refuse("more cells than the first line has", reader.line) }
+    add(mut work.line, reader.cell)
+    if !reader.last { return }
+    if work.columns == 0 {
+        work.columns = work.line.count
+        let mut i = 0
+        while i < work.chosen.len {
+            work.chosen[i] = find(work.line, arguments[i + 1].bytes)
+            if work.chosen[i] < 0 { fail(new_place(arguments[i + 1]), "no column has this name") }
+            i = i + 1
+        }
+    }
+    add_line(mut out, work.line, work.chosen)
+    work.line.count = 0
+    work.line.text.used = 0
+}
+
+fn flush(mut out: Text, mut to: File) {
+    write(mut to, out.bytes, 0, out.used)
+    out.used = 0
+}
+
+fn main(arguments: [str]) {
+    if arguments.len < 2 { fail(empty_text(), "give the name of a file and of one or more columns") }
+    let mut file = open(arguments[0].bytes)
+    if !is_open(file) { fail(new_place(arguments[0]), problem(file)) }
+    let mut to = output()
+    let mut work = Work(line: Line(text: empty_text(), ends: new [16 of 0], count: 0), columns: 0,
+        chosen: new [arguments.len - 1 of 0])
+    let mut out = empty_text()
+    let mut reader = new_reader()
+    let mut bytes = new [65536 of u8(0)]
+    let mut count = read(mut file, mut bytes, 0)
+    while count > 0 {
+        while next_cell(mut reader, bytes, count) { take(mut work, mut out, reader, arguments) }
+        flush(mut out, mut to)
+        count = read(mut file, mut bytes, 0)
+    }
+    if last_cell(mut reader) { take(mut work, mut out, reader, arguments) }
+    flush(mut out, mut to)
+    if reader.problem.bytes.len > 0 { refuse(reader.problem, reader.line) }
+    if work.columns == 0 { fail(new_place(arguments[0]), "there is no table in it") }
+}

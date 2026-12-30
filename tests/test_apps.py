@@ -1,4 +1,6 @@
 """Build the applications in apps/ and compare them with what they should print."""
+import csv
+import io
 import json
 import os
 import random
@@ -23,11 +25,19 @@ def anvil(*args, **options):
 class Rules(unittest.TestCase):
     def test_what_holds_for_every_input(self):
         """The tests in the applications themselves."""
-        files = [str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary')]
+        files = [*(str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary')), str(ROOT / 'shared/csv/csv.mend')]
         done = subprocess.run([str(ROOT / 'mendlang'), 'test', '--cc', CC, *files], capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout[-2000:])
-        for passed in ('2 passed', '3 passed', '4 passed'):
-            self.assertIn(passed, done.stdout)
+        self.assertEqual([line for line in done.stdout.splitlines() if line.endswith(' passed') and line[0].isdigit()],
+                         ['2 passed', '3 passed', '2 passed', '3 passed'])
+
+    def test_packages_are_as_recorded(self):
+        """The copies in the programs are those of shared, so a change there has to be added to each."""
+        for name in 'summary', 'columns':
+            with self.subTest(name):
+                done = subprocess.run([str(ROOT / 'mendlang'), 'packages'], cwd=APPS / name, capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, 'csv is as recorded\n', ''))
+                self.assertEqual((APPS / name / 'packages/csv/csv.mend').read_bytes(), (ROOT / 'shared/csv/csv.mend').read_bytes())
 
 
 class WordCount(unittest.TestCase):
@@ -233,14 +243,61 @@ class Summary(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'summary.mend'
             path.write_text(changed)
+            shutil.copytree(self.folder / 'packages', Path(tmp) / 'packages')
             checked = anvil('check', path)
         self.assertEqual(checked.returncode, 1)
         self.assertIn(b'add_cell denies io', checked.stderr)
 
 
+class Columns(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.folder = Path(tmp.name)
+        built = anvil('build', APPS / 'columns/columns.mend', cwd=tmp.name)
+        if built.returncode:
+            raise AssertionError(built.stderr.decode())
+
+    def run_with(self, data, *names):
+        (self.folder / 't.csv').write_bytes(data)
+        done = subprocess.run(['build/columns', 't.csv', *names], cwd=self.folder, capture_output=True)
+        return done.returncode, done.stdout, done.stderr
+
+    def test_a_small_table(self):
+        self.assertEqual(self.run_with(b'name,age,"home, town"\r\nAsha,31,"Pune ""East"""\n\nRavi', 'home, town', 'name'),
+                         (0, b'"home, town",name\n"Pune ""East""",Asha\n,Ravi\n', b''))
+        # An empty line would not be read as a line again.
+        self.assertEqual(self.run_with(b'a,b\n,1\n', 'a'), (0, b'a\n""\n', b''))
+
+    def test_agrees_with_the_csv_module_of_python(self):
+        rng = random.Random(2)
+        cells = ['', ' ', '1', 'x', 'é', 'a,b', 'say "hi"', 'two\nlines', '\r', '"', ',', 'x' * 70000]
+        for case in range(60):
+            width = rng.randint(1, 20)
+            table = [[f'c{n}' for n in range(width)]] + [[rng.choice(cells[:-1 if case else None]) for _ in range(width)] for _ in range(rng.randint(0, 30))]
+            text = io.StringIO()
+            csv.writer(text, lineterminator=rng.choice(('\n', '\r\n'))).writerows(table)
+            chosen = [rng.randrange(width) for _ in range(rng.randint(1, 5))]
+            with self.subTest(case):
+                status, output, errors = self.run_with(text.getvalue().encode(), *(f'c{n}' for n in chosen))
+                self.assertEqual((status, errors), (0, b''))
+                self.assertEqual(list(csv.reader(io.StringIO(output.decode(), newline=''))), [[row[n] for n in chosen] for row in table])
+
+    def test_errors(self):
+        for data, names, message in ((b'a,b\n1,2\n', ('c',), b'c: no column has this name'), (b'a,b\n1,2,3\n', ('a',), b'line 2: more cells than the first line has'),
+                                     (b'a\n"x\n', ('a',), b'line 2: a quote that is never closed'), (b'\n', ('a',), b't.csv: there is no table in it'),
+                                     (b'a\n', (), b'give the name of a file and of one or more columns')):
+            with self.subTest(message):
+                status, _, errors = self.run_with(data, *names)
+                self.assertEqual((status, errors), (1, b'columns: ' + message + b'\n'))
+        done = subprocess.run(['build/columns', 'gone.csv', 'a'], cwd=self.folder, capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (1, b'columns: gone.csv: does not exist\n'))
+
+
 class WithoutC(unittest.TestCase):
     def test_no_promise_depends_on_c(self):
-        for name in 'wc', 'sort', 'summary':
+        for name in 'wc', 'sort', 'summary', 'columns':
             with self.subTest(name):
                 graph = json.loads(anvil('graph', APPS / name / f'{name}.mend').stdout)
                 results = {promise['result'] for function in graph['functions'] for promise in function['denies']}

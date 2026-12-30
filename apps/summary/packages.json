@@ -1,0 +1,27 @@
+{
+  "schema": "mend-packages/0",
+  "packages": {
+    "csv": {
+      "from": "../../shared/csv",
+      "sha256": "d52c0b51060ad53310b5bd449db9baafe68ef3c02a6ea269be3446223a57fd59",
+      "effects": {
+        "new_reader": [
+          "alloc"
+        ],
+        "next_cell": [
+          "arithmetic",
+          "alloc",
+          "free"
+        ],
+        "last_cell": [
+          "arithmetic"
+        ],
+        "add_cell": [
+          "arithmetic",
+          "alloc",
+          "free"
+        ]
+      }
+    }
+  }
+}

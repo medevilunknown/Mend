@@ -5,6 +5,7 @@
 | [`wc`](wc) | Counts the lines, words and bytes of its input |
 | [`sort`](sort) | Sorts the lines of its input |
 | [`summary`](summary) | Describes each column of a CSV file |
+| [`columns`](columns) | Writes some columns of a CSV file |
 | [`classify`](classify) | Trains a small network |
 | [`zlib`](zlib) | Compresses bytes with a library in C |
 
@@ -28,3 +29,16 @@ Every run: [clang](results-m2-clang-system.csv), [gcc](results-m2-gcc-system.csv
 ```sh
 CC=gcc-15 python3 apps/compare.py 2bba1d595e54 my-results.csv
 ```
+
+## With a package
+
+`summary` had its own code for CSV. On 31 December 2026 that became the package [`csv`](../shared), and `columns` uses it too. Median processor time of `summary`, measured in the same way:
+
+| Compiler | Own code | Package | Change |
+| --- | ---: | ---: | ---: |
+| clang 21 | 139.5 ms | 140.5 ms | +0.7% |
+| gcc 15.2 | 186.7 ms | 147.7 ms | -20.9% |
+
+The gain with gcc is not a property of packages. The loop over the bytes was written anew, because the package gives back one cell at a time, and gcc makes faster code from it. `wc` and `sort` did not change, and differ by up to 1.1%.
+
+Every run: [clang](results-m2-clang-package.csv), [gcc](results-m2-gcc-package.csv).
