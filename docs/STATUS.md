@@ -16,6 +16,7 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
 | `mendlang` command | `check`, `run`, `build` and `test`. [Tests](SPEC.md#tests) are functions marked with `@test`. For a test with parameters, the command [chooses 1,000 values](SPEC.md#tests-that-search-for-a-mistake) and shows the smallest case that fails |
-| Packages, formatter, linter, debugger | Not started |
+| Packages | [First step](SPEC.md#packages): a folder in `packages` that was copied by hand can be imported by name. No command for it yet |
+| Formatter, linter, debugger | Not started |
 
 Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).

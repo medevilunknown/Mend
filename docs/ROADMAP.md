@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design, and its questions are decided. First comes a folder that paths start from for each package.
+2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. The first step is done: a program can import a [folder that was copied](SPEC.md#packages) into it. A command that copies and compares comes next.
 
 **Later**
 

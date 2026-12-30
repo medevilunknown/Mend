@@ -124,6 +124,13 @@ class Server(unittest.TestCase):
     def uri(self, name):
         return (self.folder / name).as_uri()
 
+    def packages(self):
+        """A program in the folder app with two packages. The names of their files repeat."""
+        self.write('app/packages/csv/csv.mend', 'import comma from "rows.mend"\n// How many cells.\npub fn cells(n: i64) -> i64 { return n + comma() }\n')
+        self.write('app/packages/csv/rows.mend', 'pub fn comma() -> i64 { return 1 }\n')
+        self.write('app/packages/table/table.mend', 'import cells from csv\nimport two from "rows.mend"\npub fn wide() -> i64 { return cells(two()) }\n')
+        self.write('app/packages/table/rows.mend', 'pub fn two() -> i64 { return 2 }\n')
+
     def editor(self, **options):
         return Editor(self, self.folder, **options)
 
@@ -270,6 +277,35 @@ class Errors(Server):
         self.assertEqual(editor.errors(uri), [])
         found = editor.at('definition', uri, place(text, 'two', 2))
         self.assertEqual(found['uri'], self.uri('src/tools/two.mend'))
+
+    def test_packages(self):
+        self.packages()
+        text = 'import cells from csv\nimport wide from table\nfn all() -> i64 { return cells(1) + wide() }\n'
+        # A file in a folder of its own finds them next to the program.
+        for name in 'app/main.mend', 'app/deep/more.mend':
+            with self.subTest(name):
+                editor, uri = self.editor(), self.uri(name)
+                editor.open(uri, text)
+                self.assertEqual(editor.errors(uri), [])
+                self.assertEqual(editor.at('definition', uri, place(text, 'cells', 1))['uri'], self.uri('app/packages/csv/csv.mend'))
+                self.assertEqual(editor.at('definition', uri, place(text, 'table'))['uri'], self.uri('app/packages/table/table.mend'))
+                self.assertIn('How many cells.', editor.at('hover', uri, place(text, 'cells', 1))['contents']['value'])
+
+    def test_a_file_of_a_package(self):
+        self.packages()
+        editor, uri = self.editor(), self.uri('app/packages/table/table.mend')
+        text = (self.folder / 'app/packages/table/table.mend').read_text()
+        editor.open(uri, text)
+        self.assertEqual(editor.errors(uri), [])
+        self.assertEqual(editor.at('definition', uri, place(text, 'cells'))['uri'], self.uri('app/packages/csv/csv.mend'))
+        self.assertEqual(editor.at('definition', uri, place(text, 'two'))['uri'], self.uri('app/packages/table/rows.mend'))
+
+    def test_errors_of_a_package_appear_in_its_file(self):
+        self.packages()
+        helper = self.write('app/packages/csv/rows.mend', 'pub fn comma() -> i64 { return true }\n')
+        editor, uri = self.editor(), self.uri('app/main.mend')
+        editor.open(uri, 'import cells from csv\nfn main() { print(cells(1)) }\n')
+        self.assertEqual(self.codes(editor.errors(helper, None)), ['E0300'])
 
     def test_a_file_without_a_path_has_the_library(self):
         editor = self.editor()
@@ -424,10 +460,10 @@ fn main() {
 
     def setUp(self):
         super().setUp()
-        self.running, self.version = self.editor(), 0
+        self.running, self.version, self.name = self.editor(), 0, 'a.mend'
 
     def offered(self, text):
-        uri, at = self.uri('a.mend'), text.index('|')
+        uri, at = self.uri(self.name), text.index('|')
         text, self.version = text.replace('|', ''), self.version + 1
         (self.running.open if self.version == 1 else self.running.change)(uri, text, self.version)
         found = self.running.ask('textDocument/completion', {'textDocument': {'uri': uri}, 'position': position(text, at)})
@@ -492,6 +528,17 @@ fn main() {
         self.assertEqual(set(self.offered('import a from |\n')), {'numbers', 'system', 'text'})
         self.write('b.mend', 'pub fn shown() { }\nfn hidden() { }\n')
         self.assertEqual(set(self.offered('import | from "b.mend"\n')), {'shown'})
+
+    def test_packages(self):
+        self.packages()
+        self.write('app/packages/notes/other.mend', '')
+        self.write('app/deep/b.mend', '')
+        for name in 'app/main.mend', 'app/deep/b.mend', 'app/packages/table/table.mend':
+            with self.subTest(name):
+                self.version, self.name = 0, name
+                own = {'table'} if 'packages' in name else set()
+                self.assertEqual(set(self.offered('import a from |\n')), {'numbers', 'system', 'text', 'csv', 'table'} - own)
+                self.assertEqual(set(self.offered('import | from csv\n')), {'cells'})
 
     def test_places_without_names(self):
         for body in ('// fir|', 'print("fir|")', 'let fir| = 1', 'print(1|)', 'print(1.|)'):

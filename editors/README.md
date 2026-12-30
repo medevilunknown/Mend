@@ -21,7 +21,7 @@ vim.lsp.enable('mend')
 | Errors | Everything `mendlang check` finds, after every change. An error in an imported file appears in that file |
 | Hover | The type of a variable or field. For a function: its declaration, the comment above it and its effects |
 | Go to definition | Across files, and into the [library](../lib) |
-| Completion | The names that can be used at the cursor: variables, functions, fields after a point, types, and what a file or the library has for an `import` |
+| Completion | The names that can be used at the cursor: variables, functions, fields after a point, types, and what a file, the library or a [package](../docs/SPEC.md#packages) has for an `import` |
 | Outline | Functions, tests, and structures with their fields |
 
 It has no renaming, no list of uses and no formatting. While a file has a syntax error, only the errors work, and completion where the error is at the cursor.

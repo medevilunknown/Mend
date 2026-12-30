@@ -9,7 +9,7 @@ import re
 
 from . import syntax as ast
 from .layout import CONVERSIONS, FILE, SCALARS, SQUARE_ROOT, UNIT
-from .source import SYSTEM, Diagnostic
+from .source import SYSTEM, Diagnostic, package
 
 _UNIQUE = re.compile(rf'([A-Za-z_0-9]+)@([0-9]+|{SYSTEM})')
 # What the module system has. Its unique names have the name of the module behind them.
@@ -74,7 +74,6 @@ class _Resolver:
         self.program, self.source = program, program.source
         self.errors, self.unknown = [], set()
         count = len(self.source.files)
-        self.numbers = {file.name: n for n, file in enumerate(self.source.files)}
         # For each file: its imports, the first declaration of each name, and what each name means.
         self.imports = [[] for _ in range(count)]
         self.declared = [{} for _ in range(count)]
@@ -95,12 +94,16 @@ class _Resolver:
             self.meanings[number][item.name] = unique(item.name, number)
             if number and item.name == 'main' and isinstance(item, ast.Function):
                 self.fail('E0204', item.name_span, 'only the first file has a main function, remove this one or give it another name')
+            if number and isinstance(item, ast.Extern) and package(self.source.files[number].name):
+                self.fail('E0506', item.name_span, f'a package cannot call C, so {item.name} cannot be declared here')
         self.circles()
         for number, imports in enumerate(self.imports):
             places = {}
             for item in imports:
-                if item.path not in self.numbers and item.path != SYSTEM:
-                    self.fail('E0500', item.path_span, self.source.missing(item.path))
+                if self.source.clash(number, item.path):
+                    self.fail('E0505', item.path_span, f'{item.path} is in the library and in packages, give the package another name')
+                elif item.path != SYSTEM and self.source.target(number, item.path) is None:
+                    self.fail('E0500', item.path_span, self.source.missing(number, item.path))
                 for name in item.names:
                     self.take(number, item.path, name, places)
         for item in self.program.structs + self.program.functions:
@@ -123,7 +126,7 @@ class _Resolver:
                     opened.pop()
                     stack.pop()
                     continue
-                target = self.numbers.get(item.path)
+                target = self.source.target(number, item.path)
                 if target in opened:
                     circle = [self.source.files[n].name for n in opened[opened.index(target):] + [target]]
                     self.fail('E0501', item.path_span, f'{circle[0]} imports itself' if len(circle) == 2 else
@@ -135,7 +138,7 @@ class _Resolver:
     def take(self, number, path, name, places):
         """Give one imported name its meaning. places has the names imported before it, and where."""
         local, span = (name.alias, name.alias_span) if name.alias else (name.name, name.name_span)
-        target = self.numbers.get(path)
+        target = self.source.target(number, path)
         item = None if target is None else self.wanted(target, path, name)
         found = self.built_in(name) if path == SYSTEM else item and unique(item.name, target)
         if local in CONVERSIONS or (isinstance(item, ast.Struct) or found == FILE) and (local in SCALARS or local == UNIT):

@@ -414,7 +414,26 @@ fn main() {
 }
 ```
 
-This is `lib/numbers.mend`, next to the folder of the compiler. No other folder is searched and nothing is downloaded. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
+This is `lib/numbers.mend`, next to the folder of the compiler. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
+
+### Packages
+
+If the library has no file with the name, it means a package: a folder with Mend files in the folder `packages`, next to the file given to the compiler. Nothing is downloaded.
+
+```text
+main.mend
+packages/csv/csv.mend     what "from csv" means
+packages/csv/bytes.mend
+```
+
+- `import cells from csv` reads `packages/csv/csv.mend`. The other files of the package cannot be imported from outside, and a path in quotes cannot start with `packages/`.
+- Paths in quotes inside a package start at the folder of the package. So a folder that was copied there works without a change to it.
+- A package can import the library and other packages, by name. Those are in the same `packages`. A package inside a package is not found.
+- If the library and `packages` both have a name, importing it is an error. Files of the library never import a package.
+- A package cannot declare [C functions](#calling-c), and has no `main`.
+- A file of a package can also be the one given to the compiler, to check it alone. The packages it imports are then those around it, unless it has a folder `packages` of its own.
+
+Messages and traps name the file from the folder of the program, as in `at packages/csv/bytes.mend:3:5`. Copying a package with a command, and a record of where it came from, are [planned](rfcs/0011-packages.md).
 
 ## Arguments and exit status
 
@@ -589,7 +608,7 @@ fn finds_the_largest() {
 }
 ```
 
-`mendlang test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library run only if the library file is named. No `main` is needed, and it does not run.
+`mendlang test rows.mend` runs the tests in the file and in every file that it imports by path, directly or not. Tests in the library or in a [package](#packages) run only if a file of it is named. No `main` is needed, and it does not run.
 
 - **`expect`** takes a `bool`. If it is `false`, the program stops with a [trap](#evaluation). If the argument is a comparison, the message has both values as `print` shows them, as in `trap: expected 0 == -1 at 14:5`. Both sides are evaluated once. `expect` works in every function, not only in tests, and is never left out. It has none of the [effects](#contracts).
 - **What a test looks like.** It has no result and no `pub`, and is not `main`. A contract comes after `@test`, as in `@test @deny(alloc) fn`. `test` is not a reserved word.
@@ -776,11 +795,13 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
-| E0500 | A file to import cannot be read, its path is not allowed, or a file of the library imports one by path |
+| E0500 | A file to import cannot be found, its path is not allowed, or a file of the library imports one by path |
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
 | E0503 | The imported name is private to its file, or is a test |
 | E0504 | A public function or structure mentions a private structure |
+| E0505 | The library and `packages` both have the imported name |
+| E0506 | A package declares a C function |
 
 ## Not in the language yet
 

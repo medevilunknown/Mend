@@ -15,6 +15,8 @@ class Span(NamedTuple):
 
 # The module that the compiler has itself. No file is read for it.
 SYSTEM = 'system'
+# The folder of the packages of a program, next to its first file.
+PACKAGES = 'packages'
 
 # More would scroll the first ones away. JSON output lists every error.
 MAX_SHOWN = 20
@@ -62,7 +64,7 @@ class Diagnostic(ValueError):
 
 
 class File(NamedTuple):
-    name: str    # as in an import: a path from the folder of the first file, or a name in the library
+    name: str    # a path from the folder of the first file, or a name in the library
     path: str    # for the terminal and for tools, which can open it
     start: int   # offset of its first character
     before: int  # lines in the files before it
@@ -81,6 +83,15 @@ class Source:
         """
         self.name, self.read, self.library = name, read, library
         self.text, self.files, self.lines, self.starts = '', [], [], []
+        self.numbers = {}   # of each file, by its name
+        self.named = {}     # the name of the file for an import without quotes, or None
+        self.clashes = set()
+        self.folder = Path(name).parent
+        # A package that is checked alone finds others around it. Its files have the names that it uses for them.
+        whole = Path(os.path.abspath(self.folder))
+        self.own = whole.name if whole.parent.name == PACKAGES else None
+        self.around = whole.parent.parent
+        self.roots = {}     # the folder that has the folder packages, for each package
         self.add(Path(name).name, data, name)
 
     @classmethod
@@ -88,29 +99,89 @@ class Source:
         """A program on disk. Its other files are found from the folder of the first one."""
         return cls(str(path), path.read_bytes(), _read, library)
 
-    def request(self, name):
-        """Add an imported file, unless it is here already or cannot be read."""
-        if name == SYSTEM:
-            return
-        folder, path = (self.library, name + '.mend') if in_library(name) else (Path(self.name).parent, name)
-        if self.read and folder is not None and all(file.name != name for file in self.files):
-            data = self.read(folder, path)
-            if data is not None:
-                self.add(name, data, str(Path(folder) / path))
+    def request(self, number, path):
+        """Add the file that an import in this file means, unless it is here already or cannot be read."""
+        if not in_library(path):
+            name = self._inside(number) + path
+            self._enter(self._first([(name, self.roots.get(package(name), self.folder), name)]))
+        elif self._of_library(number):
+            if path != SYSTEM:
+                self._enter(self._first([(path, self.library, path + '.mend')]))
+        elif path not in self.named:
+            self.named[path] = self._choose(path)
 
-    def missing(self, name):
+    def _choose(self, name):
+        """Find a name without quotes in the library or in the packages, but not in both."""
+        found = self._first([(name, self.library, name + '.mend')]) if name != SYSTEM else (name, None, None)
+        inside = f'{PACKAGES}/{name}/{name}.mend'
+        places = [(inside, self.folder, inside)]
+        if self.own:
+            places.append((name + '.mend', self.folder, name + '.mend') if name == self.own else (inside, self.around, inside))
+        other = self._first(places)
+        if found and other:
+            self.clashes.add(name)
+            return None
+        return self._enter(found or other)
+
+    def _first(self, places):
+        """The first of these files that is here or can be read: its name, its folder and its bytes."""
+        for name, folder, path in places:
+            if name in self.numbers:
+                return name, folder, None
+            data = self.read(folder, path) if self.read and folder is not None else None
+            if data is not None:
+                return name, folder, (data, str(Path(folder) / path))
+        return None
+
+    def _enter(self, found):
+        """Add what _first found, and return its name."""
+        if not found:
+            return None
+        name, folder, text = found
+        if text:
+            if package(name):
+                self.roots[package(name)] = folder
+            self.add(name, *text)
+        return name
+
+    def _of_library(self, number):
+        """Whether a file is one of the library. The first one never counts as that."""
+        return number > 0 and in_library(self.files[number].name)
+
+    def _inside(self, number):
+        """What the names of the files in the same package start with."""
+        inside = number and package(self.files[number].name)
+        return f'{PACKAGES}/{inside}/' if inside else ''
+
+    def target(self, number, path):
+        """The number of the file that an import in this file means, or None."""
+        if not in_library(path):
+            path = self._inside(number) + path
+        elif not self._of_library(number):
+            path = self.named.get(path)
+        return self.numbers.get(path)
+
+    def clash(self, number, name):
+        """Whether an import in this file could mean the library or a package."""
+        return name in self.clashes and not self._of_library(number)
+
+    def missing(self, number, name):
         """Why an imported file is not here."""
+        first = self.files[0].name
         if not in_library(name):
-            return f'cannot read {name} in the folder of {self.files[0].name}'
-        if self.library is None:
-            return f'cannot import {name}, because there is no library'
-        return f'cannot read {name}.mend in the library folder {self.library}, choose another one with --library'
+            inside = package(self.files[number].name)
+            return f'cannot read {name} in the folder of ' + (f'{PACKAGES}/{inside}/{inside}.mend' if number and inside else first)
+        library = 'there is no library' if self.library is None else f'the library folder {self.library} has no {name}.mend'
+        if self._of_library(number):
+            return f'cannot find {name}: {library}'
+        return f'cannot find {name}: {library}, and the folder of {first} has no {PACKAGES}/{name}/{name}.mend'
 
     def add(self, name, data, path=None):
         """Put a file behind the others."""
         if self.files:
             self.text += '\n'
         start = len(self.text)
+        self.numbers.setdefault(name, len(self.files))
         self.files.append(File(name, path or name, start, len(self.lines)))
         self.starts.append(start)
         try:
@@ -195,6 +266,11 @@ class Source:
 def in_library(name):
     """Whether an import means a file of the library. The paths of all others end in .mend."""
     return not name.endswith('.mend')
+
+
+def package(name):
+    """The package that a file belongs to, from the name of the file, or None."""
+    return name.split('/')[1] if name.startswith(PACKAGES + '/') else None
 
 
 def _read(folder, name):

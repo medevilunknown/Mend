@@ -6,7 +6,7 @@ import sys
 
 from . import syntax as ast
 from .lexer import INT_MAX, tokenize
-from .source import Diagnostic, Span, in_library
+from .source import PACKAGES, Diagnostic, Span, in_library
 
 # Bounds recursion here and in every later pass over the tree.
 MAX_DEPTH = 128
@@ -27,12 +27,12 @@ def parse(source):
     """The declarations of all files, as one program. Files that are imported are added to the source."""
     programs = []
     while len(programs) < len(source.files):
-        programs.append(Parser(source, len(programs)).program())
-        importer = source.files[len(programs) - 1]
+        number = len(programs)
+        programs.append(Parser(source, number).program())
         for item in programs[-1].imports:
-            if importer.start and in_library(importer.name) and not in_library(item.path):
+            if number and in_library(source.files[number].name) and not in_library(item.path):
                 raise Diagnostic(source, 'E0500', item.path_span, 'a file of the library can only import others of the library, by name')
-            source.request(item.path)
+            source.request(number, item.path)
     program, *others = programs
     for other in others:
         program.imports += other.imports
@@ -166,6 +166,8 @@ class Parser:
         path = self.advance()
         if path.kind == 'string' and not (_HEADER.fullmatch(path.value) and path.value.endswith('.mend')):
             self.fail('a file to import is a relative path such as rows.mend, without ..', path.span, 'E0500')
+        if path.kind == 'string' and path.value.startswith(PACKAGES + '/'):
+            self.fail('import a package by its name, without quotes. Its other files are its own', path.span, 'E0500')
         return ast.Import(_span(start, path), names, path.value, path.span)
 
     def at_word(self, word):
