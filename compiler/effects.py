@@ -11,7 +11,7 @@ copy        copies an array or a structure that exists already, also with new. M
             value, passing it to a function, giving it away and reading a part are not copies
 alloc       makes an array with new, also if it has no elements. Nothing else asks the
             system for memory: print has a fixed buffer, and the stack is not counted
-free        frees an array, because the variable that owns it ends or gets another one
+free        frees an array, because the variable or field that owns it ends or gets another one
 
 unknown     calls C, which can do anything, and the program does not claim that it
             has none of the effects above. This cannot be denied
@@ -43,7 +43,7 @@ class Step:
     copies: bool = False
     bytes: Optional[int] = None     # the size of a copy, unless it is known only while the program runs
     rebuilt: bool = False           # a copy only because the new value uses the one it replaces
-    ends: Optional[str] = None      # the variable that owned what is freed, or ir.UNNAMED
+    ends: Optional[str] = None      # what owned the freed arrays, such as text or text.bytes, or ir.UNNAMED
 
 
 def path(step):
@@ -58,8 +58,7 @@ def summarize(module):
     circle = _circles(graph.calls, graph.callers)
     sizes = measure_all({s.name: [field.ty for field in s.fields] for s in module.structs})
     copies = {at: copy for f in module.functions for at, copy in _copies(f, sizes).items()}
-    ends = {id(i): (False, None, False, f.slots[i.imm].name)
-            for f in module.functions for b in f.blocks for i in b.instructions if i.op == 'free'}
+    ends = {at: (False, None, False, name) for f in module.functions for at, name in _ends(f, module.structs).items()}
     details = {'copy': copies, 'free': ends}
     open_ended = {e.name for e in module.externs if set(EFFECTS) - set(e.assumes)}
     causes = {
@@ -68,7 +67,7 @@ def summarize(module):
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
         'copy': lambda name, item: id(item) in copies,
         'alloc': lambda name, item: item.op in ('new', 'clone'),
-        'free': lambda name, item: item.op == 'free',
+        'free': lambda name, item: item.op in ('free', 'drop'),
         UNKNOWN: lambda name, item: item.op == 'foreign' and item.imm in open_ended,
     }
     found = {f.name: {} for f in module.functions}
@@ -141,6 +140,22 @@ def _copies(function, sizes):
         elif item.op == 'clone' and viewed.get(item.args[0]) not in unnamed:
             fixed = viewed.get(item.args[0])
             found[id(item)] = True, None if fixed is None else measure(target(types[fixed]), sizes)[0]
+    return found
+
+
+def _ends(function, structs):
+    """The instructions that free something, by id, each with the name of what owned it, such as text.bytes."""
+    fields, names, found = {s.name: s.fields for s in structs}, {}, {}
+    types = {i.dst: i.ty for b in function.blocks for i in b.instructions if i.dst is not None}
+    for item in (i for b in function.blocks for i in b.instructions):
+        if item.op == 'address':
+            names[item.dst] = function.slots[item.imm].name
+        elif item.op == 'part' and target(types[item.args[0]]) in fields and item.args[0] in names:
+            names[item.dst] = f'{names[item.args[0]]}.{fields[target(types[item.args[0]])][item.imm].name}'
+        elif item.op == 'free':
+            found[id(item)] = function.slots[item.imm].name
+        elif item.op == 'drop':
+            found[id(item)] = names[item.args[0]]
     return found
 
 

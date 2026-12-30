@@ -19,7 +19,12 @@ An array made with new has one owner: a register, or a slot of a type without a 
 new      makes an array of so many elements with one value. An array or structure is given by reference
 clone    makes a copy of the array of any length that a register refers to
 store    gives an array to an empty slot, and take gives the array of a slot to a register
-free     frees the array of a slot
+free     frees the array of a slot, or every array of the structure in it
+
+A structure that owns arrays is never copied. A reference to it says where it is, also for a function that takes it.
+put      gives an array to an empty field, given by its number
+drop     frees every array in what a register refers to, which then is empty
+move     moves the structure of the second reference to the first, which is empty. Then the second one is
 
 A call that gives a structure or an array with a fixed length takes the place for it as an extra last argument.
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
@@ -35,7 +40,7 @@ from typing import Any, List, Optional
 
 from . import ownership
 from .source import Source, Span
-from .layout import SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, split_array, target
+from .layout import SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, owned_by, owned_parts, split_array, target
 
 # The name of a slot for a value that has none in the source.
 UNNAMED = '[]'
@@ -83,7 +88,8 @@ class Slot:
 class Function:
     name: str
     params: int             # the first slots hold the arguments
-    takes: List[bool]       # for each parameter, whether the function owns the array it is given
+    takes: List[bool]       # for each parameter, whether the function owns what it is given
+    lends: List[bool]       # for each parameter, whether the function can change what it is given
     result: Optional[str]
     slots: List[Slot]
     blocks: List[Block]
@@ -126,16 +132,18 @@ def validate(module):
     if len({**functions, **externs}) != len(module.functions) + len(module.externs):
         raise InvalidIR('function defined twice')
     structs = {s.name: s.fields for s in module.structs}
+    owning = owned_by({name: [field.ty for field in fields] for name, fields in structs.items()})
     for function in module.functions:
-        _Validator(function, functions, externs, structs).run()
-        problem = ownership.problem(function)
+        _Validator(function, functions, externs, structs, owning).run()
+        problem = ownership.problem(function, functions, owning)
         if problem:
             raise InvalidIR(f'{function.name} {problem}')
 
 
 class _Validator:
-    def __init__(self, function, functions, externs, structs):
+    def __init__(self, function, functions, externs, structs, owning):
         self.function, self.functions, self.externs, self.structs = function, functions, externs, structs
+        self.owning = owning
         self.types = {}
 
     def fail(self, index, message):
@@ -158,8 +166,10 @@ class _Validator:
             for target in block.terminator.targets:
                 if not 0 <= target < len(f.blocks):
                     self.fail(n, f'unknown block b{target}')
-        if len(f.takes) != f.params or any(taken and not any_length(s.ty) for taken, s in zip(f.takes, f.slots)):
-            raise InvalidIR(f'{f.name}: takes something other than an array of any length')
+        if len(f.takes) != f.params or any(taken and not owned_parts(s.ty, self.owning) for taken, s in zip(f.takes, f.slots)):
+            raise InvalidIR(f'{f.name}: takes something that owns no array')
+        if len(f.lends) != f.params or any(lent and not is_composite(s.ty) for lent, s in zip(f.lends, f.slots)):
+            raise InvalidIR(f'{f.name}: lends something without parts')
         available = self.available()
         for n, block in enumerate(f.blocks):
             defined = set(available[n])
@@ -212,7 +222,7 @@ class _Validator:
 
     def owner(self, n, item):
         ty = self.slot(n, item.imm)
-        if not ownership.owns(self.function, item.imm):
+        if not ownership.owns(self.function, item.imm, self.owning) or item.op != 'free' and not any_length(ty):
             self.fail(n, f'{item.op} of ${item.imm}, which owns nothing')
         return ty
 
@@ -244,6 +254,16 @@ class _Validator:
         elif op == 'free':
             self.owner(n, item)
             wanted, result = [], None
+        elif op == 'put':
+            base = self.referred(n, op, args)
+            ty = self.part(n, base, item.imm)
+            if not any_length(ty):
+                self.fail(n, f'put of {ty}')
+            wanted, result = [args[0], ty], None
+        elif op == 'drop':
+            if not owned_parts(self.referred(n, op, args), self.owning):
+                self.fail(n, f'drop of {target(args[0])}')
+            wanted, result = args[:1], None
         elif op == 'new':
             if not any_length(item.ty):
                 self.fail(n, f'new of {item.ty}')
@@ -279,10 +299,10 @@ class _Validator:
             if ty not in SCALARS:
                 self.fail(n, f'{op} of {ty}')
             wanted, result = ([args[0]], ty) if op == 'read' else ([args[0], ty], None)
-        elif op == 'copy':
+        elif op in ('copy', 'move'):
             ty = self.referred(n, op, args)
-            if not in_place(ty):
-                self.fail(n, f'copy of {target(args[0])}')
+            if not in_place(ty) or (op == 'move') != bool(owned_parts(ty, self.owning)):
+                self.fail(n, f'{op} of {target(args[0])}')
             wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:
             wanted, result = ['i64', 'i64'], 'i64'
@@ -311,7 +331,7 @@ class _Validator:
             callee = self.functions.get(item.imm)
             if callee is None:
                 self.fail(n, f'unknown function {item.imm}')
-            wanted = [s.ty if taken else passed(s.ty) for s, taken in zip(callee.slots, callee.takes)]
+            wanted = [s.ty if taken and any_length(s.ty) else passed(s.ty) for s, taken in zip(callee.slots, callee.takes)]
             result = callee.result
             if in_place(result):
                 wanted, result = wanted + [passed(result)], None
@@ -364,7 +384,7 @@ def to_text(module):
     for s in module.structs:
         lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
-        params = ', '.join('move ' * taken + f'${n} {s.name}: {s.ty}' for n, (s, taken) in enumerate(zip(f.slots, f.takes)))
+        params = ', '.join('move ' * taken + 'mut ' * lent + f'${n} {s.name}: {s.ty}' for n, (s, taken, lent) in enumerate(zip(f.slots, f.takes, f.lends)))
         lines.append(f'fn {f.name}({params}) -> {f.result or "unit"} {{')
         for n, slot in enumerate(f.slots[f.params:], f.params):
             lines.append(f'  slot ${n} {slot.name}: {slot.ty}')
@@ -392,7 +412,7 @@ def to_json(module):
                 for e in module.externs],
             'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
             'functions': [{
-        'name': f.name, 'params': f.params, 'takes': f.takes, 'result': f.result, 'span': span(f.span),
+        'name': f.name, 'params': f.params, 'takes': f.takes, 'lends': f.lends, 'result': f.result, 'span': span(f.span),
         'slots': named(f.slots),
         'blocks': [{
             'instructions': [{

@@ -2,6 +2,8 @@
 
 Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and the name
 of a structure. [i64] is an array of any length, for a variable, a parameter or a result.
+A structure can have a field of type [i64], and then owns the array: it is given away and
+freed as a whole. No array has elements that own something.
 In the IR a register can also refer to a value of some type, which is written &i64
 or &[8 of i64]. &[i64] is an address together with a length. A register of type [i64]
 is the same, and owns the array: it was made with new and has to be freed once.
@@ -17,6 +19,10 @@ UNIT = 'unit'
 CONVERSIONS = {'i64': ('u8', 'f64'), 'f64': ('i64',), 'u8': ('i64',)}
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
+# An array of any length is an address and a length. Its elements are elsewhere.
+VIEW = (16, 8)
+# How many arrays of any length one structure can own, those of the structures inside it included.
+MOST_OWNED = 256
 
 
 def hexadecimal(value):
@@ -67,6 +73,28 @@ def in_place(ty):
     return is_composite(ty) and not any_length(ty)
 
 
+def owned_parts(ty, structs):
+    """The ways to the arrays that a value owns, each as the numbers of fields. structs has them for each structure."""
+    return ((),) if any_length(ty) else structs.get(ty, ())
+
+
+def owned_by(fields):
+    """The same for every structure that owns something, given the types of the fields of each."""
+    found = {}
+
+    def visit(name):
+        found[name] = ()
+        for ty in fields[name]:
+            if ty in fields and ty not in found:
+                visit(ty)
+        found[name] = tuple((n, *way) for n, ty in enumerate(fields[name]) for way in owned_parts(ty, found))
+
+    for name in fields:
+        if name not in found:
+            visit(name)
+    return {name: ways for name, ways in found.items() if ways}
+
+
 def target(ty):
     """The type of the value that a register refers to, or None."""
     return ty[1:] if ty and ty[0] == '&' else None
@@ -78,6 +106,8 @@ def measure(ty, structs):
         return (*SCALARS[ty], 0)
     if ty in structs:
         return structs[ty]
+    if any_length(ty):
+        return (*VIEW, 0)
     length, element = split_array(ty)
     size, align, depth = measure(element, structs)
     return length * size, align, depth + 1

@@ -10,6 +10,15 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 38](https://github.com/medevilunknown/ANVIL/pull/38)
+
+- [Structures that own arrays](/mend/docs/#structures-that-own-arrays): a field can be an array of any length, as in `struct Text { bytes: [u8], used: i64 }`. The structure is given away and freed as a whole, and a new array for the field frees the old one. This is the last step of the [memory proposal](/research/memory/)
+- A function that is lent such a structure could free an array while its caller uses an element. The compiler rejects that
+
+**Mend**
+
+- [`sort`](https://github.com/medevilunknown/Mend/tree/main/apps/sort) sorts the lines of an input of any size, compared with C, Rust and Python
+
 **Anvil** · [pull request 37](https://github.com/medevilunknown/ANVIL/pull/37)
 
 - [`@deny(alloc)`](/mend/docs/#contracts): a promise that a function never makes an array with `new`, itself or through anything it calls. The error shows the way to the hidden allocation. `free` is an effect of its own. This is the fourth step of the [memory proposal](/research/memory/)

@@ -69,6 +69,61 @@ class WordCount(unittest.TestCase):
             return anvil('check', path)
 
 
+class Sort(unittest.TestCase):
+    folder = APPS / 'sort'
+
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        built = anvil('build', cls.folder / 'sort.mend', '--with', cls.folder / 'bytes.c', cwd=tmp.name)
+        if built.returncode:
+            raise AssertionError(built.stderr.decode())
+        c = Path(tmp.name) / 'c'
+        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/sort.c'), str(cls.folder / 'bytes.c'), '-o', str(c)], check=True)
+        cls.programs = {'Mend': [str(Path(tmp.name) / 'build/sort')], 'C': [str(c)],
+                        'Python': [sys.executable, str(cls.folder / 'others/sort.py')]}
+
+    def test_sorts_like_the_sort_of_the_system(self):
+        rng = random.Random(1)
+        words = [bytes(rng.choices(b'ab \t\x01\xff', k=rng.randrange(4))) for _ in range(5000)]
+        inputs = [b'', b'\n', b'a', b'b\na', b'b\na\n', b'\n\nb\n\na', b'ab\na\nabc\na\n', b'a\x01\na\n', b'\xff\n\x01\na\n',
+                  b'\n'.join(words), b'\n'.join(words[:1025]) + b'\n', b'\n'.join(sorted(words, reverse=True)),
+                  # Exactly full before the last line feed, and grown several times.
+                  b'b\n' + b'a' * 65534, b'b\n' + b'a' * 65533 + b'\n', bytes(rng.choices(b'ab\n', k=1_000_000))]
+        for data in inputs:
+            lines = data.split(b'\n')
+            expected = b''.join(line + b'\n' for line in sorted(lines if lines[-1] else lines[:-1]))
+            for name, command in {**self.programs, 'system': ['sort']}.items():
+                with self.subTest(name, data=data[:20], size=len(data)):
+                    done = subprocess.run(command, input=data, capture_output=True, env={**os.environ, 'LC_ALL': 'C'})
+                    self.assertEqual((done.returncode, done.stderr), (0, b''))
+                    self.assertTrue(done.stdout == expected, 'wrong order')
+
+    def test_an_input_that_cannot_be_read_is_an_error(self):
+        folder = os.open(self.folder, os.O_RDONLY)
+        try:
+            done = subprocess.run(self.programs['Mend'], stdin=folder, capture_output=True)
+        finally:
+            os.close(folder)
+        self.assertEqual((done.returncode, done.stdout), (1, b''))
+        self.assertIn(b'sort: ', done.stderr)
+
+    def test_the_claims_hold_and_a_hidden_allocation_is_refused(self):
+        done = anvil('run', self.folder / 'sort.mend', '--with', self.folder / 'bytes.c', '--test-claims', input=b'b\na\n')
+        self.assertEqual((done.returncode, done.stdout), (0, b'a\nb\n'), done.stderr.decode())
+        self.assertIn(b'no io held in 2 calls', done.stderr)
+        source = (self.folder / 'sort.mend').read_text()
+        changed = source.replace('    let mut i = start[a]\n', '    let copy = new bytes\n    let mut i = start[a]\n')
+        self.assertNotEqual(changed, source)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'sort.mend'
+            path.write_text(changed)
+            checked = anvil('check', path)
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn(b'after denies alloc', checked.stderr)
+
+
 class Zlib(unittest.TestCase):
     def test_round_trip(self):
         found = subprocess.run([CC, '-x', 'c', '-', '-lz', '-o', os.devnull], capture_output=True,

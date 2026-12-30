@@ -63,7 +63,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | --- | --- |
 | Functions, recursion, `if`, `while`, `return` | Enumerations |
 | `let` for fixed values, `let mut` for changing ones | Lists, trees, and references that can be kept |
-| [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside structures |
+| [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
 | `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | Modules, packages, a standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
@@ -81,6 +81,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [What does one hidden copy cost?](experiments/004) | Little with clang, which removes it. 20 times the run time with gcc, in a program made to show it | [Every run](experiments/004/results-m2.csv) |
 | [What does changing in place save?](experiments/005) | A million changes to a board of 1,000 numbers: 1.4 ms when it is lent, 327 ms when a copy is returned. Made to show it | [Every run](experiments/005/results-m2.csv) |
 | [How fast is a small real program?](apps/wc) | `wc` in Mend takes 4.9 times as long as C with clang, about as long with gcc, and half as long as Python | Every run with [clang](apps/wc/results-m2-clang-bytes.csv) and [gcc](apps/wc/results-m2-gcc-bytes.csv) |
+| [Can Mend handle input of any size?](apps/sort) | `sort` in Mend takes 1.4 times as long as C with the same steps, nearly all of it for checks with clang. Rust's library sort takes less than half as long as Mend | Every run with [clang](apps/sort/results-m2-clang.csv) and [gcc](apps/sort/results-m2-gcc.csv) |
 | [Can Mend learn from text?](experiments/006) | A model that counts pairs of bytes predicts familiar text well and unfamiliar text badly. A mixture that adapts does better on unfamiliar text. Not a neural network | Results with [clang](experiments/006/results-m2-clang.json) and [gcc](experiments/006/results-m2-gcc.json) |
 | [Can Mend train a neural network?](experiments/007) | A small one, with 33 weights. It gets 1,911 of 2,000 unseen points right, a straight line 1,215. Its slopes agree with a second implementation | Results with [clang](experiments/007/results-m2-clang.json) and [gcc](experiments/007/results-m2-gcc.json) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
@@ -95,7 +96,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/0574cb70ed96c8e1e9a4b3a9907651292111c76afa04845199548a6225697e33) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8c245eaeac4ddf5a0399c1716f534056fba4d4085259d903867445346798aeec) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

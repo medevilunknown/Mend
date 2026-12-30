@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from . import ranges
 from .ir import FRACTIONS
-from .layout import any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, split_array, target
+from .layout import any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
 
 TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
@@ -520,7 +520,7 @@ def _sizes(structs):
         stack.append(root)
         while stack:
             name = stack[-1]
-            inside = [ty for ty in (innermost(field.ty) for field in structs[name]) if is_composite(ty) and ty not in sizes]
+            inside = [ty for ty in (innermost(field.ty) for field in structs[name]) if in_place(ty) and ty not in sizes]
             if inside:
                 stack += inside
                 continue
@@ -533,6 +533,21 @@ def _array_bytes(f, sizes):
     """The stack that the arrays and structures of a function need. Those it is given are in its caller."""
     values = [slot.ty for slot in f.slots[f.params:] if in_place(slot.ty)]
     return sum((measure(ty, sizes)[0] + 15) // 16 * 16 for ty in values)
+
+
+def _free(value, ty, structs):
+    """Free all that a value owns. It is an array of any length, or the address of a structure."""
+    if any_length(ty):
+        return f'free({value}.item)'
+    calls = []
+    for way in owned_parts(ty, owned_by({name: [field.ty for field in fields] for name, fields in structs.items()})):
+        names, inner = [], ty
+        for number in way:
+            field = structs[inner][number]
+            names.append('mend_' + field.name)
+            inner = field.ty
+        calls.append(f'free({value}->{".".join(names)}.item)')
+    return ';\n  '.join(calls)
 
 
 def _literal(value):
@@ -695,10 +710,15 @@ def _instruction(item, f, types, source, structs, unneeded):
         length, element = split_array(target(types[item.args[0]]))
         value = '*' * is_composite(element) + args[1]
         return f'for (size_t i = 0; i < {length}; i++) {args[0]}->item[i] = {value}'
-    if item.op == 'copy':
+    if item.op in ('copy', 'move'):
         return f'*{args[0]} = *{args[1]}'
     if item.op == 'free':
-        return f'free(s{item.imm}.item)'
+        value = f's{item.imm}'
+        return _free(value if any_length(f.slots[item.imm].ty) else f'(&{value})' if item.imm >= f.params else value, f.slots[item.imm].ty, structs)
+    if item.op == 'drop':
+        return _free(args[0], target(types[item.args[0]]), structs)
+    if item.op == 'put':
+        return f'{args[0]}->mend_{structs[target(types[item.args[0]])][item.imm].name} = {args[1]}'
     if item.op in ('new', 'clone'):
         element, made = any_length(item.ty), f'r{item.dst}'
         size, value = (args[0], '*' * is_composite(element) + args[1]) if item.op == 'new' else (args[0] + '.size', args[0] + '.item[i]')
@@ -722,7 +742,7 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = args[0] + '.size'
     elif item.op == 'part':
         ty = target(types[item.args[0]])
-        value = f'&{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
+        value = '&' * (not any_length(target(item.ty))) + f'{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
     elif item.op == 'read':
         value = '*' + args[0]
     elif item.op == 'result':
