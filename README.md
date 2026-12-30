@@ -84,7 +84,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Can Mend handle input of any size?](apps/sort) | `sort` in Mend takes 1.4 times as long as C with the same steps, nearly all of it for checks with clang. Rust's library sort takes less than half as long as Mend | Every run with [clang](apps/sort/results-m2-clang.csv) and [gcc](apps/sort/results-m2-gcc.csv) |
 | [Can Mend learn from text?](experiments/006) | A model that counts pairs of bytes predicts familiar text well and unfamiliar text badly. A mixture that adapts does better on unfamiliar text. Not a neural network | Results with [clang](experiments/006/results-m2-clang.json) and [gcc](experiments/006/results-m2-gcc.json) |
 | [Can Mend train a neural network?](experiments/007) | A small one, with 33 weights. It gets 1,911 of 2,000 unseen points right, a straight line 1,215. Its slopes agree with a second implementation | Results with [clang](experiments/007/results-m2-clang.json) and [gcc](experiments/007/results-m2-gcc.json) |
-| [Can Mend calculate the same digits everywhere?](lib) | `exp`, `ln`, `tanh` and a square root in Mend are within 3 steps of the exact result, and give the same digits with every compiler tested. They are 6 to 31 times slower than C's, and the square root more | [Accuracy tests](tests/test_numbers.py), times with [clang](lib/results-m2-clang.csv) and [gcc](lib/results-m2-gcc.csv) |
+| [Can Mend calculate the same digits everywhere?](lib) | `exp`, `ln` and `tanh` in Mend are within 3 steps of the exact result, and give the same digits with every compiler tested. They are 6 to 30 times slower than C's. `sqrt` is one instruction and always the closest number | [Accuracy tests](tests/test_numbers.py), times with [clang](lib/results-m2-clang-sqrt.csv) and [gcc](lib/results-m2-gcc-sqrt.csv) |
 | [What does an overflow check cost?](docs/BENCHMARKS.md) | About 30% in two small loops, nothing measurable in a third. Mend runs about as fast as C with the same checks | [Every run](bench/results/2026-12-27-m2.csv) |
 | [How does Mend compare with C, Rust, Python and Blood?](docs/SCORECARD.md) | Speed close to checked C and Rust, and it stops at four common mistakes. It has a very small library and no packages. Blood was only read about, not run | [Every run](bench/results/2026-12-28-m2-languages.csv) |
 
@@ -97,7 +97,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8c245eaeac4ddf5a0399c1716f534056fba4d4085259d903867445346798aeec) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/604d58cb3f81df7a54d41f8391a40aa699bb237617c0b7a54e437608f8dc9eb6) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

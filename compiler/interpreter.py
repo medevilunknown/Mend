@@ -10,7 +10,7 @@ import sys
 import threading
 
 from . import syntax as ast
-from .layout import CONVERSIONS, any_length, owned_by
+from .layout import CONVERSIONS, SQUARE_ROOT, any_length, owned_by
 
 MAX_CALLS = 1000
 MAX_LENGTH = 2 ** 27
@@ -247,6 +247,8 @@ class Interpreter:
             return node.value
         if isinstance(node, ast.Name):
             return self.alive(env[node.binding])
+        if isinstance(node, ast.Call) and node.name == SQUARE_ROOT:
+            return _square_root(self.value(node.args[0], env))
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             value = self.value(node.args[0], env)
             if node.name == 'u8' and not 0 <= value <= 255:
@@ -335,6 +337,11 @@ def decimal(value):
         return '%.*f' % (max(digits - power, 1), value)
     text = '%.*e' % (digits, value)
     return text if digits else text.replace('e', '.0e')
+
+
+def _square_root(x):
+    """Like C, which has nan where Python stops."""
+    return math.nan if x < 0 else math.sqrt(x)
 
 
 def _divide(a, b):

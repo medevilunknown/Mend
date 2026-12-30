@@ -153,14 +153,13 @@
    ],
    "limitations": [
     "No f32",
-    "The functions in lib/numbers.mend are 6 to 31 times slower than those of C, and the square root more",
+    "The functions in lib/numbers.mend are 6 to 30 times slower than those of C",
     "Slopes for training are written by hand"
    ],
    "remaining": [
-    "f32",
-    "A fast square root in the language"
+    "f32"
    ],
-   "next_action": "Add the square root to the language, question 3 of RFC 0007"
+   "next_action": "Add f32 when a program needs it"
   },
   {
    "id": "language.memory",

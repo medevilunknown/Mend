@@ -70,6 +70,8 @@ def native(module, args):
     # Headers can be next to the program or to a C file that comes with it. No path can look like an option.
     folders = [word for path in [args.file, *args.sources] for word in ('-iquote', os.path.join('.', path.parent))]
     files, libs = [os.path.join('.', path) for path in args.sources], ['-l' + lib for lib in args.libs]
+    if emit_c.needs_math(module) and 'm' not in args.libs:
+        libs.append('-lm')
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / 'program'
         try:

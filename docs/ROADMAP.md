@@ -18,7 +18,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Done**
 
-- **Functions for fractions.** [A library in Mend](../lib) with a square root, `exp`, `ln`, `tanh`, softmax and tables. It is checked against 60-digit arithmetic, and [`classify`](../apps/classify) trains a small network with it.
+- **Functions for fractions.** [A library in Mend](../lib) with `exp`, `ln`, `tanh`, softmax and tables, next to `sqrt` in the language. It is checked against 60-digit arithmetic, and [`classify`](../apps/classify) trains a small network with it.
 - **Ownership and heap allocation.** All steps of [RFC 0006](rfcs/0006-memory.md). A structure can own arrays, `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program, and [`sort`](../apps/sort) reads input of any size.
 - **Arrays made while the program runs.** `new [n of 0]` has one owner, `move` gives it away, and the compiler frees it. A second check follows every path and rejects a wrong or missing free.
 - **Fractions.** `f64`, as in [RFC 0007](rfcs/0007-fractions.md), with the same digits on every computer.

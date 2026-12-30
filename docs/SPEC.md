@@ -14,7 +14,7 @@ An identifier starts with an ASCII letter or underscore and continues with ASCII
 fn let mut print if else while return true false struct new move
 ```
 
-`i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
+`i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. The same goes for `sqrt`, the [square root](#fractions). `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
 
 ## Grammar
 
@@ -121,6 +121,7 @@ This prints `7.5`, `2` and `0.30000000000000004`.
 
 - `f64(n)` makes a fraction from an `i64`. It rounds to the nearest one, and halfway to the one whose last bit is 0. Up to 9007199254740992 nothing is lost.
 - `i64(x)` cuts off everything after the point, so `i64(-2.9)` is `-2`. It stops the program if the result does not fit, and also for `nan`.
+- `sqrt(x)` is the fraction closest to the exact square root of a fraction. It is `nan` for a negative number, and `sqrt(-0.0)` is `-0.0`. It never stops the program.
 - `+`, `-`, `*`, `/` and `-x` work on fractions. A fraction and a whole number cannot be mixed, so write `x * 2.0`. There is no `%`.
 - Each step is rounded on its own, to the nearest `f64`. An implementation must not combine steps or use more digits in between, so the result is the same on every computer.
 - Arithmetic on fractions never stops the program. A result that is too large is `inf` or `-inf`, and so is a number divided by zero. `0.0 / 0.0` is `nan`.
@@ -470,7 +471,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0200 | Unknown binding |
 | E0201 | Duplicate binding or field |
 | E0202 | Unknown function or structure |
-| E0203 | Duplicate function or structure, or a name that belongs to a built-in type |
+| E0203 | Duplicate function or structure, or a name that belongs to a built-in type or function |
 | E0204 | Missing or invalid `main` |
 | E0205 | Unknown type |
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |

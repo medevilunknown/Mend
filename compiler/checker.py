@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 
@@ -69,6 +69,9 @@ class Checker:
             kind = 'structure' if isinstance(item, ast.Struct) else 'function'
             if item.name in CONVERSIONS or kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
                 self.fail('E0203', item.name_span, f'{item.name} is a built-in type')
+                continue
+            if item.name == SQUARE_ROOT:
+                self.fail('E0203', item.name_span, f'{item.name} is a built-in function')
                 continue
             earlier = first.setdefault(item.name, item)
             self.names[item.name] = item if earlier is item else None
@@ -566,9 +569,9 @@ class Checker:
         return self.unsized(element_of(ty), node.span)
 
     def convert(self, node):
-        """Check u8(n), f64(n), i64(b) or i64(x)."""
+        """Check u8(n), f64(n), i64(b), i64(x) or sqrt(x)."""
         for arg in node.args[:1]:
-            self.require(arg, *CONVERSIONS[node.name])
+            self.require(arg, *CONVERSIONS.get(node.name, ('f64',)))
             if isinstance(arg, ast.Lend):
                 self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
             elif node.name == 'u8' and isinstance(arg, ast.Int) and not 0 <= arg.value <= 255:
@@ -577,10 +580,10 @@ class Checker:
             self.fail('E0301', node.name_span, f'{node.name} takes one value, found {len(node.args)}')
             for arg in node.args[1:]:
                 self.expression(arg)
-        return node.name
+        return 'f64' if node.name == SQUARE_ROOT else node.name
 
     def call(self, node):
-        if node.name in CONVERSIONS:
+        if node.name in CONVERSIONS or node.name == SQUARE_ROOT:
             return self.convert(node)
         function = self.declared(node, 'function')
         found = len(node.args)
