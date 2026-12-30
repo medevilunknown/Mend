@@ -2,7 +2,7 @@
 
 Status: Draft, implemented · Date: 2026-12-30
 
-The three [steps](#order-of-work) are done. The [first four questions](#open-questions) are decided.
+The three [steps](#order-of-work) are done. The [first four questions](#open-questions) are decided. The first was decided again in [RFC 0011](0011-packages.md#open-questions): the command will be called `mendlang`.
 
 ## Problem
 

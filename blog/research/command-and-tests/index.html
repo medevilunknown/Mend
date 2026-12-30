@@ -19,7 +19,7 @@
 <main id="content" class="document">
 <h1 id="rfc-0010-the-mend-command-and-tests">RFC 0010 · The mend command and tests</h1>
 <p>Status: Draft, implemented · Date: 2026-12-30</p>
-<p>The three <a href="#order-of-work">steps</a> are done. The <a href="#open-questions">first four questions</a> are decided.</p>
+<p>The three <a href="#order-of-work">steps</a> are done. The <a href="#open-questions">first four questions</a> are decided. The first was decided again in <a href="/research/packages/#open-questions">RFC 0011</a>: the command will be called <code>mendlang</code>.</p>
 <h2 id="problem">Problem</h2>
 <p><em>This describes Mend before the first step.</em> Starting and testing a Mend program is harder than writing one:</p>
 <ul><li><strong>The command is long.</strong> <code>python3 compiler/anvil.py run examples/main.mend</code> only works in the folder of this repository. From anywhere else it needs the full path.</li><li><strong>A test needs its own <code>main</code>.</strong> It prints something, and another program has to compare that with what should have come. The tests of <a href="https://github.com/medevilunknown/Mend/blob/main/lib"><code>lib</code></a> are 341 lines of Python for that reason. Someone who only knows Mend cannot test a function.</li><li><strong>Private functions cannot be tested</strong> from another file, because only <code>pub</code> functions can be imported.</li><li><strong>Examples miss cases.</strong> This function looks right, and gives the right answer for <code>[1, 5, 3]</code>:</li></ul>
