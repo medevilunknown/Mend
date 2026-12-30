@@ -30,10 +30,12 @@ class Token(NamedTuple):
     span: Span
 
 
-def tokenize(source):
-    text, at, tokens = source.text, 0, []
-    while at < len(text):
-        match = _TOKEN.match(text, at)
+def tokenize(source, number=0):
+    """The tokens of one file."""
+    text, tokens = source.text, []
+    at, end = source.extent(number)
+    while at < end:
+        match = _TOKEN.match(text, at, end)
         if not match:
             message = 'Mend has no semicolons, remove it' if text[at] == ';' else 'unexpected character'
             raise Diagnostic(source, 'E0001', Span(at, at + 1), message)

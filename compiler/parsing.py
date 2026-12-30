@@ -24,7 +24,13 @@ _HEADER = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_+.-]*(/[A-Za-z0-9_][A-Za-z0-9_+.-]
 
 
 def parse(source):
-    return Parser(source).program()
+    """The declarations of all files, as one program."""
+    program, *others = [Parser(source, number).program() for number in range(len(source.files))]
+    for other in others:
+        program.externs += other.externs
+        program.structs += other.structs
+        program.functions += other.functions
+    return program
 
 
 def _span(first, last):
@@ -36,9 +42,10 @@ def _show(kind):
 
 
 class Parser:
-    def __init__(self, source):
+    def __init__(self, source, number):
         self.source = source
-        self.tokens = tokenize(source)
+        self.start = source.starts[number]
+        self.tokens = tokenize(source, number)
         self.at = 0
         self.token = self.tokens[0]
         self.nesting = 0
@@ -99,7 +106,7 @@ class Parser:
                     self.fail('expected deny or assume after @')
             else:
                 self.fail('expected fn, struct or extern')
-        return ast.Program(Span(0, self.token.span.end), externs, structs, functions, self.source)
+        return ast.Program(Span(self.start, self.token.span.end), externs, structs, functions, self.source)
 
     def at_word(self, word):
         """Whether a word follows that is special only here, and a name everywhere else."""

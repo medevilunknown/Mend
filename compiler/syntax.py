@@ -314,4 +314,4 @@ def to_json(program):
             return out
         return hexadecimal(value) if isinstance(value, float) else value
 
-    return {'schema': 'anvil-ast/0', **convert(program)}
+    return {'schema': 'anvil-ast/0', **program.source.parts(), **convert(program)}

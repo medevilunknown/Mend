@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-Nothing in this proposal is built yet. The [open questions](#open-questions) come first, then the code.
+The first of the [four steps](#order-of-work) is done: positions can name their file. There is no `import` yet. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -79,7 +79,7 @@ Names in the generated C get the number of their file, as in `mend_1_size`. The 
 
 ### Messages
 
-Every position names its file. The example above becomes `summary.mend:74`. In JSON, each error and each note gets a `file` of its own, because one run can find errors in several files, and an error can point to a declaration in another. A trap in an imported file prints `at text.mend:12:5`. In the first file it stays `at 12:5`.
+Every position names its file. The example above becomes `summary.mend:74`. In JSON, an error or a note in another file than the first has a `file` of its own, because one run can find errors in several files, and an error can point to a declaration in another. A trap in an imported file prints `at text.mend:12:5`. In the first file it stays `at 12:5`.
 
 ### Effects at the boundary
 
@@ -117,7 +117,7 @@ The [roadmap](../ROADMAP.md) wants the effects of public functions written down.
 
 ## Open questions
 
-The first three decide how every program looks. The proposal above follows the suggestion in each.
+The first three decide how every program looks. They were decided on 30 December 2026, as suggested. For the last two, the proposal follows the suggestion until a program shows that it is wrong.
 
 1. **How is an imported function called?** Suggested: by its own name, `add_byte(...)`, with the names listed at the top. The other choice is `text.add_byte(...)`.
 2. **What can other files see?** Suggested: only what is marked `pub`. The other choice is everything.
@@ -129,7 +129,7 @@ The first three decide how every program looks. The proposal above follows the s
 
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
-1. **Positions know their file.** *Finished when* errors, notes, JSON and traps can name any file, and the output for one file is unchanged.
+1. **Positions know their file.** *Done:* errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.
 2. **`import` with a path, and `pub`.** *Finished when* a program of three files runs, each error above has a test, and both compilers agree.
 3. **The library.** *Finished when* `apps/summary` and `apps/classify` build without `cat`, and their results are the same.
 4. **Functions that nobody calls are left out of the C.** *Finished when* importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.

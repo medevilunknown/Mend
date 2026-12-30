@@ -369,7 +369,7 @@ def to_text(module):
     lines = []
 
     def add(text, span, effects=()):
-        where = '%d:%d' % module.source.position(span.start)
+        where = module.source.at(span.start)
         suffix = ' effects: ' + ', '.join(effects) if effects else ''
         lines.append(f'    {text:<36} ; {where}{suffix}')
 
@@ -409,7 +409,7 @@ def to_json(module):
     def named(slots):
         return [{'name': s.name, 'type': s.ty} for s in slots]
 
-    return {'schema': 'anvil-ir/0', 'externs': [
+    return {'schema': 'anvil-ir/0', **module.source.parts(), 'externs': [
                 {'name': e.name, 'header': e.header, 'params': e.params, 'result': e.result,
                  'lends': e.lends, 'assumes': e.assumes, 'span': span(e.span)}
                 for e in module.externs],
