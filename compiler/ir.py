@@ -31,6 +31,10 @@ A call that gives a structure or an array with a fixed length takes the place fo
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
 round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
 fadd, fsub, fmul, fdiv, fneg and fsqrt work on f64 and never stop the program.
+standard writes a file that is open from the start to an empty place: input, output or errors by its number, 0, 1 or 2
+read_file reads from a file into an array of bytes from an index on, and gives how many there were. 0 is the end
+write_file writes the bytes of an array from an index up to another one, after what was printed
+A File is owned like an array. For it, and for a structure with one, free and drop also close the file.
 stop ends the program with a status, after what was printed. Nothing after it runs.
 foreign calls a C function. Nothing is known about what that does.
 """
@@ -42,7 +46,7 @@ from typing import Any, List, Optional
 
 from . import ownership
 from .source import Source, Span
-from .layout import SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, owned_by, owned_parts, split_array, target
+from .layout import FILE, SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, owned_by, owned_parts, split_array, target
 
 # The name of a slot for a value that has none in the source.
 UNNAMED = '[]'
@@ -51,7 +55,8 @@ FRACTIONS = ('fadd', 'fsub', 'fmul', 'fdiv')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'stop': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
+# Closing a file is not included either, because it depends on the type.
+EFFECTS = {'print': ('io',), 'stop': ('io',), 'standard': ('io',), 'read_file': ('io', 'trap'), 'write_file': ('io', 'trap'), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
            'truncate': ('trap',), 'new': ('trap',), 'clone': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
@@ -340,6 +345,14 @@ class _Validator:
             wanted, result = ['i64'], 'i64'
         elif op == 'not':
             wanted, result = ['bool'], 'bool'
+        elif op == 'standard':
+            if item.imm not in (0, 1, 2):
+                self.fail(n, f'standard file {item.imm}')
+            wanted, result = ['&' + FILE], None
+        elif op == 'read_file':
+            wanted, result = ['&' + FILE, '&[u8]', 'i64'], 'i64'
+        elif op == 'write_file':
+            wanted, result = ['&' + FILE, '&[u8]', 'i64', 'i64'], None
         elif op == 'stop':
             wanted, result = ['u8'], None
         elif op == 'print':

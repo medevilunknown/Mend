@@ -241,16 +241,17 @@
    "evidence": [
     "docs/SPEC.md",
     "docs/rfcs/0009-files-and-arguments.md",
-    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_arguments.py"
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_arguments.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_streams.py",
+    "tests/test_apps.py"
    ],
    "limitations": [
-    "Reading, writing and opening files needs C code"
+    "Opening files by name needs C code"
    ],
    "remaining": [
-    "Standard input and output as files",
     "Opening and creating files"
    ],
-   "next_action": "Build the second step of RFC 0009"
+   "next_action": "Build the third step of RFC 0009"
   },
   {
    "id": "language.concurrency",

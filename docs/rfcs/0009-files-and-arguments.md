@@ -2,11 +2,11 @@
 
 Status: Draft · Date: 2026-12-30
 
-The first of three [steps](#order-of-work) is done: arguments and `stop`. The [specification](../SPEC.md#arguments-and-exit-status) has the rules. Files are not built yet. The [first three questions](#open-questions) are decided.
+Two of three [steps](#order-of-work) are done: arguments and `stop`, and standard input, output and errors. The [specification](../SPEC.md#arguments-and-exit-status) has the rules. Opening files by name is not built yet. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
-A Mend program can print. It cannot read, open a file, see what was typed after its name, or say that it failed. Each program that needs this brings its own C: [`wc`](../../apps/wc), [`sort`](../../apps/sort) and [`summary`](../../apps/summary) have 93 lines of it, and all three contain nearly the same function for reading. This has four costs:
+*This describes Mend before the first step.* A Mend program can print. It cannot read, open a file, see what was typed after its name, or say that it failed. Each program that needs this brings its own C: [`wc`](../../apps/wc), [`sort`](../../apps/sort) and [`summary`](../../apps/summary) have 93 lines of it, and all three contain nearly the same function for reading. This has four costs:
 
 - **Mend's guarantees end there.** The C function gets an address and a size, and nothing compares the size with the array. A program that gives `sort`'s `read_input` an array of 10 bytes and the size 1000 compiles. With 1,000 bytes of input, AddressSanitizer reports a write outside the array.
 - **Output can change its order.** `print` collects output, and `write_output` does not. A program that prints 1, writes 2 and prints 3 shows `2 1 3` through a pipe, with clang and gcc. No existing program mixes them, but nothing warns about it.
@@ -114,7 +114,7 @@ This changes what `@assume(no io)` claims about a C function: one that reads can
 
 - **To learn:** ten functions, and that `File` behaves like an array made with `new`.
 - **To write:** an import and a check after `open`.
-- **At run time:** `read` and `write` do what the C in `apps` does, plus one comparison of the range. The goal is that the three programs take at most 3% longer than today. If they take more, this section will say so.
+- **At run time:** `read` and `write` do what the C in `apps` does, plus one comparison of the range. The goal is that the three programs take at most 3% longer than today. Measured: [between -1.2% and +1.2%](../../apps/README.md#without-c), with clang and gcc.
 - **In existing programs:** no name is taken unless a program imports it. The library cannot have a file named `system`. Anvil and Mend have none.
 - **In the compiler:** both compilers and the interpreter get a second kind of owned value. That is the largest part of the work. The second check that finds a missing or repeated free must cover files as well.
 - **In the playground:** there are no files. `open` and `create` fail with `not allowed`, there are no arguments, and standard input is empty.
@@ -146,5 +146,5 @@ Not part of this: folders, deleting and renaming, moving inside a file, the time
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
 1. **`main(arguments: [str])` and `stop`.** *Done:* both compilers and the interpreter agree, also on an argument that is not UTF-8. The check for that agrees with Python's on every mix of up to four bytes from the edges of what UTF-8 allows.
-2. **`File` with `input`, `output`, `errors`, `read` and `write`.** Done when `wc`, `sort` and `summary` have no C left, pass their tests, and the time is measured against the goal above.
+2. **`File` with `input`, `output`, `errors`, `read` and `write`.** *Done:* `wc`, `sort` and `summary` have no C left and pass their tests, and the time is within the goal above.
 3. **`open` and `create`.** Done when `summary` takes a file name, and tests cover a missing file, a folder, a file without permission and a full disk where the system can imitate one.

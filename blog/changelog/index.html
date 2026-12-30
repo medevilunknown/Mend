@@ -20,8 +20,12 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/48">pull request 48</a></p>
+<ul><li>Programs <a href="/mend/docs/#standard-input-and-output">read standard input and write standard output</a> without C code, with <code>import input, output, read, write from system</code>. The range is checked every time, and a file has one owner, like an array. <code>@deny(io)</code> now also rejects functions that read</li></ul>
+<p><strong>Mend</strong></p>
+<ul><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps"><code>wc</code>, <code>sort</code> and <code>summary</code></a> have no C left, and take the same time as before</li><li>The <a href="/playground/">playground</a> failed on programs with arguments or <code>stop</code>. It runs them now, without arguments and with an empty input</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/47">pull request 47</a></p>
-<ul><li>A program can see what was typed after its name, with <a href="/mend/docs/#arguments-and-exit-status"><code>fn main(arguments: [str])</code></a>, and end with a status of its own, with <code>import stop from system</code>. <code>anvil run hello.mend -- Asha</code> passes arguments on. Opening files without C code is <a href="/research/files-and-arguments/">proposed</a> and comes next</li></ul>
+<ul><li>A program can see what was typed after its name, with <a href="/mend/docs/#arguments-and-exit-status"><code>fn main(arguments: [str])</code></a>, and end with a status of its own, with <code>import stop from system</code>. <code>anvil run hello.mend -- Asha</code> passes arguments on. Files without C code are <a href="/research/files-and-arguments/">proposed</a> and come next</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/46">pull request 46</a></p>
 <ul><li><code>anvil effects --public</code> lists what each public function of a library can do. <a href="https://github.com/medevilunknown/Mend/tree/main/lib#what-they-can-do">Mend's library</a> keeps these lists, and a test fails when a function starts to print or allocate</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/45">pull request 45</a></p>

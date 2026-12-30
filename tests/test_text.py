@@ -12,15 +12,12 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BYTES = ROOT / 'apps/sort'
 CC = os.environ.get('CC', 'cc')
 decimal.getcontext().prec = 60
 START = '''
 import infinity, not_a_number from numbers
 import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, make_room, read_number from text
-
-@assume(no io, no alloc)
-extern "bytes.h" fn read_input(mut bytes: [u8], from: i64, room: i64) -> i64
+import input, read from system
 
 fn show(text: Text) {
     let mut i = 0
@@ -33,18 +30,19 @@ fn show(text: Text) {
 # print writes the number with C, so a mistake in reading cannot hide behind the same mistake in writing.
 READ = START + '''
 fn main() {
-    let mut input = empty_text()
+    let mut file = input()
+    let mut data = empty_text()
     let mut size = 1
     while size > 0 {
-        make_room(mut input, 65536)
-        size = read_input(mut input.bytes, input.used, input.bytes.len - input.used)
-        input.used = input.used + size
+        make_room(mut data, 65536)
+        size = read(mut file, mut data.bytes, data.used)
+        data.used = data.used + size
     }
     let mut from = 0
     let mut i = 0
-    while i < input.used {
-        if input.bytes[i] == u8(10) {
-            let number = read_number(input.bytes, from, i)
+    while i < data.used {
+        if data.bytes[i] == u8(10) {
+            let number = read_number(data.bytes, from, i)
             print(number.good)
             print(number.value)
             let mut text = empty_text()
@@ -63,10 +61,7 @@ def run(main, *options, data=b'', action='run'):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'program.mend'
         path.write_text(main)
-        for name in ('bytes.c', 'bytes.h'):
-            (Path(tmp) / name).write_bytes((BYTES / name).read_bytes())
-        done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), '--cc', CC, action, str(path), *options,
-                               *(['--with', str(Path(tmp) / 'bytes.c')] if action == 'run' else [])],
+        done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), '--cc', CC, action, str(path), *options],
                               input=data, capture_output=True)
     if done.returncode:
         raise AssertionError(done.stderr.decode()[-2000:])

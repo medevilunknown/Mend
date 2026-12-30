@@ -1,5 +1,5 @@
 /* The same steps as summary.mend, with strtod for reading numbers and printf for writing them. */
-#include "../input.h"
+#include "input.h"
 
 #include <math.h>
 #include <stdio.h>

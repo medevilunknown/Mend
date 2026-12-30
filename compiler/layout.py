@@ -4,6 +4,7 @@ Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and th
 of a structure. [i64] is an array of any length, for a variable, a parameter or a result.
 A structure can have a field of type [i64], and then owns the array: it is given away and
 freed as a whole. No array has elements that own something.
+A File of the module system is owned in the same way, and is closed instead of freed.
 In the IR a register can also refer to a value of some type, which is written &i64
 or &[8 of i64]. &[i64] is an address together with a length. A register of type [i64]
 is the same, and owns the array: it was made with new and has to be freed once.
@@ -19,11 +20,16 @@ UNIT = 'unit'
 CONVERSIONS = {'i64': ('u8', 'f64'), 'f64': ('i64',), 'u8': ('i64',)}
 # The only function that is part of the language. It takes and gives an f64.
 SQUARE_ROOT = 'sqrt'
+# An open file: its number, and what it is open for. Programs get the name from the module system.
+FILE = 'File@system'
+FILE_SIZE = (8, 4, 0)
+# The most bytes that one call reads. Some systems refuse to move more than 2 GB at once.
+MOST_READ = 2 ** 30
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
 # An array of any length is an address and a length. Its elements are elsewhere.
 VIEW = (16, 8)
-# How many arrays of any length one structure can own, those of the structures inside it included.
+# How many arrays of any length and files one structure can own, those of the structures inside it included.
 MOST_OWNED = 256
 
 
@@ -66,7 +72,7 @@ def innermost(ty):
 
 
 def is_composite(ty):
-    """Whether values of the type have parts: an array or a structure."""
+    """Whether values of the type have parts: an array, a structure or a File."""
     return bool(ty) and ty not in SCALARS and ty != UNIT and ty[0] != '&'
 
 
@@ -76,8 +82,8 @@ def in_place(ty):
 
 
 def owned_parts(ty, structs):
-    """The ways to the arrays that a value owns, each as the numbers of fields. structs has them for each structure."""
-    return ((),) if any_length(ty) else structs.get(ty, ())
+    """The ways to the arrays and files that a value owns, each as the numbers of fields. structs has them for each structure."""
+    return ((),) if any_length(ty) or ty == FILE else structs.get(ty, ())
 
 
 def owned_by(fields):
@@ -97,6 +103,17 @@ def owned_by(fields):
     return {name: ways for name, ways in found.items() if ways}
 
 
+def owned_types(ty, fields):
+    """The type of each array and file that a value owns, given the types of the fields of each structure."""
+    found = []
+    for way in owned_parts(ty, owned_by(fields)):
+        inner = ty
+        for number in way:
+            inner = fields[inner][number]
+        found.append(inner)
+    return found
+
+
 def target(ty):
     """The type of the value that a register refers to, or None."""
     return ty[1:] if ty and ty[0] == '&' else None
@@ -108,6 +125,8 @@ def measure(ty, structs):
         return (*SCALARS[ty], 0)
     if ty in structs:
         return structs[ty]
+    if ty == FILE:
+        return FILE_SIZE
     if any_length(ty):
         return (*VIEW, 0)
     length, element = split_array(ty)

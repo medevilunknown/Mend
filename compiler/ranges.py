@@ -18,7 +18,7 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 
 from .ir import ARITHMETIC
-from .layout import any_length, split_array, target
+from .layout import MOST_READ, any_length, split_array, target
 
 LOW, HIGH = -2 ** 63, 2 ** 63 - 1
 ANY = (LOW, HIGH)
@@ -382,6 +382,8 @@ class _Block:
                 self.unneeded.add(dst)
             self.relate(self.equals.get(at), size, -1)
             return self.narrow(at, 0, most - 1)
+        elif op == 'read_file':
+            self.ranges[dst] = 0, min(self.size(item.args[1])[1][1], MOST_READ)
         elif op == 'length':
             self.equals[dst], self.ranges[dst] = self.size(item.args[0])
         elif op == 'narrow':

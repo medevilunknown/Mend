@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import functools
 import math
+import os
 import sys
 import threading
 
 from . import syntax as ast
-from .modules import STOP, plain
-from .layout import CONVERSIONS, SQUARE_ROOT, any_length, owned_by
+from .modules import READ, STANDARD, STOP, WRITE, plain
+from .layout import CONVERSIONS, FILE, MOST_READ, SQUARE_ROOT, any_length, owned_by
 
 MAX_CALLS = 1000
 MAX_LENGTH = 2 ** 27
@@ -31,12 +32,42 @@ class Foreign(LimitReached):
 
 
 class Mistake(Exception):
-    """An array made with new is used after it was freed, or is never freed. The checker has to prevent both."""
+    """An array made with new, or a file, is used after it was freed, or is never freed. The checker has to prevent both."""
 
 
 class Array(list):
     """The elements of an array made with new."""
     freed = False
+
+
+class File:
+    """A file by its number. Standard input is for reading, and the other two are for writing."""
+    freed = False
+
+    def __init__(self, number):
+        self.number = number
+
+    def update(self, other):
+        """Become another file, which nothing else refers to."""
+        self.number, self.freed = other.number, False
+
+
+class Streams:
+    """What a program finds outside. Here its input is empty."""
+
+    def read(self, size):
+        return b''
+
+    def flush(self):
+        """Send what was written to standard output."""
+
+    def error(self, data):
+        sys.stderr.buffer.write(data)
+        sys.stderr.flush()
+
+
+class Failed(Exception):
+    """The system could not read or write."""
 
 
 class BadArgument(Exception):
@@ -55,8 +86,10 @@ class _Return(Exception):
         self.value = value
 
 
-def run(program, write, make=None, arguments=()):
+def run(program, write, make=None, arguments=(), streams=None):
     """Execute main and return the status. write receives output bytes. Raises Trap on a runtime error.
+
+    streams has the input and the other output.
 
     make builds the interpreter, for tests that watch what a program does.
     """
@@ -65,10 +98,11 @@ def run(program, write, make=None, arguments=()):
     def target():
         try:
             interpreter = (make or Interpreter)(program, write)
+            interpreter.streams = streams or Streams()
             takes = interpreter.functions['main'].params
             interpreter.call('main', [_texts(arguments)] if takes else [])
             if interpreter.arrays:
-                raise Mistake(f'{interpreter.arrays} arrays are never freed')
+                raise Mistake(f'{interpreter.arrays} arrays or files are never freed')
         except Stopped as stop:
             status[0] = stop.status
         except RecursionError:
@@ -109,7 +143,7 @@ class Interpreter:
         self.owning = owned_by({s.name: list(s.types.values()) for s in program.structs})
         self.write = write
         self.calls = 0
-        self.arrays = 0         # made and not freed yet
+        self.arrays = 0         # made and not freed yet, those that are files included
         self.unnamed = []       # made and not given to a variable or a function
 
     def trap(self, reason, node):
@@ -134,7 +168,7 @@ class Interpreter:
             self.calls -= 1
 
     def owns(self, ty):
-        return any_length(ty) is not None or ty in self.owning
+        return any_length(ty) is not None or ty == FILE or ty in self.owning
 
     def block(self, block, env):
         owners = [node.binding for node in block.statements if isinstance(node, ast.Let) and self.owns(node.binding.ty)]
@@ -161,18 +195,25 @@ class Interpreter:
             self.free(self.unnamed.pop())
 
     def free(self, value):
-        """Free an array, or every array of a structure."""
+        """Free an array, close a file, or both for every one of a structure."""
         if isinstance(value, dict):
             for part in value.values():
-                if isinstance(part, (Array, dict)):
+                if isinstance(part, (Array, File, dict)):
                     self.free(part)
+        elif isinstance(value, File):
+            self.close(value)
         else:
             self.alive(value).freed = True
             self.arrays -= 1
 
+    def close(self, file):
+        """Standard input, output and error stay open."""
+        self.alive(file).freed = True
+        self.arrays -= 1
+
     def alive(self, value):
-        if isinstance(value, Array) and value.freed:
-            raise Mistake('an array is used after it was freed')
+        if isinstance(value, (Array, File)) and value.freed:
+            raise Mistake('an array or a file is used after it was freed')
         return value
 
     def condition(self, node, env):
@@ -186,7 +227,7 @@ class Interpreter:
             value, old = self.hold(self.owned(node.value, env)), env.get(node.binding)
             if old is not None:
                 self.free(old)
-            if old is not None and isinstance(old, dict):
+            if isinstance(old, (dict, File)):
                 # The variable can be that of a caller.
                 old.update(value)
             else:
@@ -264,7 +305,36 @@ class Interpreter:
                 for at, arg in enumerate(node.args)]
         for arg in args:
             self.alive(arg)
+        if node.name in STANDARD:
+            self.arrays += 1
+            return File(STANDARD.index(node.name))
+        if node.name in (READ, WRITE):
+            return (self.read if node.name == READ else self.send)(node, *args)
         return self.call(node.name, args)
+
+    def read(self, node, file, array, start):
+        if not 0 <= start < len(array):
+            self.trap('index out of range', node)
+        if file.number != 0:
+            self.trap('file is not open for reading', node)
+        data = self.outside(node, 'read', self.streams.read, min(len(array) - start, MOST_READ))
+        array[start:start + len(data)] = data
+        return len(data)
+
+    def send(self, node, file, array, start, end):
+        if not 0 <= start <= end <= len(array):
+            self.trap('index out of range', node)
+        if file.number == 0:
+            self.trap('file is not open for writing', node)
+        self.outside(node, 'write', self.write if file.number == 1 else self.streams.error, bytes(array[start:end]))
+        if file.number == 1:
+            self.outside(node, 'write', self.streams.flush)
+
+    def outside(self, node, what, do, *args):
+        try:
+            return do(*args)
+        except OSError as error:
+            raise Failed(f'cannot {what}: {os.strerror(error.errno)} at {self.source.at(node.span.start)}') from None
 
     def value(self, node, env):
         if isinstance(node, ast.New) or isinstance(node, (ast.Call, ast.Make)) and self.owns(node.ty):

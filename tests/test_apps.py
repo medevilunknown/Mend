@@ -1,4 +1,5 @@
 """Build the applications in apps/ and compare them with what they should print."""
+import json
 import os
 import random
 import shutil
@@ -26,7 +27,7 @@ class WordCount(unittest.TestCase):
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        built = anvil('build', cls.folder / 'wc.mend', '--with', cls.folder / 'input.c', cwd=tmp.name)
+        built = anvil('build', cls.folder / 'wc.mend', cwd=tmp.name)
         if built.returncode:
             raise AssertionError(built.stderr.decode())
         c = Path(tmp.name) / 'c'
@@ -53,7 +54,11 @@ class WordCount(unittest.TestCase):
         finally:
             os.close(folder)
         self.assertEqual((done.returncode, done.stdout), (1, b''))
-        self.assertIn(b'wc: ', done.stderr)
+        self.assertIn(b'cannot read: ', done.stderr)
+
+    def test_the_interpreter_counts_too(self):
+        done = anvil('interpret', self.folder / 'wc.mend', input=b' one  two\nthree\n')
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b'2\n3\n16\n', b''))
 
     def test_output_inside_the_counting_is_refused(self):
         source = (self.folder / 'wc.mend').read_text()
@@ -77,11 +82,11 @@ class Sort(unittest.TestCase):
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        built = anvil('build', cls.folder / 'sort.mend', '--with', cls.folder / 'bytes.c', cwd=tmp.name)
+        built = anvil('build', cls.folder / 'sort.mend', cwd=tmp.name)
         if built.returncode:
             raise AssertionError(built.stderr.decode())
         c = Path(tmp.name) / 'c'
-        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/sort.c'), str(cls.folder / 'bytes.c'), '-o', str(c)], check=True)
+        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/sort.c'), str(cls.folder / 'others/bytes.c'), '-o', str(c)], check=True)
         cls.programs = {'Mend': [str(Path(tmp.name) / 'build/sort')], 'C': [str(c)],
                         'Python': [sys.executable, str(cls.folder / 'others/sort.py')]}
 
@@ -108,12 +113,9 @@ class Sort(unittest.TestCase):
         finally:
             os.close(folder)
         self.assertEqual((done.returncode, done.stdout), (1, b''))
-        self.assertIn(b'sort: ', done.stderr)
+        self.assertIn(b'cannot read: ', done.stderr)
 
-    def test_the_claims_hold_and_a_hidden_allocation_is_refused(self):
-        done = anvil('run', self.folder / 'sort.mend', '--with', self.folder / 'bytes.c', '--test-claims', input=b'b\na\n')
-        self.assertEqual((done.returncode, done.stdout), (0, b'a\nb\n'), done.stderr.decode())
-        self.assertIn(b'no io held in 2 calls', done.stderr)
+    def test_a_hidden_allocation_is_refused(self):
         source = (self.folder / 'sort.mend').read_text()
         changed = source.replace('    let mut i = start[a]\n', '    let copy = new bytes\n    let mut i = start[a]\n')
         self.assertNotEqual(changed, source)
@@ -132,11 +134,11 @@ class Summary(unittest.TestCase):
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        built = anvil('build', cls.folder / 'summary.mend', '--with', cls.folder / 'input.c', cwd=tmp.name)
+        built = anvil('build', cls.folder / 'summary.mend', cwd=tmp.name)
         if built.returncode:
             raise AssertionError(built.stderr.decode())
         c = Path(tmp.name) / 'c'
-        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/summary.c'), str(cls.folder / 'input.c'), '-o', str(c), '-lm'], check=True)
+        subprocess.run([CC, '-std=c11', '-O2', str(cls.folder / 'others/summary.c'), str(cls.folder / 'others/input.c'), '-o', str(c), '-lm'], check=True)
         cls.mend = [str(Path(tmp.name) / 'build/summary')]
         cls.programs = {'Mend': cls.mend, 'C': [str(c)]}
         if shutil.which('rustc'):
@@ -189,10 +191,7 @@ class Summary(unittest.TestCase):
                         done = subprocess.run(command, input=data, capture_output=True)
                         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, b'', b'summary: ' + message + b'\n'))
 
-    def test_the_claims_hold_and_printing_a_cell_is_refused(self):
-        done = anvil('run', self.folder / 'summary.mend', '--with', self.folder / 'input.c', '--test-claims', input=b'a\n1\n')
-        self.assertEqual((done.returncode, done.stdout.splitlines()[1]), (0, b'a,1,0,0,1,1,1,1'), done.stderr.decode())
-        self.assertIn(b'no alloc held in 2 calls', done.stderr)
+    def test_printing_a_cell_is_refused(self):
         source = (self.folder / 'summary.mend').read_text()
         changed = source.replace('    let x = number.value\n', '    let x = number.value\n    print(x)\n')
         self.assertNotEqual(changed, source)
@@ -202,6 +201,15 @@ class Summary(unittest.TestCase):
             checked = anvil('check', path)
         self.assertEqual(checked.returncode, 1)
         self.assertIn(b'add_cell denies io', checked.stderr)
+
+
+class WithoutC(unittest.TestCase):
+    def test_no_promise_depends_on_c(self):
+        for name in 'wc', 'sort', 'summary':
+            with self.subTest(name):
+                graph = json.loads(anvil('graph', APPS / name / f'{name}.mend').stdout)
+                results = {promise['result'] for function in graph['functions'] for promise in function['denies']}
+                self.assertEqual(results, {'verified'})
 
 
 class Zlib(unittest.TestCase):

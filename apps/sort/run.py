@@ -34,15 +34,13 @@ def text():
 def build(tmp):
     """The programs that can be built here, as (name, compiler version, command)."""
     cc = os.environ.get('CC', 'cc')
-    subprocess.run([sys.executable, str(ANVIL), 'build', str(HERE / 'sort.mend'), '--with', str(HERE / 'bytes.c'),
-                    '--cc', cc], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([sys.executable, str(ANVIL), 'build', str(HERE / 'sort.mend'), '--cc', cc], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
     version = subprocess.check_output([cc, '--version'], text=True).splitlines()[0]
     yield 'Mend', version, [str(tmp / 'build/sort')]
     code = subprocess.check_output([sys.executable, str(ANVIL), 'emit-c', str(HERE / 'sort.mend')], text=True)
-    subprocess.run([cc, '-std=c11', '-O2', '-w', f'-I{HERE}', '-x', 'c', '-', str(HERE / 'bytes.c'), '-o',
-                    str(tmp / 'unchecked')], input=without_checks(code), text=True, check=True)
+    subprocess.run([cc, '-std=c11', '-O2', '-w', '-x', 'c', '-', '-o', str(tmp / 'unchecked')], input=without_checks(code), text=True, check=True)
     yield 'Mend, checks removed', version, [str(tmp / 'unchecked')]
-    subprocess.run([cc, '-std=c11', '-O2', str(HERE / 'others/sort.c'), str(HERE / 'bytes.c'), '-o', str(tmp / 'c')], check=True)
+    subprocess.run([cc, '-std=c11', '-O2', str(HERE / 'others/sort.c'), str(HERE / 'others/bytes.c'), '-o', str(tmp / 'c')], check=True)
     yield 'C', version, [str(tmp / 'c')]
     if shutil.which('rustc'):
         subprocess.run(['rustc', '--edition=2021', '-O', str(HERE / 'others/sort.rs'), '-o', str(tmp / 'rust')], check=True)

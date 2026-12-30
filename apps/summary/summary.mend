@@ -1,16 +1,23 @@
 // Reads a table as CSV and writes one line about each column: how many cells hold a number, are empty or hold
 // something else, and the sum, average, smallest and largest number.
+import errors, input, output, read, stop, write from system
 import infinity, size from numbers
 import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, is_blank, read_number from text
 
-@assume(no io, no alloc, no recursion)
-extern "input.h" fn read_input(mut bytes: [u8], size: i64) -> i64
+// Says what is wrong with a line of the input, and stops the program.
+fn refuse(reason: str, line: i64) {
+    let mut message = empty_text()
+    add_string(mut message, "summary: line ")
+    add_integer(mut message, line)
+    add_string(mut message, ": ")
+    add_string(mut message, reason)
+    add_byte(mut message, u8(10))
+    let mut to = errors()
+    write(mut to, message.bytes, 0, message.used)
+    stop(u8(1))
+}
 
-extern "input.h" fn write_output(bytes: [u8], size: i64)
-
-// Stops the program.
-@assume(no alloc, no recursion)
-extern "input.h" fn refuse(reason: i64, line: i64)
+fn add_string(mut text: Text, more: str) { add_bytes(mut text, more.bytes, 0, more.bytes.len) }
 
 // The names stand one after the other. name_end says where each of them ends.
 struct Table {
@@ -99,7 +106,7 @@ fn end_cell(mut place: Place, mut table: Table, mut cell: Text) {
     if place.header {
         add_column(mut table, cell)
     } else {
-        if place.column >= table.columns { refuse(0, place.line) }
+        if place.column >= table.columns { refuse("more cells than the first line has", place.line) }
         add_cell(mut table, place.column, cell)
     }
     place.column = place.column + 1
@@ -151,7 +158,7 @@ fn read_part(bytes: [u8], count: i64, mut place: Place, mut table: Table, mut ce
         } else if byte == u8(44) && place.state != 4 {
             end_cell(mut place, mut table, mut cell)
         } else if place.state >= 3 {
-            if place.state == 4 || byte != u8(13) { refuse(1, place.line) }
+            if place.state == 4 || byte != u8(13) { refuse("text after a closing quote", place.line) }
             place.state = 4
         } else if byte == quote && place.state == 0 {
             place.state = 2
@@ -174,12 +181,13 @@ fn read_table() -> Table {
     let mut cell = empty_text()
     let mut place = Place(state: 0, header: true, column: 0, line: 1, quote_line: 0)
     let mut bytes = new [65536 of u8(0)]
-    let mut count = read_input(mut bytes, bytes.len)
+    let mut file = input()
+    let mut count = read(mut file, mut bytes, 0)
     while count > 0 {
         read_part(bytes, count, mut place, mut table, mut cell)
-        count = read_input(mut bytes, bytes.len)
+        count = read(mut file, mut bytes, 0)
     }
-    if place.state == 2 { refuse(2, place.quote_line) }
+    if place.state == 2 { refuse("a quote that is never closed", place.quote_line) }
     // The last line may have no line feed.
     end_line(mut place, mut table, mut cell)
     return table
@@ -226,7 +234,7 @@ fn report(table: Table) -> Text {
         add_integer(mut out, table.others[i])
         if table.numbers[i] == 0 {
             // There is no average of nothing.
-            add_bytes(mut out, ",,,,".bytes, 0, 4)
+            add_string(mut out, ",,,,")
         } else {
             let mut total = table.total[i]
             // An infinite total has no lost digits.
@@ -248,8 +256,8 @@ fn report(table: Table) -> Text {
 
 fn main() {
     let table = read_table()
-    let head = "column,numbers,empty,other,sum,average,smallest,largest\n"
-    write_output(head.bytes, head.bytes.len)
-    let out = report(table)
-    write_output(out.bytes, out.used)
+    let mut out = output()
+    print("column,numbers,empty,other,sum,average,smallest,largest")
+    let lines = report(table)
+    write(mut out, lines.bytes, 0, lines.used)
 }

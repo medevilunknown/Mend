@@ -141,6 +141,14 @@ class Website(unittest.TestCase):
         self.assertEqual({e['effect'] for f in json.loads(graph)['functions'] for e in f['effects']}, {'io', 'call C'})
         self.assertIn('size denies io, but labs has no @assume(no io)', execute(text.split('\n', 1)[1], 'output')[0])
 
+    def test_playground_has_no_arguments_and_an_empty_input(self):
+        execute = self.playground()
+        text = ('import errors, input, read, stop, write from system\nfn main(arguments: [str]) {\n    print(arguments.len)\n'
+                '    let mut file = input()\n    let mut bytes = [4 of u8(7)]\n    print(read(mut file, mut bytes, 0))\n'
+                '    let mut to = errors()\n    write(mut to, "wrong\\n".bytes, 0, 6)\n    print(bytes[0])\n    stop(u8(3))\n}\n')
+        self.assertEqual(execute(text, 'output'), ('0\n0\nwrong\n7\n', True, 'Stopped with status 3', None))
+        self.assertEqual(execute(text.replace('u8(3)', 'u8(0)'), 'output')[1:3], (False, 'Finished with status 0'))
+
     def test_playground_says_that_it_has_one_file(self):
         execute = self.playground()
         note = 'The playground has only one file, so it can import only the library. Use anvil run'

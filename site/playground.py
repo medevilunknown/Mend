@@ -11,6 +11,12 @@ MAX_CALLS = 150
 LIBRARY = Path(anvil.__file__).resolve().parent.parent / 'lib'
 
 
+class Streams(interpreter.Streams):
+    """Standard input is empty, and errors appear among the output."""
+    def __init__(self, out):
+        self.error = out.extend
+
+
 def read(folder, name):
     """Files of the library. There are no others here."""
     path = Path(folder) / name
@@ -71,7 +77,9 @@ def execute(text, view):
         if view == 'output':
             interpreter.MAX_CALLS = MAX_CALLS
             # Threads are unavailable in a browser, so call the interpreter directly.
-            interpreter.Interpreter(program, out.extend).call('main', [])
+            running = interpreter.Interpreter(program, out.extend)
+            running.streams = Streams(out)
+            running.call('main', [[]] if running.functions['main'].params else [])  # no arguments
             return shown(), False, 'Finished with status 0', None
         return {'ir': ir.to_text, 'c': lambda module: emit_c.emit(ir.used(module)), 'effects': effects.to_text}[view](module), False, 'Compiled', None
     except Diagnostic as error:
@@ -79,6 +87,8 @@ def execute(text, view):
         if any(e.code == 'E0500' and ' in the folder of ' in e.message for e in error.errors):
             note = 'The playground has only one file, so it can import only the library. Use anvil run'
         return error.render(), True, note, None
+    except interpreter.Stopped as stop:
+        return shown(), stop.status != 0, f'{"Stopped" if stop.status else "Finished"} with status {stop.status}', None
     except interpreter.Trap as trap:
         return shown() + str(trap), True, 'Stopped with status 101', None
     except interpreter.Foreign as call:

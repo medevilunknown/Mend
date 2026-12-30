@@ -5,7 +5,7 @@ graph and knows nothing about scopes, branches or loops. A mistake it finds is a
 
 At each point it knows which places hold an array, which registers do, and which registers refer into an array that is
 gone. A place is a slot, or the result of the function, together with the way to a field, because a structure can own
-several arrays. Where paths meet, they must agree about the places and the registers that own one.
+several arrays. A File counts as an array here: it is closed exactly once. Where paths meet, they must agree about the places and the registers that own one.
 """
 from __future__ import annotations
 
@@ -157,6 +157,8 @@ class _Checker:
         elif op == 'put':
             root, way, _ = self.origins[args[0]]
             self.put({(root, (*way, item.imm))}, op)
+        elif op == 'standard':
+            self.put(self.inside(args[0]), op)
         elif op == 'drop':
             self.empty(self.inside(args[0]), op)
         elif op == 'move':
@@ -166,7 +168,7 @@ class _Checker:
             self.call(item)
         elif op in ('copy', 'fill'):
             self.read(args[1], op)
-        elif op in ('read', 'index', 'new', 'clone', 'foreign'):
+        elif op in ('read', 'index', 'new', 'clone', 'foreign', 'read_file', 'write_file'):
             for arg in args:
                 self.read(arg, op)
 

@@ -3,7 +3,7 @@
 A claim covers all code the function can reach, whatever its conditions
 evaluate to. A missing effect is a promise: no run of the function has it.
 
-io          prints, or stops the program with a status
+io          prints, reads, writes, gets or closes a file, or stops the program with a status
 arithmetic  uses an operator that is checked and may trap
 recursion   can reach a function that leads back to itself, so the depth of
             its calls has no limit known here
@@ -26,12 +26,13 @@ from dataclasses import dataclass
 from typing import Optional
 
 from . import ir
-from .layout import measure, measure_all, target
-from .modules import declarations, plain, reader
+from .layout import FILE, measure, measure_all, owned_types, target
+from .modules import STANDARD, names, plain, reader
 from .source import Diagnostic
 
 EFFECTS = ('io', 'arithmetic', 'recursion', 'copy', 'alloc', 'free')
 UNKNOWN = 'unknown'
+SYSTEM = {'read_file': 'read', 'write_file': 'write'}
 SIGNS = {'neg': '-', 'add': '+', 'sub': '-', 'mul': '*', 'div': '/', 'rem': '%'}
 
 
@@ -44,7 +45,8 @@ class Step:
     copies: bool = False
     bytes: Optional[int] = None     # the size of a copy, unless it is known only while the program runs
     rebuilt: bool = False           # a copy only because the new value uses the one it replaces
-    ends: Optional[str] = None      # what owned the freed arrays, such as text or text.bytes, or ir.UNNAMED
+    ends: Optional[str] = None      # what owned the freed arrays or closed files, such as text or text.bytes, or ir.UNNAMED
+    closes: bool = False            # what ends is a file, or has one
 
 
 def path(step):
@@ -59,16 +61,18 @@ def summarize(module):
     circle = _circles(graph.calls, graph.callers)
     sizes = measure_all({s.name: [field.ty for field in s.fields] for s in module.structs})
     copies = {at: copy for f in module.functions for at, copy in _copies(f, sizes).items()}
-    ends = {at: (False, None, False, name) for f in module.functions for at, name in _ends(f, module.structs).items()}
-    details = {'copy': copies, 'free': ends}
+    ends = {at: (False, None, False, name, files) for f in module.functions for at, (name, files) in _ends(f, module.structs).items()}
+    frees = {at: details[:4] for at, details in ends.items() if False in details[4]}
+    closes = {at: (*details[:4], True) for at, details in ends.items() if True in details[4]}
+    details = {'copy': copies, 'free': frees, 'io': closes}
     open_ended = {e.name for e in module.externs if set(EFFECTS) - set(e.assumes)}
     causes = {
-        'io': lambda name, item: item.op in ('print', 'stop'),
+        'io': lambda name, item: item.op in ('print', 'stop', 'standard', *SYSTEM) or id(item) in closes,
         'arithmetic': lambda name, item: item.op in SIGNS,
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
         'copy': lambda name, item: id(item) in copies,
         'alloc': lambda name, item: item.op in ('new', 'clone'),
-        'free': lambda name, item: item.op in ('free', 'drop'),
+        'free': lambda name, item: id(item) in frees,
         UNKNOWN: lambda name, item: item.op == 'foreign' and item.imm in open_ended,
     }
     found = {f.name: {} for f in module.functions}
@@ -145,8 +149,16 @@ def _copies(function, sizes):
 
 
 def _ends(function, structs):
-    """The instructions that free something, by id, each with the name of what owned it, such as text.bytes."""
+    """The instructions that free or close something, by id.
+
+    Each has the name of what owned it, such as text.bytes, and for every part whether it is a file.
+    """
     fields, names, found = {s.name: s.fields for s in structs}, {}, {}
+    inside = {name: [field.ty for field in parts] for name, parts in fields.items()}
+
+    def files(ty):
+        return {part == FILE for part in owned_types(ty, inside)}
+
     types = {i.dst: i.ty for b in function.blocks for i in b.instructions if i.dst is not None}
     for item in (i for b in function.blocks for i in b.instructions):
         if item.op == 'address':
@@ -154,9 +166,9 @@ def _ends(function, structs):
         elif item.op == 'part' and target(types[item.args[0]]) in fields and item.args[0] in names:
             names[item.dst] = f'{names[item.args[0]]}.{fields[target(types[item.args[0]])][item.imm].name}'
         elif item.op == 'free':
-            found[id(item)] = function.slots[item.imm].name
+            found[id(item)] = function.slots[item.imm].name, files(function.slots[item.imm].ty)
         elif item.op == 'drop':
-            found[id(item)] = names[item.args[0]]
+            found[id(item)] = names[item.args[0]], files(target(types[item.args[0]]))
     return found
 
 
@@ -170,7 +182,7 @@ def enforce(program, module):
 
 
 def _broken(program, found, silent):
-    show = reader(program.source, [item.name for item in declarations(program)])
+    show = reader(program.source, names(program))
     denied, errors = {f.name: {effect.name for effect in f.deny} for f in program.functions}, []
     for function in program.functions:
         for effect in function.deny:
@@ -194,11 +206,17 @@ def _reason(step):
         return f'{step.function} prints'
     if item.op == 'stop':
         return f'{step.function} stops the program'
+    if item.op == 'standard':
+        return f'{step.function} gets standard ' + ('input', 'output', 'error')[item.imm]
+    if item.op in SYSTEM:
+        return f'{step.function} ' + {'read_file': 'reads a file', 'write_file': 'writes to a file'}[item.op]
     if step.copies and step.bytes is None:
         return f'{step.function} copies into an array of any length'
     if step.copies:
         why = ', because the new value uses the old one' if step.rebuilt else ''
         return f'{step.function} copies {step.bytes} bytes{why}'
+    if step.closes:
+        return f'{step.function} closes ' + ('a file without a name' if step.ends == ir.UNNAMED else step.ends)
     if step.ends:
         return f'{step.function} frees ' + ('an array without a name' if step.ends == ir.UNNAMED else step.ends)
     if item.op in ('new', 'clone'):
@@ -241,11 +259,11 @@ def _circles(calls, callers):
 def to_text(module):
     def describe(step):
         item = step.item
-        what = item.imm if item.op in ('call', 'foreign') else SIGNS.get(item.op, item.op)
+        what = item.imm if item.op in ('call', 'foreign') else plain(STANDARD[item.imm]) if item.op == 'standard' else SYSTEM.get(item.op) or SIGNS.get(item.op, item.op)
         if step.copies:
             what = 'copy of any length' if step.bytes is None else f'copy of {step.bytes} bytes'
         elif step.ends:
-            what = 'free' if step.ends == ir.UNNAMED else f'free of {step.ends}'
+            what = ('close' if step.closes else 'free') + ('' if step.ends == ir.UNNAMED else f' of {step.ends}')
         elif item.op == 'clone':
             what = 'new'
         text = f'{what} at {module.source.at(item.span.start)}'
@@ -307,7 +325,7 @@ def to_graph(program, module):
         answer = result(name, effect.name)
         return {'effect': effect.name, 'kept': answer in ('verified', 'trusted'), 'result': answer, **place(effect.span)}
 
-    show = reader(module.source, [item.name for item in declarations(program)])
+    show = reader(module.source, names(program))
     found, silent, reached = summarize(module), unclaimed(module), foreign(module)
     return {'schema': 'anvil-graph/0', 'file': module.source.name, 'functions': [{
         'name': tree.name, **place(tree.name_span), 'body': place(tree.span)['span'],
