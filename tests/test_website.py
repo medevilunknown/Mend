@@ -149,6 +149,13 @@ class Website(unittest.TestCase):
         self.assertEqual(execute(text, 'output'), ('0\n0\nwrong\n7\n', True, 'Stopped with status 3', None))
         self.assertEqual(execute(text.replace('u8(3)', 'u8(0)'), 'output')[1:3], (False, 'Finished with status 0'))
 
+    def test_playground_has_no_files(self):
+        execute = self.playground()
+        text = ('import create, is_open, open, problem from system\nfn main() {\n    print(problem(open("a".bytes)))\n'
+                '    print(problem(create("a".bytes)))\n    print(is_open(open("/".bytes)))\n}\n')
+        self.assertEqual(execute(text, 'output')[:2], ('not allowed\nnot allowed\nfalse\n', False))
+        self.assertFalse(Path('a').exists())
+
     def test_playground_says_that_it_has_one_file(self):
         execute = self.playground()
         note = 'The playground has only one file, so it can import only the library. Use anvil run'

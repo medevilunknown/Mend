@@ -1,19 +1,25 @@
 // Reads a table as CSV and writes one line about each column: how many cells hold a number, are empty or hold
 // something else, and the sum, average, smallest and largest number.
-import errors, input, output, read, stop, write from system
+import File, errors, input, is_open, open, output, problem, read, stop, write from system
 import infinity, size from numbers
 import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, is_blank, read_number from text
 
 // Says what is wrong with a line of the input, and stops the program.
 fn refuse(reason: str, line: i64) {
-    let mut message = empty_text()
-    add_string(mut message, "summary: line ")
-    add_integer(mut message, line)
-    add_string(mut message, ": ")
-    add_string(mut message, reason)
-    add_byte(mut message, u8(10))
+    let mut place = empty_text()
+    add_string(mut place, "line ")
+    add_integer(mut place, line)
+    add_string(mut place, ": ")
+    fail(mut place, reason)
+}
+
+// Says what is wrong, after the place where it is, and stops the program.
+fn fail(mut place: Text, reason: str) {
+    add_string(mut place, reason)
+    add_byte(mut place, u8(10))
     let mut to = errors()
-    write(mut to, message.bytes, 0, message.used)
+    write(mut to, "summary: ".bytes, 0, 9)
+    write(mut to, place.bytes, 0, place.used)
     stop(u8(1))
 }
 
@@ -176,12 +182,11 @@ fn read_part(bytes: [u8], count: i64, mut place: Place, mut table: Table, mut ce
     }
 }
 
-fn read_table() -> Table {
+fn read_table(mut file: File) -> Table {
     let mut table = empty_table()
     let mut cell = empty_text()
     let mut place = Place(state: 0, header: true, column: 0, line: 1, quote_line: 0)
     let mut bytes = new [65536 of u8(0)]
-    let mut file = input()
     let mut count = read(mut file, mut bytes, 0)
     while count > 0 {
         read_part(bytes, count, mut place, mut table, mut cell)
@@ -254,8 +259,23 @@ fn report(table: Table) -> Text {
     return out
 }
 
-fn main() {
-    let table = read_table()
+// The file that the arguments name, or standard input without them.
+fn chosen(arguments: [str]) -> File {
+    if arguments.len == 0 { return input() }
+    let mut name = empty_text()
+    if arguments.len > 1 { fail(mut name, "give the name of one file, or none to read standard input") }
+    let file = open(arguments[0].bytes)
+    if !is_open(file) {
+        add_string(mut name, arguments[0])
+        add_string(mut name, ": ")
+        fail(mut name, problem(file))
+    }
+    return file
+}
+
+fn main(arguments: [str]) {
+    let mut file = chosen(arguments)
+    let table = read_table(mut file)
     let mut out = output()
     print("column,numbers,empty,other,sum,average,smallest,largest")
     let lines = report(table)

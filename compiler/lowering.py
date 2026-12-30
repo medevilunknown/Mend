@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from . import ir, syntax as ast
 from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, is_composite, owned_by, split_array
-from .modules import READ, STANDARD, STOP, WRITE
+from .modules import IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
 from .source import Span
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
@@ -20,6 +20,8 @@ def lower(program):
                for e in program.externs]
     foreign = {e.name for e in externs}
     params = {f.name: [(p.type.ty, p.taken) for p in f.params] for f in program.externs + program.functions}
+    params.update({name: [('[u8]', False)] for name in OPENING})
+    params[IS_OPEN] = params[PROBLEM] = [(FILE, False)]
     params[READ] = [(FILE, False), ('[u8]', False), ('i64', False)]
     params[WRITE] = [*params[READ], ('i64', False)]
     owning = owned_by({s.name: [f.ty for f in s.fields] for s in structs})
@@ -337,6 +339,8 @@ class _Lowerer:
             self.emit('fill', node.span, args=[place, self.operand(node.value)])
         elif isinstance(node, ast.Call) and node.name in STANDARD:
             self.emit('standard', node.span, args=[place], imm=STANDARD.index(node.name))
+        elif isinstance(node, ast.Call) and node.name in OPENING:
+            self.emit('open_file', node.span, args=[place, *self.arguments(node)], imm=OPENING.index(node.name))
         elif isinstance(node, ast.Call):
             args = self.arguments(node)
             self.emit('call', node.span, args=args + [place], imm=node.name)
@@ -363,6 +367,8 @@ class _Lowerer:
             return self.emit('fsqrt', node.span, node.ty, [self.value(node.args[0])])
         if isinstance(node, ast.Call) and node.name == STOP:
             return self.emit('stop', node.span, args=[self.value(node.args[0])])
+        if isinstance(node, ast.Call) and node.name in (IS_OPEN, PROBLEM):
+            return self.emit('is_open' if node.name == IS_OPEN else 'problem', node.span, node.ty, self.arguments(node))
         if isinstance(node, ast.Call) and node.name == READ:
             return self.emit('read_file', node.span, 'i64', self.arguments(node))
         if isinstance(node, ast.Call) and node.name == WRITE:

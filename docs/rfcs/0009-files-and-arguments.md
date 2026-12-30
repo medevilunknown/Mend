@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-Two of three [steps](#order-of-work) are done: arguments and `stop`, and standard input, output and errors. The [specification](../SPEC.md#arguments-and-exit-status) has the rules. Opening files by name is not built yet. The [first three questions](#open-questions) are decided.
+All three [steps](#order-of-work) are done. The [specification](../SPEC.md#arguments-and-exit-status) has the rules. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -147,4 +147,4 @@ Each step goes to Anvil first, in Python and Rust, with programs that must run a
 
 1. **`main(arguments: [str])` and `stop`.** *Done:* both compilers and the interpreter agree, also on an argument that is not UTF-8. The check for that agrees with Python's on every mix of up to four bytes from the edges of what UTF-8 allows.
 2. **`File` with `input`, `output`, `errors`, `read` and `write`.** *Done:* `wc`, `sort` and `summary` have no C left and pass their tests, and the time is within the goal above.
-3. **`open` and `create`.** Done when `summary` takes a file name, and tests cover a missing file, a folder, a file without permission and a full disk where the system can imitate one.
+3. **`open` and `create`.** *Done.* `summary` takes a file name, and tests cover a missing file, a folder, a file without permission, too many open files and a full disk on Linux, which can imitate one. The example above runs as it was written here.

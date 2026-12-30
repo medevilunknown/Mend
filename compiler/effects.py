@@ -27,7 +27,7 @@ from typing import Optional
 
 from . import ir
 from .layout import FILE, measure, measure_all, owned_types, target
-from .modules import STANDARD, names, plain, reader
+from .modules import OPENING, STANDARD, names, plain, reader
 from .source import Diagnostic
 
 EFFECTS = ('io', 'arithmetic', 'recursion', 'copy', 'alloc', 'free')
@@ -67,7 +67,7 @@ def summarize(module):
     details = {'copy': copies, 'free': frees, 'io': closes}
     open_ended = {e.name for e in module.externs if set(EFFECTS) - set(e.assumes)}
     causes = {
-        'io': lambda name, item: item.op in ('print', 'stop', 'standard', *SYSTEM) or id(item) in closes,
+        'io': lambda name, item: item.op in ('print', 'stop', 'standard', 'open_file', *SYSTEM) or id(item) in closes,
         'arithmetic': lambda name, item: item.op in SIGNS,
         'recursion': lambda name, item: item.op == 'call' and circle[name] == circle[item.imm],
         'copy': lambda name, item: id(item) in copies,
@@ -208,6 +208,8 @@ def _reason(step):
         return f'{step.function} stops the program'
     if item.op == 'standard':
         return f'{step.function} gets standard ' + ('input', 'output', 'error')[item.imm]
+    if item.op == 'open_file':
+        return f'{step.function} ' + ('opens a file', 'creates a file')[item.imm]
     if item.op in SYSTEM:
         return f'{step.function} ' + {'read_file': 'reads a file', 'write_file': 'writes to a file'}[item.op]
     if step.copies and step.bytes is None:
@@ -259,7 +261,8 @@ def _circles(calls, callers):
 def to_text(module):
     def describe(step):
         item = step.item
-        what = item.imm if item.op in ('call', 'foreign') else plain(STANDARD[item.imm]) if item.op == 'standard' else SYSTEM.get(item.op) or SIGNS.get(item.op, item.op)
+        given = {'standard': STANDARD, 'open_file': OPENING}
+        what = item.imm if item.op in ('call', 'foreign') else plain(given[item.op][item.imm]) if item.op in given else SYSTEM.get(item.op) or SIGNS.get(item.op, item.op)
         if step.copies:
             what = 'copy of any length' if step.bytes is None else f'copy of {step.bytes} bytes'
         elif step.ends:

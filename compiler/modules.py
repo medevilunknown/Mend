@@ -15,9 +15,12 @@ _UNIQUE = re.compile(rf'([A-Za-z_0-9]+)@([0-9]+|{SYSTEM})')
 # What the module system has. Its unique names have the name of the module behind them.
 STOP = f'stop@{SYSTEM}'
 READ, WRITE = f'read@{SYSTEM}', f'write@{SYSTEM}'
+IS_OPEN, PROBLEM = f'is_open@{SYSTEM}', f'problem@{SYSTEM}'
+# The functions that open a file, by the number that the IR has for them.
+OPENING = (f'open@{SYSTEM}', f'create@{SYSTEM}')
 # The functions that give a file which is open from the start, in the order of their numbers in the system.
 STANDARD = tuple(f'{name}@{SYSTEM}' for name in ('input', 'output', 'errors'))
-SYSTEM_NAMES = {name.split('@')[0]: name for name in (STOP, FILE, *STANDARD, READ, WRITE)}
+SYSTEM_NAMES = {name.split('@')[0]: name for name in (STOP, FILE, *STANDARD, READ, WRITE, *OPENING, IS_OPEN, PROBLEM)}
 
 
 def unique(name, number):

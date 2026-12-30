@@ -8,17 +8,17 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **Files** without C code, as proposed in [RFC 0009](rfcs/0009-files-and-arguments.md). Two of three steps are done: a program gets its arguments, chooses its exit status, and reads and writes standard input and output. [`wc`, `sort` and `summary`](../apps) have no C left. Opening files by name comes next.
-3. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
-4. **A language server** using Anvil's JSON diagnostics.
+2. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it.
+3. **A language server** using Anvil's JSON diagnostics.
 
 **Later**
 
-5. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
-6. **A larger program** that needs text, files and a heap.
+4. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
+5. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **Files and arguments** without C code. All steps of [RFC 0009](rfcs/0009-files-and-arguments.md): a program gets its arguments, chooses its exit status, reads and writes standard input and output, and opens files by name. [`wc`, `sort` and `summary`](../apps) have no C left.
 - **Modules.** All steps of [RFC 0008](rfcs/0008-modules.md): `import` and `pub`, a [library](../lib) that is imported by its name, and functions that nobody calls are checked but left out of the program.
 - **Text and tables.** [`lib/text.mend`](../lib#text) reads the nearest `f64` from text and writes it back, and [`summary`](../apps/summary) uses it for CSV files larger than memory. While writing it, the bytes of a string were missing, so `text.bytes` is part of the language now. Enumerations are still missing.
 - **Functions for fractions.** [A library in Mend](../lib) with `exp`, `ln`, `tanh`, softmax and tables, next to `sqrt` in the language. It is checked against 60-digit arithmetic, and [`classify`](../apps/classify) trains a small network with it.

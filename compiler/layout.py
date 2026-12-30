@@ -25,6 +25,13 @@ FILE = 'File@system'
 FILE_SIZE = (8, 4, 0)
 # The most bytes that one call reads. Some systems refuse to move more than 2 GB at once.
 MOST_READ = 2 ** 30
+# Why a file is not open, by number. An open one has none.
+PROBLEMS = ('', 'does not exist', 'is a folder', 'not allowed', 'too many open files', 'is not a possible name', 'cannot be opened')
+IS_FOLDER, NO_NAME, UNKNOWN_PROBLEM = 2, 5, 6
+# What the system calls these problems, with their number. Everything else is an unknown one.
+REASONS = {'ENOENT': 1, 'ENOTDIR': 1, 'EISDIR': 2, 'EACCES': 3, 'EPERM': 3, 'EROFS': 3, 'EMFILE': 4, 'ENFILE': 4, 'ENAMETOOLONG': 5}
+# The bytes of a path, with the zero that ends it in C. Longer ones are not possible on macOS and Linux.
+LONGEST_PATH = 4096
 # The largest value, in bytes. Two of them already exceed the usual stack.
 LIMIT = 2 ** 28
 # An array of any length is an address and a length. Its elements are elsewhere.

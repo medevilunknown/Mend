@@ -436,7 +436,7 @@ fn main(arguments: [str]) {
 - A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
 - With Anvil, the arguments follow `--`, as in `anvil run hello.mend -- Asha "Rao Vikram"`.
 
-`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the function `stop`, and what is needed for [files](#standard-input-and-output). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
+`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the function `stop`, and what is needed for [standard input and output](#standard-input-and-output) and for [files](#files). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
 
 ### Standard input and output
 
@@ -472,7 +472,50 @@ This copies everything from standard input to standard output.
 - **Failures.** If the system cannot read or write, the program writes the reason and the position to standard error and exits with status 1, as in `cannot read: Is a directory at 7:20`. The reason is in the words of the system.
 - **Owners.** A `File` has one [owner](#memory-and-owners), like an array made with `new`. `let b = a` is an error, and `move a` gives it away. A structure can have a `File` as a field and then owns it. An array cannot have one as an element, and C cannot get one. Standard input, output and error stay open when their owner ends.
 
-Files cannot be opened by name yet.
+### Files
+
+`open` opens a file for reading and `create` one for writing. `create` makes the file if it does not exist, and empties it if it does:
+
+```rust
+import create, is_open, open, problem, read, stop, write from system
+
+fn main(arguments: [str]) {
+    if arguments.len != 2 {
+        print("give the name of a file and one for the copy")
+        stop(u8(1))
+    }
+    let mut from = open(arguments[0].bytes)
+    if !is_open(from) {
+        print(problem(from))
+        stop(u8(1))
+    }
+    let mut to = create(arguments[1].bytes)
+    if !is_open(to) {
+        print(problem(to))
+        stop(u8(1))
+    }
+    let mut block = [65536 of u8(0)]
+    let mut size = read(mut from, mut block, 0)
+    while size > 0 {
+        write(mut to, block, 0, size)
+        size = read(mut from, mut block, 0)
+    }
+}
+```
+
+| Name | Meaning |
+| --- | --- |
+| `open(path)`, `create(path)` | Both take the path as an array of `u8` and always give a `File` |
+| `is_open(file)` | Whether that worked. It is `true` for standard input, output and error |
+| `problem(file)` | A `str` that says why not, or an empty one if the file is open |
+
+- **Reasons.** `problem` gives one of these: `does not exist`, `is a folder`, `not allowed`, `too many open files`, `is not a possible name` or `cannot be opened`. They are the same on every system. A path is not possible if it is too long or has a byte 0 in it.
+- **Paths.** All of the array is the path. One that does not start with `/` begins at the folder in which the program was started. It can contain any byte but 0.
+- **A file that is not open.** Reading or writing one is a [trap](#evaluation), so a program that does not ask never mistakes it for an empty file. Reading a file from `create` is a trap too, and so is writing one from `open`.
+- **Closing.** A file is closed when its [owner](#memory-and-owners) ends or gets another file. To close one earlier, give it to a function with `move`. If the system says only then that writing failed, the program writes `cannot write: ` and the reason to standard error and exits with status 1. After `stop` or a trap the system closes all files, and such a failure goes unnoticed.
+- **Effects.** `is_open` and `problem` have none. Everything else about files has [`io`](#contracts), and nothing has `alloc`.
+
+An implementation may not allow files at all. In the playground, `open` and `create` fail with `not allowed`.
 
 ## Contracts
 
@@ -489,7 +532,7 @@ A function has an effect if its own code causes it, or if it calls a function th
 
 | Effect | Cause |
 | --- | --- |
-| `io` | `print`, [`stop`](#arguments-and-exit-status), `input`, `output`, `errors`, `read`, `write`, or the end of the owner of a [file](#standard-input-and-output) |
+| `io` | `print`, [`stop`](#arguments-and-exit-status), `input`, `output`, `errors`, `open`, `create`, `read`, `write`, or the end of the owner of a [file](#standard-input-and-output) |
 | `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values. Not on [fractions](#fractions) |
 | `recursion` | A call that can lead back to the function that makes it |
 | `copy` | Copying an array or a structure that exists already, see below |
@@ -580,6 +623,7 @@ These stop the program with a **trap**:
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
 | `read` from or `write` to a [file](#standard-input-and-output) with a range outside the array | `index out of range` |
+| `read` from or `write` to a [file](#files) that could not be opened | `file is not open` |
 | `read` from a file for writing | `file is not open for reading` |
 | `write` to a file for reading | `file is not open for writing` |
 | `new [n of x]` with `n` below 0 | `negative array length` |

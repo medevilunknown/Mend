@@ -243,15 +243,16 @@
     "docs/rfcs/0009-files-and-arguments.md",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_arguments.py",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_streams.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_open_files.py",
     "tests/test_apps.py"
    ],
    "limitations": [
-    "Opening files by name needs C code"
+    "No folders, deleting, renaming or adding to a file, and no Windows"
    ],
    "remaining": [
-    "Opening and creating files"
+    "Folders, and adding to the end of a file"
    ],
-   "next_action": "Build the third step of RFC 0009"
+   "next_action": "Add more when a program needs it"
   },
   {
    "id": "language.concurrency",

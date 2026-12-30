@@ -107,6 +107,16 @@ class Console(interpreter.Streams):
     def __init__(self):
         self.waiting = bytearray()
 
+    def open(self, path, create):
+        low = os.open(path, (os.O_WRONLY | os.O_CREAT | os.O_TRUNC if create else os.O_RDONLY) | os.O_NOCTTY, 0o666)
+        if low > 2:
+            return low
+        import fcntl    # which Windows does not have
+        try:
+            return fcntl.fcntl(low, fcntl.F_DUPFD_CLOEXEC, 3)
+        finally:
+            os.close(low)
+
     def read(self, size):
         return os.read(0, size)
 

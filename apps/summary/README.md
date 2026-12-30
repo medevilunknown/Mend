@@ -4,10 +4,10 @@ Reads a table and prints one line about each column: how many cells hold a numbe
 
 ```sh
 python3 compiler/anvil.py build apps/summary/summary.mend
-./build/summary < my-table.csv
+./build/summary my-table.csv
 ```
 
-Run this from the main folder of the repository. You need Python 3.9 and a C compiler on macOS or Linux. For this table
+Without a name it reads standard input. Run this from the main folder of the repository. You need Python 3.9 and a C compiler on macOS or Linux. For this table
 
 ```text
 name,age,height
@@ -73,9 +73,8 @@ CC=gcc-15 python3 run.py my-results.csv
 
 ## What Mend still lacks
 
-Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). [Modules](../../docs/SPEC.md#modules), arguments and standard input followed, so three files no longer have to be joined by hand and no C is left. These are still missing:
+Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). [Modules](../../docs/SPEC.md#modules), arguments and [files](../../docs/SPEC.md#files) followed, so three files no longer have to be joined by hand and no C is left. This is still missing:
 
-- **Opening files.** The program reads only its standard input.
 - **Names for states.** The reader is in state 0 to 4, and a comment says what they mean. C and Rust have enumerations.
 
 ## Limits

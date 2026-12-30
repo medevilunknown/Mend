@@ -37,4 +37,4 @@ Until then GitHub treats `.mend` files as plain text. We will apply when other p
 
 ## What can be built today
 
-A Mend program can have several files. It can calculate with whole numbers and fractions, and work with lists of any length. It reads its input and writes its output. So small command line tools are possible, such as one that [sorts lines](https://github.com/medevilunknown/Mend/tree/main/apps/sort) or [sums up a CSV file](https://github.com/medevilunknown/Mend/tree/main/apps/summary). Mend itself cannot open files or use the network, so a web server or a game is out of reach. The [roadmap](/roadmap/) has the order in which that changes.
+A Mend program can have several files. It can calculate with whole numbers and fractions, and work with lists of any length. It reads and writes files. So small command line tools are possible, such as one that [sorts lines](https://github.com/medevilunknown/Mend/tree/main/apps/sort) or [sums up a CSV file](https://github.com/medevilunknown/Mend/tree/main/apps/summary). Mend cannot use the network yet, so a web server or a game is out of reach. The [roadmap](/roadmap/) has the order in which that changes.
