@@ -10,6 +10,13 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 37](https://github.com/medevilunknown/ANVIL/pull/37)
+
+- [`@deny(alloc)`](/mend/docs/#contracts): a promise that a function never makes an array with `new`, itself or through anything it calls. The error shows the way to the hidden allocation. `free` is an effect of its own. This is the fourth step of the [memory proposal](/research/memory/)
+- A test compares these promises with what the allocator of the system saw while programs ran
+- For C functions there is `@assume(no alloc)`. With `--test-claims`, the program stops if such a function allocates, on macOS and Linux
+- `anvil effects` shows `unknown` for a function that reaches C unless all six effects are ruled out
+
 **Anvil** · [pull request 36](https://github.com/medevilunknown/ANVIL/pull/36)
 
 - [Arrays made while the program runs](/mend/docs/#memory-and-owners): `new [n of 0]`. Each has one owner, `move a` gives it away, and the compiler frees it. There is no garbage collector. This is the third step of the [memory proposal](/research/memory/)

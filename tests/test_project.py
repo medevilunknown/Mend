@@ -172,7 +172,6 @@ class Missing(unittest.TestCase):
         ('docs/SPEC.md', 'concurrency', 'fn f() { } fn main() { spawn f() }'),
         ('docs/SPEC.md', 'text, structures', 'extern "a.h" fn f(s: str) fn main() { }'),
         ('docs/SCORECARD.md', 'not inside other types', 'fn main() { let a = new [3 of new [1 of 0]] }'),
-        ('docs/SCORECARD.md', '| The same for never allocating | **Not yet** |', '@deny(alloc) fn main() { }'),
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
@@ -181,7 +180,8 @@ class Missing(unittest.TestCase):
                ('docs/SPEC.md', '### Memory and owners', 'fn f(move a: [i64]) { } fn main() { let a = new [3 of 0] f(move a) }'),
                ('docs/SCORECARD.md', '| Memory that grows while running | In part', 'fn main() { let n = 3 let a = new [n of 0] }'),
                ('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
-               ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }')]
+               ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }'),
+               ('docs/SCORECARD.md', '| Yes, `@deny(alloc)` |', '@deny(alloc, free) fn main() { print(1) }')]
 
     def test_claims_about_the_language_are_current(self):
         for accepted, claims in (False, self.CLAIMS), (True, self.PRESENT):

@@ -5,7 +5,7 @@ Status: Draft, implemented in part · Date: 2026-12-27
 | Part | State |
 | --- | --- |
 | `@deny` for `io`, `arithmetic` and `recursion`, with the path in the error | [In the language](../SPEC.md#contracts) since Anvil [`bb5626e`](https://github.com/medevilunknown/ANVIL/commit/bb5626e79e858c30a3bc4189f8f7352d672cdbb87181a6f75f1361c5b67a8ea2) |
-| `alloc` and `free` | Draft. There is no heap yet |
+| `alloc` and `free` | [In the language](../SPEC.md#contracts) since Anvil `0574cb7`, with the heap from [RFC 0006](0006-memory.md) |
 | Foreign functions, `@assume`, and the results Trusted and Unknown | Draft. There are no foreign calls yet |
 | Function values, modules | Draft. Neither exists yet |
 

@@ -188,7 +188,7 @@
     "Arrays of any length inside structures",
     "An application that reads input of any size"
    ],
-   "next_action": "Add the effects alloc and free, the fourth step of RFC 0006"
+   "next_action": "Allow arrays of any length inside structures, the fifth step of RFC 0006"
   },
   {
    "id": "language.modules",
@@ -272,7 +272,7 @@
   },
   {
    "id": "contracts.effects",
-   "description": "Which functions can print, use checked arithmetic, recurse or copy, and through which calls",
+   "description": "Which functions can print, use checked arithmetic, recurse, copy, or make or free arrays, and through which calls",
    "category": "contracts",
    "repository": "ANVIL",
    "status": "TESTED",
@@ -293,7 +293,7 @@
     "Reachable means that a path exists, not that a run takes it"
    ],
    "remaining": [
-    "Effects for allocation and waiting"
+    "Effects for waiting"
    ],
    "next_action": "Add effects together with the features that cause them"
   },
@@ -317,7 +317,7 @@
     "docs/rfcs/0001-resource-contracts.md"
    ],
    "limitations": [
-    "Only io, arithmetic, recursion and copy"
+    "Only io, arithmetic, recursion, copy, alloc and free"
    ],
    "remaining": [
     "A benchmark that shows the cost at run time is zero"
@@ -326,30 +326,34 @@
   },
   {
    "id": "contracts.allocation",
-   "description": "Contracts about memory allocation and waiting",
+   "description": "Contracts about memory allocation: @deny(alloc) and @deny(free)",
    "category": "contracts",
-   "repository": "Mend",
-   "status": "RFC",
+   "repository": "ANVIL",
+   "status": "TESTED",
    "depends_on": [
     "contracts.deny",
     "language.memory"
    ],
-   "specification": "RFC",
-   "implementation": "RESEARCH",
-   "tests": null,
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": "RFC",
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/rfcs/0001-resource-contracts.md",
+    "docs/SPEC.md#contracts",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_effects.py",
+    "docs/rfcs/0006-memory.md",
     "experiments/002"
    ],
    "limitations": [
-    "The prototype reads C, not Mend"
+    "What a C function does rests on @assume. --test-claims counts its allocations on macOS and on Linux with glibc",
+    "The heap only, not the stack"
    ],
    "remaining": [
-    "Everything in the compiler"
+    "A limit on how much is allocated",
+    "Contracts about waiting, which need a definition first"
    ],
-   "next_action": "Add the effects alloc and free to Anvil"
+   "next_action": "Follow arrays inside structures when they exist"
   },
   {
    "id": "compiler.bootstrap",

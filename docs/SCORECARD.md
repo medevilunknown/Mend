@@ -72,7 +72,7 @@ In C, all four have no defined result, so another compiler or computer can do so
 | A function can promise to never print, checked through every call | Yes, `@deny(io)` | No | No | No | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/effects.md), a function must list what it uses |
 | The same for never recursing | Yes, `@deny(recursion)` | No | No | No | We did not find it |
 | The same for never copying an array or structure | Yes, `@deny(copy)` | No | No, but copies of large types are mostly written out as `clone()` | No. It shares them instead | No, but copies are [mostly written out](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md) as `clone()` |
-| The same for never allocating | **Not yet** | [In Clang](https://clang.llvm.org/docs/FunctionEffectAnalysis.html), as an extension | No | No | [While running](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md), not when compiling |
+| The same for never allocating | Yes, `@deny(alloc)` | [In Clang](https://clang.llvm.org/docs/FunctionEffectAnalysis.html), as an extension | No | No | [While running](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/perf.md), not when compiling |
 | Can call C | In part: [numbers, bytes and arrays of them](SPEC.md#calling-c), not text or structures | Yes | Yes | Yes | [Yes](https://github.com/anomalyco/blood/blob/v0.0.25/docs/guide/ffi.md) |
 | Windows | **Not tried** | Yes | Yes | Yes | Experimental |
 | Used in production | **No** | Everywhere | Widely | Everywhere | It calls itself early pre-alpha |

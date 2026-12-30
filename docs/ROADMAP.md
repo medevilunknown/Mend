@@ -13,7 +13,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Three of its five steps are done: arrays can be made while the program runs, and are freed by the compiler. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
+4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Four of its five steps are done: arrays can be made while the program runs, are freed by the compiler, and `@deny(alloc)` rejects the hidden allocation of experiment 002 in a Mend program. *Finished when* a structure can hold such an array and an application reads input of any size.
 5. **Modules and packages,** with the effects of public functions written down.
 6. **A larger program** that needs text, files and a heap.
 
@@ -30,4 +30,4 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 - **Structures.** Fixed size, no heap, inside arrays and the other way round. They are values: changing one never changes another.
 - **Arrays.** Fixed size, with every index checked. A wrong one stops the program with its position. Passing an array to a function copies nothing.
 - **Effects through calls.** Anvil reports whether each function can print, use checked arithmetic or recurse, and through which calls. The tests compare the claims with what programs do.
-- **Contracts for these effects.** `@deny` rejects a program in which one is reachable, and the error shows the whole path. A contract that rests on a claim about C is reported as trusted, and `alloc` comes with the heap.
+- **Contracts for these effects.** `@deny` rejects a program in which one is reachable, and the error shows the whole path. A contract that rests on a claim about C is reported as trusted. `alloc` and `free` came with the heap.

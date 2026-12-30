@@ -144,7 +144,7 @@ def main():
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
     parser.add_argument('--test-claims', action='store_true',
-                        help='stop if a C function that is assumed to have no io writes output, and report what was tested')
+                        help='stop if a C function writes output or allocates although it is assumed not to, and report what was tested')
     parser.add_argument('--keep-checks', action='store_true',
                         help='keep the checks that are proven unnecessary. The program must behave the same')
     args = parser.parse_args()

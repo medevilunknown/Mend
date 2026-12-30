@@ -50,6 +50,7 @@ free(unused);</code></pre>
 <p>Our <a href="/research/resource-contracts/">draft proposal</a> therefore checks promises before optimization. It will reject some code whose final binary never allocates. In exchange, the answer depends only on what you wrote.</p>
 <h2 id="what-we-do-not-know">What we do not know</h2>
 <p>Eight tiny functions cannot show how often this would complain about good code in a real project. A path to <code>malloc</code> may sit behind a condition that is never true, and the tool would still object. The prototype reads C, and nothing in Mend enforces this today. Mend cannot even allocate yet.</p>
+<p><em>Update, 30 December:</em> it can now, and <code>@deny(alloc)</code> rejects a Mend version of <code>update</code> with <a href="/mend/docs/#contracts">the way to the allocation</a>. The answer to the question at the end is <code>@assume(no alloc)</code>: the promise is then reported as trusted, not verified.</p>
 <h2 id="run-it">Run it</h2>
 <p>You need Python 3.9 or newer and clang, on macOS or Linux. We used Apple clang 21 on an M2.</p>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git

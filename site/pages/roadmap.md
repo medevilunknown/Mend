@@ -11,7 +11,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 1. Leaving out overflow and index checks that are proven unnecessary
 2. A `mend` command and a language server
-3. Ownership and heap allocation, with allocation as something a contract can rule out
+3. Arrays of any length inside structures, and a program that reads input of any size
 4. Modules and packages
 
 ## Anvil
