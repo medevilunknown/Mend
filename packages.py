@@ -110,18 +110,18 @@ class Package:
         for item in tree.functions:
             if file(item) and item.name == 'main':
                 raise ValueError(f'a package has no main, and {file(item)} has one')
-        public = [item.name for item in tree.structs + tree.functions if item.public and file(item) == main]
+        public = [item.name for item in tree.structs + tree.enums + tree.functions if item.public and file(item) == main]
         if not public:
-            raise ValueError(f'{main} has no pub fn or pub struct, so nobody could use it')
+            raise ValueError(f'{main} has no pub fn, pub struct or pub enum, so nobody could use it')
         module = anvil.to_module(checker.check(tree, library=True))
         summary = effects.summarize(module)
         self.source = source
         self.effects = {name: summary[name] for name in public if name in summary}
-        self.types = self._types(tree, {item.name: item for item in tree.structs if file(item)})
+        self.types = self._types(tree, {item.name: item for item in tree.structs + tree.enums if file(item)})
 
     @staticmethod
-    def _types(tree, structs):
-        """What a program can see: the types of the public functions, and the structures of the package that they lead to."""
+    def _types(tree, declared):
+        """What a program can see: the types of the public functions, and the structures and enumerations of the package that they lead to."""
         found, waiting = {}, []
 
         def show(node):
@@ -136,13 +136,15 @@ class Package:
         for item in tree.functions:
             if item.public and item.name == plain(item.name):
                 found[item.name] = f'fn({", ".join(map(param, item.params))})' + (f' -> {show(item.result)}' if item.result else '')
-        waiting += [name for name, item in structs.items() if item.public and name == plain(name)]
+        waiting += [name for name, item in declared.items() if item.public and name == plain(name)]
         seen = set()
         while waiting:
             name = waiting.pop(0)
-            if name in structs and name not in seen:
+            if name in declared and name not in seen:
                 seen.add(name)
-                found[plain(name)] = 'struct { ' + ', '.join(f'{field.name}: {show(field.type)}' for field in structs[name].fields) + ' }'
+                item = declared[name]
+                parts = [f'{field.name}: {show(field.type)}' for field in item.fields] if isinstance(item, syntax.Struct) else [case.name for case in item.cases]
+                found[plain(name)] = f'{"struct" if isinstance(item, syntax.Struct) else "enum"} {{ {", ".join(parts)} }}'
         return found
 
     def more(self, before, than):

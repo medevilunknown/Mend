@@ -77,9 +77,9 @@ CC=gcc-15 python3 run.py my-results.csv
 
 ## What Mend still lacks
 
-Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). [Modules](../../docs/SPEC.md#modules), arguments and [files](../../docs/SPEC.md#files) followed, so three files no longer have to be joined by hand and no C is left. This is still missing:
+Writing this showed what is missing most. The heading was a list of 56 byte values at first, so Mend now has [`text.bytes`](../../docs/SPEC.md#the-bytes-of-a-string). [Modules](../../docs/SPEC.md#modules), arguments and [files](../../docs/SPEC.md#files) followed, so three files no longer have to be joined by hand and no C is left. The states of the reader in `csv` were numbers with a comment, and are an [enumeration](../../docs/SPEC.md#enumerations) now. This is still missing:
 
-- **Names for states.** The reader in `csv` is in state 0 to 4, and a comment says what they mean. C and Rust have enumerations.
+- **An answer that is not there.** Reading a number gives a structure with a field `good`, and nothing makes a program look at it. Enumerations whose cases have fields are [planned](../../docs/rfcs/0012-enumerations.md).
 
 ## Limits
 

@@ -20,4 +20,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0009 · Files and arguments](0009-files-and-arguments.md) | Draft, implemented |
 | [0010 · The mend command and tests](0010-command-and-tests.md) | Draft, implemented |
 | [0011 · Packages](0011-packages.md) | Draft, implemented |
-| [0012 · Enumerations](0012-enumerations.md) | Draft |
+| [0012 · Enumerations](0012-enumerations.md) | Draft, first of three steps implemented |

@@ -2,11 +2,11 @@
 
 Status: Draft · Date: 2026-12-31
 
-Nothing here is implemented. The [open questions](#open-questions) come first.
+The first step works: cases without fields, `match` and `==`, as in the [specification](../SPEC.md#enumerations). Cases with fields are not built yet. The [questions](#decisions) are decided as suggested.
 
 ## Problem
 
-Some values are one of a few cases: a search finds a place or nothing, and a reader is inside quotes or not. Mend has no type for this. Programs use numbers and flags, and the compiler cannot tell when they are wrong. Three examples, tried with Anvil `399913c`:
+Some values are one of a few cases: a search finds a place or nothing, and a reader is inside quotes or not. Mend had no type for this. Programs used numbers and flags, and the compiler could not tell when they are wrong. Three examples, tried with Anvil `399913c`:
 
 - **A number that means nothing.** The package [`csv`](../../shared/csv/csv.mend) keeps where it is as a number from 0 to 4, and a comment says what each one means. We changed one `table.state = 3` to `5`. `mendlang check` accepts it. A test found the mistake, but only because somebody had written that test.
 - **An answer that is not there.** This prints `0`, as if 25 were the first number:
@@ -71,11 +71,9 @@ After a `match` in which every block returns, a function needs no other `return`
 
 ## Errors
 
-The codes will be chosen while building it.
-
 | Program | Message |
 | --- | --- |
-| A `match` without `nothing` | the case `nothing` is missing, with a hint to add it or `else` |
+| A `match` without `nothing` | `E0210`: this match of Found also needs nothing, or else |
 | A case twice, or `else` with nothing left for it | the second one, or the `else`, can never run |
 | `State.quote` | `State` has no case `quote`, did you mean `quotes`? |
 | `found.place` | fields of a case are only reachable in `match` |
@@ -84,10 +82,8 @@ The codes will be chosen while building it.
 
 ## Costs
 
-None of this is measured yet.
-
-- **Memory:** one byte for the case, and room for the fields of the largest case, plus what alignment adds. `Found` takes 16 bytes in C, as many as the structure above.
-- **Time:** a `match` becomes a `switch` in C. `csv` compares its state for each byte, so `summary` is the program to measure before and after.
+- **Memory:** a value without fields takes one byte. With fields, it will be one byte for the case, and room for the fields of the largest case, plus what alignment adds. `Found` takes 16 bytes in C, as many as the structure above.
+- **Time:** a `match` becomes comparisons of one byte, one after the other. `csv` compares its state for each byte, and `summary` [takes as long as before](../../apps/README.md#with-names-for-states): 2.2% more with clang and 0.4% less with gcc, on a machine where an unchanged program differed by up to 6.2%. A first version was 15% slower, because of how its steps were ordered.
 - **Two new keywords,** `enum` and `match`. No program in either repository uses them as names. Others would have to rename theirs.
 - **No common type for "a value or nothing".** That needs generics. Until then each file declares its own `Found`.
 
@@ -98,7 +94,9 @@ None of this is measured yet.
 - **Values that must be looked at,** so that ignoring `good` is an error. That needs a rule for what counts as looking, and `if number.good { }` would pass.
 - **Do nothing,** and rely on tests. They found the wrong number here. They do not help the next person who adds a case.
 
-## Open questions
+## Decisions
+
+All four were decided as suggested, on 2026-12-31.
 
 1. **Is the type written before a case?** Suggested: yes for a value, `State.quotes`, and no in a `match`, where the type is known. The other choice, plain `quotes`, is shorter, but a reader has to search for where it comes from, and two enumerations in one file could not share a case name.
 2. **Can a `match` leave cases to `else`?** Suggested: yes. It is honest about "the rest", and code with 20 cases needs it. The cost is that a new case goes there without a message. The other choice is to list every case always.
@@ -109,6 +107,6 @@ None of this is measured yet.
 
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
-1. **Cases without fields,** with `match`, `else`, `==` and the language server. *Finished when* `csv` uses `State`, the change from 3 to 5 is rejected, and `summary` is measured before and after.
+1. Done. **Cases without fields,** with `match`, `else`, `==` and the language server. *Finished when* `csv` uses `State`, the change from 3 to 5 is rejected, and `summary` is measured before and after.
 2. **Cases with fields.** *Finished when* the search above runs, and `read_number` in the library gives back a number or nothing.
 3. **Cases that own arrays,** if question 4 is decided that way. *Finished when* the second check rejects a missing and a double free in a `match`.

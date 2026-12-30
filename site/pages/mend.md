@@ -59,7 +59,7 @@ Mend can also [call C functions](/mend/docs/#calling-c) with numbers. The compil
 
 ## Proposed
 
-[Enumerations](/research/enumerations/), for values that are one of a few cases.
+[Enumerations whose cases carry values](/research/enumerations/), such as a place or nothing. Plain ones, with `match`, already work.
 
 A promise that a function never waits. It needs an exact meaning first.
 

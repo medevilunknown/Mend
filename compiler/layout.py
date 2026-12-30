@@ -1,7 +1,7 @@
 """How types are written, and the space their values need.
 
 Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and the name
-of a structure. [i64] is an array of any length, for a variable, a parameter or a result.
+of a structure. State of an enumeration is enum State, and u8 in the IR. [i64] is an array of any length, for a variable, a parameter or a result.
 A structure can have a field of type [i64], and then owns the array: it is given away and
 freed as a whole. No array has elements that own something.
 A File of the module system is owned in the same way, and is closed instead of freed.
@@ -11,11 +11,16 @@ is the same, and owns the array: it was made with new and has to be freed once.
 """
 from __future__ import annotations
 
+import re
 import struct
 
 # Size and alignment in bytes. A str is an address and a size.
 SCALARS = {'i64': (8, 8), 'f64': (8, 8), 'u8': (1, 1), 'bool': (1, 1), 'str': (16, 8)}
 UNIT = 'unit'
+# In front of the name of an enumeration, so that a type says what it is.
+ENUM = 'enum '
+# The most cases of one.
+MOST_CASES = 256
 # A call with the name of one of these types makes it from a number of another, as in u8(n) and i64(b).
 CONVERSIONS = {'i64': ('u8', 'f64'), 'f64': ('i64',), 'u8': ('i64',)}
 # The only function that is part of the language. It takes and gives an f64.
@@ -78,9 +83,18 @@ def innermost(ty):
     return ty
 
 
+def is_enum(ty):
+    return bool(ty) and ty.startswith(ENUM)
+
+
+def in_ir(ty):
+    """The type in the IR, which only knows the numbers of cases."""
+    return ty and re.sub(ENUM + r'[\w@]+', 'u8', ty)
+
+
 def is_composite(ty):
     """Whether values of the type have parts: an array, a structure or a File."""
-    return bool(ty) and ty not in SCALARS and ty != UNIT and ty[0] != '&'
+    return bool(ty) and ty not in SCALARS and ty != UNIT and ty[0] != '&' and not is_enum(ty)
 
 
 def in_place(ty):
@@ -130,6 +144,8 @@ def measure(ty, structs):
     """Size, alignment and depth of a type. structs has the same for each structure."""
     if ty in SCALARS:
         return (*SCALARS[ty], 0)
+    if is_enum(ty):
+        return (*SCALARS['u8'], 0)
     if ty in structs:
         return structs[ty]
     if ty == FILE:

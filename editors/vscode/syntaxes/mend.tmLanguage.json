@@ -22,7 +22,7 @@
       ]
     },
     {
-      "begin": "\\bimport\\b", "end": "\\bfrom\\b(?=\\s*\"|\\s+[a-z_][A-Za-z_0-9]*\\s*$)|(?=\"|@|\\b(?:fn|struct|pub|import|let)\\b)",
+      "begin": "\\bimport\\b", "end": "\\bfrom\\b(?=\\s*\"|\\s+[a-z_][A-Za-z_0-9]*\\s*$)|(?=\"|@|\\b(?:fn|struct|enum|pub|import|let)\\b)",
       "beginCaptures": {"0": {"name": "keyword.control.import.mend"}},
       "endCaptures": {"0": {"name": "keyword.control.from.mend"}},
       "patterns": [
@@ -41,6 +41,14 @@
       "match": "\\b(struct)\\s+([A-Za-z_][A-Za-z_0-9]*)",
       "captures": {"1": {"name": "keyword.declaration.struct.mend"}, "2": {"name": "entity.name.type.mend"}}
     },
+    {
+      "match": "\\b(enum)\\s+([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {"1": {"name": "keyword.declaration.enum.mend"}, "2": {"name": "entity.name.type.mend"}}
+    },
+    {
+      "match": "\\b([A-Z][A-Za-z_0-9]*)(\\.)([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {"1": {"name": "entity.name.type.mend"}, "2": {"name": "punctuation.accessor.mend"}, "3": {"name": "variable.other.enummember.mend"}}
+    },
     {"match": "(:|->)\\s*(i64|f64|u8|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
     {"match": "(:|->)\\s*([A-Z][A-Za-z_0-9]*)\\b(?!\\()", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "entity.name.type.mend"}}},
     {
@@ -58,10 +66,10 @@
         "5": {"name": "entity.name.type.mend"}
       }
     },
-    {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
+    {"name": "keyword.control.mend", "match": "\\b(if|else|match|while|return)\\b"},
     {"name": "keyword.other.of.mend", "match": "\\bof\\b(?=\\s+[\\w\"\\[(!-])"},
     {"name": "keyword.operator.new.mend", "match": "\\b(new|move)\\b"},
-    {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct|pub|import)\\b"},
+    {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct|enum|pub|import)\\b"},
     {"name": "support.type.mend", "match": "\\b(i64|f64|u8)(?=\\()"},
     {"name": "support.function.builtin.mend", "match": "\\b(print|sqrt(?=\\())\\b"},
     {"name": "constant.language.boolean.mend", "match": "\\b(true|false)\\b"},

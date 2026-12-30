@@ -9,6 +9,15 @@
 import expect from system
 import Text, add_byte, add_bytes, empty_text from text
 
+// Where the reader is.
+pub enum State {
+    start,          // of a cell
+    inside,         // a cell without quotes
+    quotes,         // inside quotes
+    after_quote,    // after a quote inside quotes, which may be the first of two
+    after_return,   // after that and a CR
+}
+
 pub struct Reader {
     cell: Text,         // what is in the cell, without its quotes
     column: i64,        // of the cell, from 0
@@ -17,15 +26,13 @@ pub struct Reader {
     problem: str,       // why the rest cannot be read, or nothing
 
     // The others are only for the functions here.
-    // Where the reader is: 0 at the start of a cell, 1 inside one, 2 inside quotes, 3 after a quote inside quotes,
-    // 4 after that and a CR.
-    state: i64,
+    state: State,
     at: i64, given: bool, broken: bool, first: bool, quote_line: i64,
 }
 
 pub fn new_reader() -> Reader {
     return Reader(cell: empty_text(), column: 0, last: false, line: 1, problem: "",
-        state: 0, at: 0, given: false, broken: false, first: true, quote_line: 0)
+        state: State.start, at: 0, given: false, broken: false, first: true, quote_line: 0)
 }
 
 // Forgets the cell that was given, and counts the end of its line.
@@ -42,7 +49,7 @@ fn go_on(mut table: Reader) {
 }
 
 fn give(mut table: Reader, last: bool) -> bool {
-    table.state = 0
+    table.state = State.start
     table.last = last
     table.given = true
     return true
@@ -56,11 +63,11 @@ fn stop_reading(mut table: Reader, problem: str) -> bool {
 // Whether the end of a line also ends a cell. A line with nothing in it has none.
 fn end_line(mut table: Reader) -> bool {
     // The line may end with a CR and a line feed.
-    if table.state == 1 && table.cell.used > 0 && table.cell.bytes[table.cell.used - 1] == u8(13) {
+    if table.state == State.inside && table.cell.used > 0 && table.cell.bytes[table.cell.used - 1] == u8(13) {
         table.cell.used = table.cell.used - 1
-        if table.cell.used == 0 { table.state = 0 }
+        if table.cell.used == 0 { table.state = State.start }
     }
-    if table.state == 0 && table.column == 0 { return false }
+    if table.state == State.start && table.column == 0 { return false }
     return give(mut table, true)
 }
 
@@ -68,7 +75,7 @@ fn end_line(mut table: Reader) -> bool {
 fn drop_mark(mut table: Reader) {
     if table.cell.bytes[0] == u8(239) && table.cell.bytes[1] == u8(187) && table.cell.bytes[2] == u8(191) {
         table.cell.used = 0
-        table.state = 0
+        table.state = State.start
     }
 }
 
@@ -82,13 +89,13 @@ pub fn next_cell(mut table: Reader, bytes: [u8], count: i64) -> bool {
     while i < count {
         let byte = bytes[i]
         i = i + 1
-        if table.state == 2 {
-            if byte == quote { table.state = 3 } else { add_byte(mut table.cell, byte) }
+        if table.state == State.quotes {
+            if byte == quote { table.state = State.after_quote } else { add_byte(mut table.cell, byte) }
             if byte == u8(10) { table.line = table.line + 1 }
-        } else if table.state == 3 && byte == quote {
+        } else if table.state == State.after_quote && byte == quote {
             // Two quotes inside quotes stand for one.
             add_byte(mut table.cell, byte)
-            table.state = 2
+            table.state = State.quotes
         } else if byte == u8(10) {
             if end_line(mut table) {
                 table.broken = true
@@ -96,19 +103,27 @@ pub fn next_cell(mut table: Reader, bytes: [u8], count: i64) -> bool {
                 return true
             }
             table.line = table.line + 1
-        } else if byte == u8(44) && table.state != 4 {
+        } else if byte == u8(44) && table.state != State.after_return {
             table.at = i
             return give(mut table, false)
-        } else if table.state >= 3 {
-            if table.state == 4 || byte != u8(13) { return stop_reading(mut table, "text after a closing quote") }
-            table.state = 4
-        } else if byte == quote && table.state == 0 {
-            table.state = 2
-            table.quote_line = table.line
         } else {
-            add_byte(mut table.cell, byte)
-            table.state = 1
-            if table.first && table.cell.used == 3 { drop_mark(mut table) }
+            match table.state {
+                after_quote {
+                    if byte != u8(13) { return stop_reading(mut table, "text after a closing quote") }
+                    table.state = State.after_return
+                }
+                after_return { return stop_reading(mut table, "text after a closing quote") }
+                else {
+                    if byte == quote && table.state == State.start {
+                        table.state = State.quotes
+                        table.quote_line = table.line
+                    } else {
+                        add_byte(mut table.cell, byte)
+                        table.state = State.inside
+                        if table.first && table.cell.used == 3 { drop_mark(mut table) }
+                    }
+                }
+            }
         }
     }
     table.at = 0
@@ -120,7 +135,7 @@ pub fn next_cell(mut table: Reader, bytes: [u8], count: i64) -> bool {
 pub fn last_cell(mut table: Reader) -> bool {
     if table.problem.bytes.len > 0 { return false }
     go_on(mut table)
-    if table.state == 2 {
+    if table.state == State.quotes {
         table.line = table.quote_line
         return stop_reading(mut table, "a quote that is never closed")
     }

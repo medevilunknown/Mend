@@ -438,6 +438,58 @@ fn main() {
         self.assertEqual(self.running.at('hover', self.name, where)['range'], where)
 
 
+class Enumerations(Server):
+    TEXT = '''import Mark from "b.mend"
+
+// What it does.
+enum State {
+    start, // not here
+    // It stands.
+    stop
+}
+
+fn next(state: State) -> State {
+    match state {
+        start { return State.stop }
+        stop { }
+    }
+    print(Mark.x == Mark.y)
+    return state
+}
+'''
+
+    def setUp(self):
+        super().setUp()
+        self.write('b.mend', 'pub enum Mark { x, y }\n')
+        self.name, self.running = self.uri('a.mend'), self.editor()
+        self.running.open(self.name, self.TEXT)
+        self.assertEqual(self.running.errors(self.name), [])
+
+    def test_hover(self):
+        whole = 'enum State {\n    start, // not here\n    // It stands.\n    stop\n}\n```\n\nWhat it does.'
+        for words, number, code in (('State', 0, whole), ('State', 1, whole), ('State', 3, whole), ('start', 0, 'State.start\n```'),
+                                    ('start', 1, 'State.start\n```'), ('stop', 0, 'State.stop\n```\n\nIt stands.'),
+                                    ('stop', 1, 'State.stop\n```\n\nIt stands.'), ('stop', 2, 'State.stop\n```\n\nIt stands.'),
+                                    ('state', 0, 'state: State\n```'), ('state', 2, 'state: State\n```'),
+                                    ('Mark', 1, 'pub enum Mark { x, y }\n```'), ('y)', 0, 'Mark.y\n```')):
+            with self.subTest(words, number=number):
+                found = self.running.at('hover', self.name, place(self.TEXT, words, number))
+                self.assertEqual(found['contents']['value'], '```mend\n' + code)
+
+    def test_definition(self):
+        for words, number, first in (('State', 3, 0), ('stop', 1, 0), ('stop', 2, 0), ('start', 1, 0)):
+            with self.subTest(words, number=number):
+                self.assertEqual(self.running.at('definition', self.name, place(self.TEXT, words, number)),
+                                 {'uri': self.name, 'range': place(self.TEXT, words, first)})
+        found = self.running.at('definition', self.name, place(self.TEXT, 'y)'))
+        self.assertEqual(found, {'uri': self.uri('b.mend'), 'range': place('pub enum Mark { x, y }\n', 'y')})
+
+    def test_symbols(self):
+        found = self.running.ask('textDocument/documentSymbol', {'textDocument': {'uri': self.name}})['result']
+        self.assertEqual([(item['name'], item['kind']) for item in found], [('State', 10), ('next', 12)])
+        self.assertEqual([(item['name'], item['kind']) for item in found[0]['children']], [('start', 22), ('stop', 22)])
+
+
 class Completion(Server):
     """The bar in each text is the cursor."""
     START = '''import exp as power from numbers
@@ -508,6 +560,24 @@ fn main() {
         self.assertEqual(list(self.inside('print("text".|)')), ['bytes'])
         self.assertEqual(self.inside('print(first.|)'), {})
         self.assertEqual(self.inside('print(nothing.|)'), {})
+
+    def test_cases(self):
+        start = 'enum State { start, stop, wait }\nfn f(state: State, State2: i64) {\n    '
+        for body in ('let a = State.|', 'print(state == State.st|)', 'if state == State.|', 'f(State.|'):
+            with self.subTest(body):
+                found = self.offered(start + body + '\n}\n')
+                self.assertEqual({name: item['detail'] for name, item in found.items()},
+                                 {'start': 'State.start', 'stop': 'State.stop', 'wait': 'State.wait'})
+                self.assertEqual(found['stop']['kind'], 20)
+        for body, names in {'match state { | }': {'start', 'stop', 'wait', 'else'}, 'match state { stop { } st| }': {'start', 'wait', 'else'},
+                            'match state { | stop { } else { } }': {'start', 'wait'}, 'match state { stop { } |': {'start', 'wait', 'else'}}.items():
+            with self.subTest(body):
+                self.assertEqual(set(self.offered(start + body + '\n}\n')), names)
+        found = self.offered(start + 'let a = |\n}\n')
+        self.assertEqual((found['State']['kind'], found['match']['kind']), (13, 14))
+        self.assertNotIn('enum', found)
+        self.assertIn('State', self.offered(start + 'let a: |\n}\n'))
+        self.assertIn('state', self.offered(start + 'match |\n}\n'))
 
     def test_fields_of_a_new_value(self):
         self.assertEqual(set(self.inside('let p = Point(|)')), {'x', 'size'})

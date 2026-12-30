@@ -3,7 +3,7 @@
   "packages": {
     "csv": {
       "from": "../../shared/csv",
-      "sha256": "d52c0b51060ad53310b5bd449db9baafe68ef3c02a6ea269be3446223a57fd59",
+      "sha256": "f9d83938e289bc56cc31afe3336bbc1d9f928f3eb92b6322a454fe2c2bdecfb0",
       "effects": {
         "new_reader": [
           "alloc"

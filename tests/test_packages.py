@@ -121,6 +121,17 @@ class Packages(unittest.TestCase):
                 self.write('shared/csv/csv.mend', text)
                 self.refused(f'  {reason}\n')
 
+    def test_an_enumeration_counts(self):
+        """With one more case, a match in a program may miss it. The order matters to nobody, but is part of what is written."""
+        first = 'import State from "bytes.mend"\npub fn first() -> State { return State.a }\n'
+        self.write('shared/csv/csv.mend', first)
+        self.write('shared/csv/bytes.mend', 'pub enum State { a, b }\n')
+        self.add()
+        self.write('shared/csv/bytes.mend', 'pub enum State { a, b, c }\n')
+        self.refused('  State is now enum { a, b, c }, was enum { a, b }\n')
+        self.write('shared/csv/csv.mend', 'pub enum Only { a }\n')
+        self.assertEqual(self.add('csv', '--accept')[0], 0)
+
     def test_a_structure_that_is_only_returned_counts(self):
         self.write('shared/csv/bytes.mend', BYTES + 'pub struct Pair { a: i64 }\npub fn pair() -> Pair { return Pair(a: 1) }\n')
         self.write('shared/csv/csv.mend', 'import pair, Pair from "bytes.mend"\npub fn first() -> Pair { return pair() }\n')
@@ -203,7 +214,7 @@ class Packages(unittest.TestCase):
         self.write('shared/linked/linked.mend', 'pub fn f() { }')
         (self.folder / 'shared/linked/secret.mend').symlink_to(self.folder / 'shared/csv/csv.mend')
         cases = {'text': 'text is a name of the library', 'nothing': '../shared/nothing has no nothing.mend', 'gone': 'there is no folder ../shared/gone',
-                 'empty': 'empty.mend has no pub fn or pub struct', 'native': 'a package cannot call C, and native.mend declares floor',
+                 'empty': 'empty.mend has no pub fn, pub struct or pub enum', 'native': 'a package cannot call C, and native.mend declares floor',
                  'program': 'a package has no main, and program.mend has one', 'linked': 'secret.mend is a link',
                  'Csv': 'a package has a name of lower-case letters, digits and _, found Csv', '9a': 'found 9a', '../csv': 'found ../csv',
                  'system': 'system is a name of the library', 'while': 'while is a word of the language'}

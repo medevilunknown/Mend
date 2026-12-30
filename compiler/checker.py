@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from . import modules, syntax as ast
 from .effects import EFFECTS
 from .source import Diagnostic, Span
-from .layout import CONVERSIONS, FILE, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
+from .layout import CONVERSIONS, ENUM, FILE, LIMIT, MOST_CASES, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, is_enum, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
 # Functions of the compiler with one value: its type, and that of the result.
@@ -63,6 +63,8 @@ class Checker:
         self.owned_parts, self.only_files = {FILE: 1}, {FILE}
         # Every type with a file in it.
         self.with_file = {FILE}
+        # Every structure with an enumeration in it.
+        self.with_enum = set()
         self.scopes = []
         self.function = None
         # Reported once: unknown functions and structures in the program, unknown bindings in a function.
@@ -78,9 +80,9 @@ class Checker:
 
     def run(self):
         first = {}
-        for item in sorted(self.program.externs + self.program.structs + self.program.functions, key=lambda item: item.span.start):
-            kind = 'structure' if isinstance(item, ast.Struct) else 'function'
-            if item.name in CONVERSIONS or kind == 'structure' and (item.name in SCALARS or item.name == UNIT):
+        for item in sorted(self.program.externs + self.program.structs + self.program.enums + self.program.functions, key=lambda item: item.span.start):
+            kind = {ast.Struct: 'structure', ast.Enum: 'enumeration'}.get(type(item), 'function')
+            if item.name in CONVERSIONS or kind != 'function' and (item.name in SCALARS or item.name == UNIT):
                 self.fail('E0203', item.name_span, f'{item.name} is a built-in type')
                 continue
             if item.name == SQUARE_ROOT:
@@ -97,6 +99,7 @@ class Checker:
             end = self.program.span.end
             if not self.library:
                 self.fail('E0204', Span(end, end), 'expected a function named main')
+        self.enumerations()
         self.structures()
         # Signatures first, so calls may refer to functions defined later.
         for function in self.program.externs:
@@ -126,6 +129,7 @@ class Checker:
                  'a test is private to its file, remove pub' if function.public else
                  'a test takes its parameters without mut or move' if any(p.mutable or p.taken for p in function.params) else
                  'no value can be chosen for a File' if any(p.type.ty in self.with_file for p in function.params) else
+                 'no value can be chosen for an enumeration yet' if any(self.has_enum(p.type.ty) for p in function.params) else
                  'a test returns nothing, use expect to check something' if function.result else None)
         if wrong:
             self.fail('E0209', function.name_span, wrong)
@@ -171,6 +175,21 @@ class Checker:
         if function.result and self.annotation(function.result) not in (*CONVERSIONS, 'bool', None):
             self.fail('E0309', function.result.span, f'only numbers and bool can come from C so far, found {function.result.ty}')
 
+    def has_enum(self, ty):
+        ty = innermost(any_length(ty) or ty)
+        return is_enum(ty) or ty in self.with_enum
+
+    def enumerations(self):
+        for enum in self.program.enums:
+            enum.numbers, spans = {}, {}
+            for number, case in enumerate(enum.cases):
+                if case.name in spans:
+                    self.fail('E0201', case.span, f'duplicate case {case.name}', (spans[case.name], 'first declared here'))
+                enum.numbers.setdefault(case.name, number)
+                spans.setdefault(case.name, case.span)
+            if len(enum.cases) > MOST_CASES:
+                self.fail('E0306', enum.name_span, f'{enum.name} has more than {MOST_CASES} cases')
+
     def structures(self):
         """Resolve the types of all fields and measure each structure after those inside it."""
         for struct in self.program.structs:
@@ -212,6 +231,8 @@ class Checker:
             if field.type.ty and not self.sized(field.type.ty, field.type.span):
                 field.type.ty = struct.types[field.name] = None
         types = [field.type.ty for field in struct.fields]
+        if any(self.has_enum(ty) for ty in types):
+            self.with_enum.add(struct.name)
         owned = sum(any_length(ty) is not None or self.owned_parts.get(ty, 0) for ty in types)
         if owned > MOST_OWNED:
             self.fail('E0306', struct.name_span, f'{struct.name} owns more than {MOST_OWNED} arrays and files')
@@ -267,8 +288,10 @@ class Checker:
             return array_of(node.length, self.named(node.element))
         if node.name in SCALARS or node.name == FILE or isinstance(self.names.get(node.name), ast.Struct):
             return node.name
+        if isinstance(self.names.get(node.name), ast.Enum):
+            return ENUM + node.name
         if self.names.get(node.name, node) is not None:
-            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, f64, u8, bool, str or a structure')
+            self.fail('E0205', node.span, f'unknown type {node.name}, expected i64, f64, u8, bool, str, a structure or an enumeration')
         return None
 
     def annotation(self, node):
@@ -375,6 +398,9 @@ class Checker:
         """Check move and remember that the variable has no array any more."""
         ty, name = self.expression(node.place), ast.root(node)
         binding = name.binding
+        if isinstance(node.place, ast.Field) and node.place.case is not None:
+            self.fail('E0314', node.span, 'move is only for an array without a length or a structure that owns one, '
+                      f'but {name.name}.{node.place.name} is a case')
         if not ty or not binding:
             return None
         if _in_text(node.place):
@@ -438,6 +464,9 @@ class Checker:
         if ty and isinstance(node, ast.Field) and element_of(node.base.ty):
             self.fail('E0302', node.name_span, 'the length of an array cannot change')
             return None
+        if isinstance(node, ast.Field) and node.case is not None:
+            self.fail('E0302', node.span, f'{root.name}.{node.name} is a case, which cannot change')
+            return None
         text = ty and _in_text(node)
         if text:
             self.fail('E0302', text.name_span, 'the bytes of a str cannot change, write new before it to make a copy that can')
@@ -485,7 +514,7 @@ class Checker:
             self.in_use(node.place, node.value)
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
-            if is_composite(ty):
+            if is_composite(ty) or is_enum(ty):
                 self.fail('E0300', node.value.span, f'print takes a number, bool or str, found {ty}')
         elif isinstance(node, ast.CallStatement):
             self.expression(node.call)
@@ -498,6 +527,8 @@ class Checker:
             # What one branch gives away is freed at the end of the other, so it is gone after both.
             self.gone = {**gone, **({} if other else self.gone)}
             return then and other
+        elif isinstance(node, ast.Match):
+            return self.match(node)
         elif isinstance(node, ast.While):
             before = set(self.gone)
             self.require(node.condition, 'bool')
@@ -523,6 +554,50 @@ class Checker:
                 self.expression(node.value)
             return True
         return False
+
+    def match(self, node):
+        ty = self.value(node.value)
+        enum = self.names[ty[len(ENUM):]] if is_enum(ty) else None
+        if ty and not enum:
+            self.fail('E0300', node.value.span, f'match takes a value of an enumeration, found {ty}')
+        if enum:
+            self.cases(node, enum)
+        # As in an if, what one block gives away is gone after all of them.
+        before, gone, returned = self.gone, {}, True
+        blocks = [arm.body for arm in node.arms] + ([node.otherwise] if node.otherwise else [])
+        for block in blocks:
+            self.gone = dict(before)
+            if not self.block(block):
+                returned = False
+                gone.update(self.gone)
+        self.gone = gone if blocks else before
+        return returned and bool(blocks)
+
+    def cases(self, node, enum):
+        """Find the case of each block, and check that every case has one."""
+        seen, wrong = {}, False
+        for arm in node.arms:
+            arm.case = self.case(enum, arm)
+            if arm.case is None:
+                wrong = True
+            elif arm.name in seen:
+                self.fail('E0304', arm.name_span, f'{arm.name} was handled before, so this never runs', (seen[arm.name], 'handled here'))
+            seen.setdefault(arm.name, arm.name_span)
+        missing = [name for name in enum.numbers if name not in seen]
+        # A wrong name is probably the missing one.
+        if missing and not node.otherwise and not wrong:
+            self.fail('E0210', node.value.span, f'this match of {enum.name} also needs {", ".join(missing)}, or else',
+                      (enum.name_span, 'defined here'))
+        elif node.otherwise and not missing:
+            self.fail('E0304', node.otherwise.span, 'every case is handled, so this else never runs')
+
+    def case(self, enum, node):
+        """The number of the case that a Field or an Arm names, or None after reporting that there is none."""
+        if node.name not in enum.numbers:
+            near = modules.nearest(node.name, enum.numbers)
+            self.fail('E0207', node.name_span, f'{enum.name} has no case {node.name}' + (f', did you mean {near}?' if near else ''),
+                      (enum.name_span, 'defined here'))
+        return enum.numbers.get(node.name)
 
     def expression(self, node):
         node.ty = self.infer(node)
@@ -572,6 +647,13 @@ class Checker:
             self.in_use(node, node.index)
             return ty
         if isinstance(node, ast.Field):
+            if node.owner in self.names and self.lookup(node.base.name) is None:
+                enum = self.names[node.owner]
+                if enum is None:
+                    return None
+                if isinstance(enum, ast.Enum):
+                    node.case = self.case(enum, node)
+                    return ENUM + enum.name if node.case is not None else None
             ty = self.expression(node.base)
             if ty == 'str':
                 if node.name == 'bytes':
@@ -590,7 +672,7 @@ class Checker:
             return None
         if node.op in ('==', '!='):
             ty = self.expression(node.left)
-            if ty not in (*CONVERSIONS, 'bool', None):
+            if ty not in (*CONVERSIONS, 'bool', None) and not is_enum(ty):
                 self.fail('E0300', node.left.span, f'{node.op} compares numbers or bool, found {ty}')
                 ty = None
             self.require(node.right, ty)
@@ -651,6 +733,8 @@ class Checker:
         elif isinstance(function, ast.Struct):
             self.fail('E0301', node.name_span, f'{node.name} is a structure, write {_example(function)}',
                       (function.name_span, 'defined here'))
+        elif isinstance(function, ast.Enum):
+            self.not_made(node, function)
         elif function is None:
             pass
         elif isinstance(function, ast.Function) and function.test and not self.function.test:
@@ -692,6 +776,10 @@ class Checker:
         self.fail('E0301', node.name_span, 'a File comes from open, create, input, output or errors')
         return FILE
 
+    def not_made(self, node, enum):
+        self.fail('E0301', node.name_span, f'{node.name} is an enumeration, write {node.name}.{enum.cases[0].name}',
+                  (enum.name_span, 'defined here'))
+
     def alone(self, args):
         """Check that nothing else in a call refers to a variable that an argument lends or gives away.
 
@@ -725,6 +813,8 @@ class Checker:
 
     def outcome(self, item):
         """The type of what a function gives, or of a new structure."""
+        if isinstance(item, ast.Enum):
+            return ENUM + item.name
         return item.name if isinstance(item, ast.Struct) else item and self.result(item)
 
     def field(self, struct, node):
@@ -748,6 +838,8 @@ class Checker:
         if isinstance(struct, (ast.Function, ast.Extern)):
             self.fail('E0301', node.name_span, f'{node.name} is a function, its arguments have no names',
                       (struct.name_span, 'defined here'))
+        if isinstance(struct, ast.Enum):
+            self.not_made(node, struct)
         if not isinstance(struct, ast.Struct):
             for init in node.fields:
                 self.expression(init.value)

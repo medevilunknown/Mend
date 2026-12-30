@@ -62,6 +62,8 @@ class Editor(unittest.TestCase):
         self.assertEqual(scope('letter('), 'entity.name.function.call.mend')
         for text in ('struct Point', ': Point', '-> Point', '[8 of Point]'):
             self.assertEqual(scope(text), 'entity.name.type.mend', text)
+        self.assertEqual(scope('enum State'), 'entity.name.type.mend')
+        self.assertEqual(scope('State.start'), 'variable.other.enummember.mend')
         # A new structure is a value, not a type.
         self.assertEqual(scope('[8 of Point(x: 1)]'), 'keyword.other.of.mend')
 
@@ -251,8 +253,7 @@ class Missing(unittest.TestCase):
         ('docs/SPEC.md', 'comparing, joining and building strings', 'fn main() { print("a" == "b") }'),
         ('docs/SPEC.md', 'generics', 'fn same<T>(a: T) -> T { return a } fn main() { }'),
         ('docs/SPEC.md', 'traits, ', 'trait A { } fn main() { }'),
-        ('docs/SPEC.md', 'enumerations, ', 'enum A { b, c } fn main() { }'),
-        ('docs/SPEC.md', 'pattern matching, ', 'fn main() { match 1 { } }'),
+        ('docs/SPEC.md', 'enumerations whose cases have fields, ', 'enum A { b(c: i64) } fn main() { }'),
         ('docs/SPEC.md', 'arrays of any length inside other arrays', 'struct A { x: [i64] } fn f(a: [A]) { } fn main() { }'),
         ('docs/SPEC.md', 'concurrency', 'fn f() { } fn main() { spawn f() }'),
         ('docs/SPEC.md', 'text, structures', 'extern "a.h" fn f(s: str) fn main() { }'),
@@ -267,6 +268,7 @@ class Missing(unittest.TestCase):
                ('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
                ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
                ('docs/SPEC.md', '### Memory and owners', 'fn f(move a: [i64]) { } fn main() { let a = new [3 of 0] f(move a) }'),
+               ('docs/SPEC.md', '## Enumerations', 'enum A { b, c } fn main() { match A.b { b { } else { } } }'),
                ('docs/SPEC.md', '### Structures that own arrays', 'struct A { x: [i64] } fn main() { let a = A(x: new [1]) let b = move a }'),
                ('docs/SCORECARD.md', '| Memory that grows while running | In part', 'fn main() { let n = 3 let a = new [n of 0] }'),
                ('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),

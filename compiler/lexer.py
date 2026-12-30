@@ -7,7 +7,7 @@ from typing import Any, NamedTuple
 from .source import Diagnostic, Span
 
 KEYWORDS = frozenset(('fn', 'let', 'mut', 'print', 'if', 'else', 'while', 'return', 'true', 'false',
-                      'struct', 'new', 'move', 'import', 'pub'))
+                      'struct', 'new', 'move', 'import', 'pub', 'enum', 'match'))
 INT_MAX = 2 ** 63 - 1
 
 _TOKEN = re.compile(r'''

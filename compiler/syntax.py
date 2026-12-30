@@ -133,6 +133,8 @@ class Field(Expr):
     name: str
     name_span: Span
     ty: Any = derived()
+    owner: Any = derived()  # what the base means if no variable has its name, as in State.start
+    case: Any = derived()   # the number of the case that this is, if it is one
 
 
 @dataclass(eq=False)
@@ -205,6 +207,22 @@ class If(Node):
 
 
 @dataclass(eq=False)
+class Arm(Node):
+    """What a match does in one case."""
+    name: str
+    name_span: Span
+    body: Block
+    case: Any = derived()   # its number
+
+
+@dataclass(eq=False)
+class Match(Node):
+    value: Expr
+    arms: List[Arm]
+    otherwise: Optional[Block]
+
+
+@dataclass(eq=False)
 class While(Node):
     condition: Expr
     body: Block
@@ -250,6 +268,20 @@ class Struct(Node):
 
 
 @dataclass(eq=False)
+class Case(Node):
+    name: str
+
+
+@dataclass(eq=False)
+class Enum(Node):
+    public: bool            # other files can import it
+    name: str
+    name_span: Span
+    cases: List[Case]
+    numbers: Any = derived()  # the number of each case by name
+
+
+@dataclass(eq=False)
 class Effect(Node):
     name: str
 
@@ -282,9 +314,10 @@ class Program(Node):
     imports: List[Import]
     externs: List[Extern]
     structs: List[Struct]
+    enums: List[Enum]
     functions: List[Function]
     source: Source = derived()
-    references: Any = derived()  # every Type, Call and Make
+    references: Any = derived()  # every Type, Call and Make, and every Field of a Name
 
 
 def children(node):

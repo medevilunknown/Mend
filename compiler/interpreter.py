@@ -15,7 +15,7 @@ import threading
 
 from . import syntax as ast
 from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE, plain
-from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, owned_by
+from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, owned_by, is_enum
 
 MAX_CALLS = 1000
 COMPARISONS = ('==', '!=', '<', '<=', '>', '>=')
@@ -273,6 +273,10 @@ class Interpreter:
                 self.block(node.then, env)
             elif node.otherwise:
                 self.block(node.otherwise, env)
+        elif isinstance(node, ast.Match):
+            case = self.condition(node.value, env)
+            body = next((arm.body for arm in node.arms if arm.case == case), node.otherwise)
+            self.block(body, env)
         elif isinstance(node, ast.While):
             while self.condition(node.condition, env):
                 self.block(node.body, env)
@@ -405,6 +409,8 @@ class Interpreter:
             return {init.name: self.own(self.value(init.value, env)) for init in node.fields}
         if isinstance(node, ast.Lend):
             return self.value(node.place, env)
+        if isinstance(node, ast.Field) and node.case is not None:
+            return node.case
         if isinstance(node, ast.Field):
             base = self.value(node.base, env)
             if isinstance(base, str):
@@ -422,7 +428,7 @@ class Interpreter:
         return self.combine(node, left, right)
 
     def expect(self, node, condition, env):
-        if not isinstance(condition, ast.Binary) or condition.op not in COMPARISONS:
+        if not isinstance(condition, ast.Binary) or condition.op not in COMPARISONS or is_enum(condition.left.ty):
             if not self.value(condition, env):
                 self.trap('expectation failed', node)
             return

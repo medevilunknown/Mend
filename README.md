@@ -61,7 +61,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 
 | Works today | Does not exist yet |
 | --- | --- |
-| Functions, recursion, `if`, `while`, `return` | Enumerations |
+| Functions, recursion, `if`, `while`, `return`, [enumerations](docs/SPEC.md#enumerations) and `match`, which has to handle every case. Enumerations are experimental | Enumerations whose cases carry values |
 | `let` for fixed values, `let mut` for changing ones | Lists, trees, and references that can be kept |
 | [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
 | `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | A complete standard library |
@@ -101,7 +101,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/399913c190046394980fcfdb0d707c4ebed931cf6840f8cac90b91b154fe2ac4) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/89edd82fef506e4eea91a0c756969d411001b5107fe1ad3b2edefa20a796984e) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.
