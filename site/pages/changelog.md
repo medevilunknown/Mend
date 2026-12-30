@@ -10,6 +10,13 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 36](https://github.com/medevilunknown/ANVIL/pull/36)
+
+- [Arrays made while the program runs](/mend/docs/#memory-and-owners): `new [n of 0]`. Each has one owner, `move a` gives it away, and the compiler frees it. There is no garbage collector. This is the third step of the [memory proposal](/research/memory/)
+- Using an array after giving it away is an error that shows where that happened. A second check inside the compiler follows every path and rejects a missing or repeated free
+- Such an array cannot be inside a structure yet, and `@deny` cannot rule out `new` yet
+- **Can break a program:** `new` and `move` are now reserved words
+
 **Anvil** · [pull request 35](https://github.com/medevilunknown/ANVIL/pull/35)
 
 - `print` allocates no memory, on macOS and Linux. This is the second step of the [memory proposal](/research/memory/)

@@ -13,12 +13,13 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Two of its five steps are done. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
+4. **Ownership and heap allocation,** with allocation as an effect, as in [RFC 0006](rfcs/0006-memory.md). Three of its five steps are done: arrays can be made while the program runs, and are freed by the compiler. *Finished when* the denied allocation in experiment 002 is rejected by the compiler instead of a prototype.
 5. **Modules and packages,** with the effects of public functions written down.
 6. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **Arrays made while the program runs.** `new [n of 0]` has one owner, `move` gives it away, and the compiler frees it. A second check follows every path and rejects a wrong or missing free.
 - **Fractions.** `f64`, as in [RFC 0007](rfcs/0007-fractions.md), with the same digits on every computer.
 - **Functions for every length.** A parameter `[i64]` takes an array of any length without a copy, so one sort works for every table.
 - **Bytes.** `u8` with written conversions, as in [RFC 0005](rfcs/0005-bytes.md). Arrays of bytes go to C without a copy, and [`wc`](../apps/wc) uses them.

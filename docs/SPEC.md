@@ -11,7 +11,7 @@ A source file is UTF-8 and ends in `.mend`. Spaces, tabs, carriage returns and l
 An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:
 
 ```text
-fn let mut print if else while return true false struct
+fn let mut print if else while return true false struct new move
 ```
 
 `i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
@@ -23,20 +23,22 @@ program    = ( foreign | structure | function )*
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = "struct" name "{" param { "," param } [ "," ] "}"
 function   = [ contract ] signature block
-signature  = "fn" name "(" [ [ "mut" ] param { "," [ "mut" ] param } [ "," ] ] ")" [ "->" type ]
+signature  = "fn" name "(" [ marked { "," marked } [ "," ] ] ")" [ "->" type ]
+marked     = [ "mut" | "move" ] param
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
-param      = name ":" ( type | "[" type "]" )
-type       = "i64" | "f64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]"
+param      = name ":" type
+type       = "i64" | "f64" | "u8" | "bool" | "str" | name | "[" integer "of" type "]" | "[" type "]"
 block      = "{" statement* "}"
 
-statement  = "let" [ "mut" ] name [ ":" type ] "=" expression
-           | name "=" expression
-           | place "=" expression
+statement  = "let" [ "mut" ] name [ ":" type ] "=" given
+           | name "=" given
+           | place "=" given
            | "print" "(" expression ")"
            | call
            | if
            | "while" expression block
-           | "return" [ expression ]
+           | "return" [ given ]
+given      = expression | "move" ( name | place )
 place      = name ( "[" expression "]" | "." name ) { "[" expression "]" | "." name }
 if         = "if" expression block [ "else" ( if | block ) ]
 
@@ -47,12 +49,13 @@ sum        = product { ( "+" | "-" ) product }
 product    = unary { ( "*" | "/" | "%" ) unary }
 unary      = ( "-" | "!" ) unary | postfix
 postfix    = primary { "[" expression "]" | "." name }
-primary    = integer | fraction | string | "true" | "false" | name | call | new | array | "(" expression ")"
+primary    = integer | fraction | string | "true" | "false" | name | call | made | array | new | "(" expression ")"
 array      = "[" expression { "," expression } [ "," ] "]"
            | "[" integer "of" expression "]"
 call       = name "(" [ argument { "," argument } [ "," ] ] ")"
-argument   = expression | "mut" ( name | place )
-new        = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"
+argument   = expression | ( "mut" | "move" ) ( name | place )
+new        = "new" ( postfix | "[" expression "of" expression "]" )
+made       = name "(" name ":" expression { "," name ":" expression } [ "," ] ")"
 ```
 
 There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. `return` takes a value unless the next token is `}`. Comparisons do not chain: write `a < b && b < c`.
@@ -69,7 +72,7 @@ An implementation may limit nesting. Anvil allows 128 levels of blocks, parenthe
 | `bool` | `true` and `false` |
 | `str` | Immutable UTF-8 text |
 | `[N of T]` | [Arrays](#arrays) of `N` values of type `T` |
-| `[T]` | Only for a parameter: an array of `T` of [any length](#arrays-of-any-length) |
+| `[T]` | An array of `T` of [any length](#arrays-of-any-length), made with [`new`](#memory-and-owners) |
 | The name of a structure | [Structures](#structures) with one value for each field |
 
 There are no implicit conversions. A function without `->` returns nothing, and its call cannot be used as a value.
@@ -164,7 +167,55 @@ fn main() {
 
 This prints `6` and `200`. In the function, `a.len` is the length of the array that was passed. Elements can be read, and changed if the parameter has `mut`. The parameter can be passed on to another `[T]`, but not to a parameter with a fixed length.
 
-It can be used only during the call. It cannot be assigned, stored in a variable, structure or array, or returned, and no other type can contain `[T]`. A literal index below 0 is rejected. Any other wrong index stops the program.
+The array still belongs to the caller, so the function can look at it only during the call. It cannot return the parameter, give it a second name or replace the whole array. `new a` makes a copy that it can keep. A literal index below 0 is rejected. Any other wrong index stops the program.
+
+### Memory and owners
+
+`new` makes an array whose length can be chosen while the program runs. Its type is `[T]`, also for variables and results:
+
+```rust
+fn squares(n: i64) -> [i64] {
+    let mut a = new [n of 0]
+    let mut i = 0
+    while i < n {
+        a[i] = i * i
+        i = i + 1
+    }
+    return a
+}
+
+fn last(move a: [i64]) -> i64 {
+    return a[a.len - 1]
+}
+
+fn main() {
+    let mut a = squares(5)
+    let b = new a
+    a = new [3 of 7]
+    print(b[4] + a.len)
+    print(last(move a))
+}
+```
+
+This prints `19` and `7`.
+
+- `new [n of x]` has `n` elements, and `n` can be any `i64` expression. Zero is allowed. A negative length stops the program, and so does a lack of memory.
+- `new [1, 2, 3]` has the listed elements. `new a` copies the elements of any array.
+
+Elements can be of every type that has a fixed size. An array of any length cannot be inside another array or a structure yet.
+
+**One owner.** The variable owns its array. `let b = a` is therefore an error for such an array: `new a` makes a copy, and `move a` gives the array away. After `move a`, the name `a` cannot be used, unless it is `let mut` and gets another array first. `move` stands before the value of a binding, of an assignment or of a `return`, or before an argument. `return a` gives `a` to the caller without the word.
+
+**Parameters.** `fn last(move a: [i64])` takes the array for good. It is called as `last(move a)`, or with an array that has no name yet, as in `last(new [1, 2])`. Every other parameter only looks at the array, or changes its elements with [`mut`](#lending).
+
+**When it is freed.** Nothing has to be freed by hand, and there is no garbage collector. An array is freed
+
+- at the end of the block of its owner, or at a `return` that leaves the block,
+- when its owner gets another array, after that one is finished,
+- after the statement or condition that made it, if it never had a name,
+- at the end of the other branch, if one branch of an `if` gives it away. It cannot be used after the `if`.
+
+**What cannot be given away:** a parameter without `move`, an element of an array, a variable from outside a loop that does not get another array before the next round, and a variable after `&&` or `||`, because that part does not always run. `a[i] = f(move a)` is rejected too, because the place is found before `f` is called.
 
 ## Structures
 
@@ -231,7 +282,7 @@ fn main() {
 
 This prints `0`. Only arrays and structures can be lent. The argument is a `let mut` variable, a `mut` parameter, or an element or field of one, as in `f(mut game.players[2])`. Its type must match exactly, except that a parameter `[T]` takes every length. The function can do everything with it that is possible with a `let mut` variable, including lending it to another call. The loan ends when the call returns.
 
-If a call lends a variable, no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. A number, `bool` or `str` read from the variable is allowed.
+If a call lends a variable or gives it away with [`move`](#memory-and-owners), no other argument of that call may lend it, or pass it or a part of it as an array or a structure. This includes calls inside the other arguments. `f(mut rows[0], rows[1])` is rejected, although the parts differ. A number, `bool` or `str` read from the variable is allowed.
 
 Arguments are still evaluated from left to right. A number that was read before a change keeps its value: `a[0] + bump(mut a)` uses the old `a[0]`.
 
@@ -265,9 +316,10 @@ These have the effect `copy`, if the value is an array or a structure:
 
 - Using a name, an element or a field as the value of a binding, an assignment, an element, a field or a `return`: `let b = a`, `[a, a]`, `Pair(first: a, second: b)`
 - Filling an array with one: `[8 of a]`
+- Copying an array of any length with `new a`, also if its elements are numbers
 - Assigning a new value that reads or lends the variable it is assigned to: `a = f(a)`, `a = f(mut a)`, `a[0] = f(a[1])`. The new value is finished before the old one is replaced
 
-Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied.
+Making a value, passing or lending one to a function and reading a number, `bool` or `str` from one are not copies. A copy counts even if the C compiler removes it later. The error says how many bytes are copied, if that is known before the program runs. Making an array with `new` and freeing it have no effect of their own yet.
 
 `arithmetic` does not cover the traps for an index out of range, a number that does not fit in `u8` or `i64` when it is converted, too many nested calls and arrays or structures that do not fit. These traps have no effect of their own.
 
@@ -328,6 +380,8 @@ These stop the program with a **trap**:
 | A result outside `i64`, including `-9223372036854775808 / -1` and its remainder | `integer overflow` |
 | Division or remainder by zero | `division by zero` |
 | An index outside an array | `index out of range` |
+| `new [n of x]` with `n` below 0 | `negative array length` |
+| `new` when the system refuses the memory | `not enough memory` |
 | `u8(n)` with a number below 0 or above 255 | `number does not fit in u8` |
 | `i64(x)` with a fraction that is too large or small, or `nan` | `number does not fit in i64` |
 | A call when too little stack is left | `too many nested calls` |
@@ -337,9 +391,11 @@ A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to sta
 
 `print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
 
+An implementation can leave out an array that nothing uses. Then the program does not stop for a lack of memory there. Linux can also promise memory that it does not have, and end the program when the memory is used.
+
 ## Memory and undefined behaviour
 
-During a call, a [lent](#lending) variable has a second name in the function, and nothing else in that call can refer to it. Otherwise two names never share a value that can change. Assigning an array or a structure to a name copies it. A string copy shares its constant bytes. Arrays and structures live on the stack. Nothing in the language allocates heap memory.
+During a call, a [lent](#lending) variable has a second name in the function, and nothing else in that call can refer to it. Otherwise two names never share a value that can change. Assigning an array with a fixed length or a structure to a name copies it. A string copy shares its constant bytes. Arrays with a fixed length and structures live on the stack. Only `new` allocates heap memory. Each such array has [one owner](#memory-and-owners), is freed once and cannot be used afterwards. A trap ends the program without freeing anything, and the system takes the memory back.
 
 Integer, division, index and control flow behaviour is fully defined, including loops that never finish. Nested calls that use up the stack trap. The check is an estimate, and [Anvil lists the unusual cases](https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md#known-gaps) in which a process can still run out of stack and be ended by the operating system.
 
@@ -371,16 +427,19 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0304 | Unreachable statement |
 | E0305 | A literal index is outside the array |
 | E0306 | An array length is not from 1 to 16777216, or a type is too large |
-| E0307 | `mut` is missing, not allowed or used with something that cannot be lent |
-| E0308 | A lent variable is used by another argument of the same call |
+| E0307 | `mut` or `move` is missing, not allowed or used with a type that does not have it |
+| E0308 | A variable that is lent or given away is used in another part of the same call or assignment |
 | E0309 | A type that cannot be passed to C or returned from it |
 | E0310 | A literal does not fit in `u8` |
-| E0311 | An [array of any length](#arrays-of-any-length) is used for something other than a parameter, or kept |
+| E0311 | An [array of any length](#arrays-of-any-length) that belongs to the caller is kept or replaced, or one is inside another type |
+| E0312 | An array that has an [owner](#memory-and-owners) gets a second one without `move` or `new` |
+| E0313 | A variable is used after its array was given away |
+| E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, heap allocation, ownership, borrowing, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, string operations, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other types, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

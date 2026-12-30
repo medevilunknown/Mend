@@ -49,7 +49,10 @@ class Editor(unittest.TestCase):
             self.assertEqual(scope(': ' + name), 'support.type.mend')
             self.assertEqual(scope(f'[8 of {name}]'), 'support.type.mend')
         self.assertEqual(scope('[8 of 0]'), 'keyword.other.of.mend')
-        for text in (': [i64]', ': [Point]'):
+        # After new, the length can be any expression.
+        self.assertEqual(scope('of 0]'), 'keyword.other.of.mend')
+        self.assertEqual(scope('of(1)'), 'entity.name.function.call.mend')
+        for text in (': [i64]', ': [Point]', '-> [u8]'):
             self.assertEqual(scope(text), 'punctuation.section.array.mend', text)
         # The word is not reserved.
         self.assertNotIn('of', KEYWORDS)
@@ -165,16 +168,18 @@ class Missing(unittest.TestCase):
         ('docs/SPEC.md', 'string operations', 'fn main() { print("a" + "b") }'),
         ('docs/SPEC.md', 'generics', 'fn same<T>(a: T) -> T { return a } fn main() { }'),
         ('docs/SPEC.md', 'imports', 'import "other.mend" fn main() { }'),
-        ('docs/SPEC.md', 'heap allocation', 'fn main() { let a = new [3 of 0] }'),
+        ('docs/SPEC.md', 'arrays of any length inside other types', 'struct A { x: [i64] } fn main() { }'),
         ('docs/SPEC.md', 'concurrency', 'fn f() { } fn main() { spawn f() }'),
         ('docs/SPEC.md', 'text, structures', 'extern "a.h" fn f(s: str) fn main() { }'),
-        ('docs/SCORECARD.md', '| Memory that grows while running | **None** |', 'fn main() { let a = new [3 of 0] }'),
+        ('docs/SCORECARD.md', 'not inside other types', 'fn main() { let a = new [3 of new [1 of 0]] }'),
         ('docs/SCORECARD.md', '| The same for never allocating | **Not yet** |', '@deny(alloc) fn main() { }'),
         ('docs/SCORECARD.md', 'not text or structures', 'struct A { x: i64 } extern "a.h" fn f(a: A) fn main() { }'),
     ]
     # The same for what is there.
     PRESENT = [('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
                ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),
+               ('docs/SPEC.md', '### Memory and owners', 'fn f(move a: [i64]) { } fn main() { let a = new [3 of 0] f(move a) }'),
+               ('docs/SCORECARD.md', '| Memory that grows while running | In part', 'fn main() { let n = 3 let a = new [n of 0] }'),
                ('docs/SCORECARD.md', '| Can call C | In part', 'extern "a.h" fn f(a: [2 of u8]) -> i64 fn main() { }'),
                ('docs/SCORECARD.md', '| Yes, `@deny(io)` |', '@deny(io) fn main() { }')]
 

@@ -143,6 +143,21 @@ class Lend(Expr):
 
 
 @dataclass(eq=False)
+class Move(Expr):
+    """An array that its owner gives away for good. The place is as in Lend, and only a Name is allowed."""
+    place: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
+class New(Expr):
+    """An array of any length: length copies of a value, or without a length a copy of the array that is the value."""
+    length: Optional[Expr]
+    value: Expr
+    ty: Any = derived()
+
+
+@dataclass(eq=False)
 class Block(Node):
     statements: List[Node]
 
@@ -204,6 +219,7 @@ class Return(Node):
 class Param(Node):
     name: str
     mutable: bool           # the caller lends a variable. Never for a field
+    taken: bool             # the caller gives an array away. Never for a field
     type: Type
     binding: Any = derived()
 
@@ -268,12 +284,14 @@ def children(node):
         return [node.value]
     if isinstance(node, Unary):
         return [node.operand]
-    return [node.place] if isinstance(node, Lend) else []
+    if isinstance(node, New):
+        return [node.value] if node.length is None else [node.length, node.value]
+    return [node.place] if isinstance(node, (Lend, Move)) else []
 
 
 def root(node):
     """The Name that a place starts at, or None if the expression is not a place."""
-    if isinstance(node, Lend):
+    if isinstance(node, (Lend, Move)):
         node = node.place
     while isinstance(node, (Index, Field)):
         node = node.base

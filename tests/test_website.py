@@ -90,6 +90,7 @@ class Website(unittest.TestCase):
         spec.loader.exec_module(build)
         self.assertEqual(build.highlight('[8 of i64]'), '[<i class="num">8</i> <i class="key">of</i> <i class="type">i64</i>]')
         self.assertEqual(build.highlight('of = 1'), 'of = <i class="num">1</i>')
+        self.assertEqual(build.highlight('new [n of 0]'), '<i class="key">new</i> [n <i class="key">of</i> <i class="num">0</i>]')
 
     def test_mend_examples_run_as_shown(self):
         checked = 0

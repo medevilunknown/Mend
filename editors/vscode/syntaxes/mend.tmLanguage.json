@@ -32,7 +32,7 @@
     {"match": "(:|->)\\s*(i64|f64|u8|bool|str)\\b", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "support.type.mend"}}},
     {"match": "(:|->)\\s*([A-Z][A-Za-z_0-9]*)\\b(?!\\()", "captures": {"1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "entity.name.type.mend"}}},
     {
-      "match": "(:)\\s*(\\[)\\s*(?:(i64|f64|u8|bool|str)|([A-Z][A-Za-z_0-9]*))\\s*(\\])",
+      "match": "(:|->)\\s*(\\[)\\s*(?:(i64|f64|u8|bool|str)|([A-Z][A-Za-z_0-9]*))\\s*(\\])",
       "captures": {
         "1": {"name": "punctuation.separator.type.mend"}, "2": {"name": "punctuation.section.array.mend"},
         "3": {"name": "support.type.mend"}, "4": {"name": "entity.name.type.mend"}, "5": {"name": "punctuation.section.array.mend"}
@@ -47,6 +47,8 @@
       }
     },
     {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
+    {"name": "keyword.other.of.mend", "match": "\\bof\\b(?=\\s+[\\w\"\\[(!-])"},
+    {"name": "keyword.operator.new.mend", "match": "\\b(new|move)\\b"},
     {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct)\\b"},
     {"name": "support.type.mend", "match": "\\b(i64|f64|u8)(?=\\()"},
     {"name": "support.function.builtin.mend", "match": "\\bprint\\b"},

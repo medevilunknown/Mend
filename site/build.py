@@ -88,7 +88,7 @@ def highlight(code):
         if kind == 'word':
             kind = 'key' if match.group() in KEYWORDS else 'type' if match.group() in ('i64', 'f64', 'u8', 'bool', 'str') else None
         return f'<i class="{kind}">{text}</i>' if kind else text
-    pattern = r'(?P<note>//[^\n]*)|(?P<text>"(?:[^"\\\n]|\\.)*")|(?P<key>@\w+|(?<=\d )of\b|extern(?= *"))|(?P<word>[A-Za-z_]\w*)|(?P<num>\b\d+(?:\.\d+(?:[eE][+-]?\d+)?)?\b)|[^\w"/@]+|.'
+    pattern = r'(?P<note>//[^\n]*)|(?P<text>"(?:[^"\\\n]|\\.)*")|(?P<key>@\w+|(?<=[\w)\]] )of\b(?= [\w"\[(!-])|extern(?= *"))|(?P<word>[A-Za-z_]\w*)|(?P<num>\b\d+(?:\.\d+(?:[eE][+-]?\d+)?)?\b)|[^\w"/@]+|.'
     return re.sub(pattern, color, code)
 
 

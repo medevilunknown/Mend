@@ -10,9 +10,10 @@ import sys
 import threading
 
 from . import syntax as ast
-from .layout import CONVERSIONS
+from .layout import CONVERSIONS, any_length
 
 MAX_CALLS = 1000
+MAX_LENGTH = 2 ** 27
 
 
 class Trap(Exception):
@@ -25,6 +26,15 @@ class LimitReached(Exception):
 
 class Foreign(LimitReached):
     """A call to C, which this interpreter cannot make."""
+
+
+class Mistake(Exception):
+    """An array made with new is used after it was freed, or is never freed. The checker has to prevent both."""
+
+
+class Array(list):
+    """The elements of an array made with new."""
+    freed = False
 
 
 class _Return(Exception):
@@ -41,7 +51,10 @@ def run(program, write, make=None):
 
     def target():
         try:
-            (make or Interpreter)(program, write).call('main', [])
+            interpreter = (make or Interpreter)(program, write)
+            interpreter.call('main', [])
+            if interpreter.arrays:
+                raise Mistake(f'{interpreter.arrays} arrays are never freed')
         except RecursionError:
             failure.append(LimitReached('interpreter stack limit reached'))
         except BaseException as error:
@@ -67,6 +80,8 @@ class Interpreter:
         self.functions = {f.name: f for f in program.functions}
         self.write = write
         self.calls = 0
+        self.arrays = 0         # made and not freed yet
+        self.unnamed = []       # made and not given to a variable or a function
 
     def trap(self, reason, node):
         raise Trap('trap: %s at %d:%d' % (reason, *self.source.position(node.span.start)))
@@ -78,55 +93,138 @@ class Interpreter:
         self.calls += 1
         if self.calls > MAX_CALLS:
             raise LimitReached(f'interpreter call depth exceeds {MAX_CALLS}')
+        env = {p.binding: a for p, a in zip(function.params, args)}
+        taken = [p.binding for p in function.params if p.taken]
         try:
-            self.block(function.body, {p.binding: a for p, a in zip(function.params, args)})
+            self.block(function.body, env)
+            self.leave(taken, env)
         except _Return as result:
+            self.leave(taken, env)
             return result.value
         finally:
             self.calls -= 1
 
     def block(self, block, env):
-        for node in block.statements:
-            if isinstance(node, (ast.Let, ast.Assign)):
-                value = self.own(self.value(node.value, env))
-                if isinstance(node, ast.Assign) and isinstance(value, (dict, list)):
-                    _replace(env[node.binding], value)
-                else:
-                    env[node.binding] = value
-            elif isinstance(node, ast.AssignPlace):
-                place = node.place
-                whole = self.value(place.base, env)
-                part = self.element(place, whole, env) if isinstance(place, ast.Index) else place.name
-                value = self.own(self.value(node.value, env))
-                if isinstance(value, (dict, list)):
-                    _replace(whole[part], value)
-                else:
-                    whole[part] = value
-            elif isinstance(node, ast.Print):
-                value = self.value(node.value, env)
-                if isinstance(value, bool):
-                    value = 'true' if value else 'false'
-                elif isinstance(value, float):
-                    value = decimal(value)
-                self.write(f'{value}\n'.encode('utf8'))
-            elif isinstance(node, ast.CallStatement):
-                self.value(node.call, env)
-            elif isinstance(node, ast.If):
-                if self.value(node.condition, env):
-                    self.block(node.then, env)
-                elif node.otherwise:
-                    self.block(node.otherwise, env)
-            elif isinstance(node, ast.While):
-                while self.value(node.condition, env):
-                    self.block(node.body, env)
+        owners = [node.binding for node in block.statements if isinstance(node, ast.Let) and any_length(node.binding.ty)]
+        try:
+            for node in block.statements:
+                first = len(self.unnamed)
+                try:
+                    self.statement(node, env)
+                finally:
+                    self.free_unnamed(first)
+        except _Return:
+            self.leave(owners, env)
+            raise
+        self.leave(owners, env)
+
+    def leave(self, owners, env):
+        """Free the arrays of variables that end, unless they were given away."""
+        for binding in owners:
+            if binding in env:
+                self.free(env.pop(binding))
+
+    def free_unnamed(self, first):
+        while len(self.unnamed) > first:
+            self.free(self.unnamed.pop())
+
+    def free(self, array):
+        self.alive(array).freed = True
+        self.arrays -= 1
+
+    def alive(self, value):
+        if isinstance(value, Array) and value.freed:
+            raise Mistake('an array is used after it was freed')
+        return value
+
+    def condition(self, node, env):
+        first = len(self.unnamed)
+        value = self.value(node, env)
+        self.free_unnamed(first)
+        return value
+
+    def statement(self, node, env):
+        if isinstance(node, (ast.Let, ast.Assign)) and any_length(node.value.ty):
+            value = self.owned(node.value, env)
+            if node.binding in env:
+                self.free(env[node.binding])
+            env[node.binding] = self.hold(value)
+        elif isinstance(node, (ast.Let, ast.Assign)):
+            value = self.own(self.value(node.value, env))
+            if isinstance(node, ast.Assign) and isinstance(value, (dict, list)):
+                _replace(env[node.binding], value)
             else:
-                raise _Return(None if node.value is None else self.give(self.value(node.value, env)))
+                env[node.binding] = value
+        elif isinstance(node, ast.AssignPlace):
+            place = node.place
+            whole = self.value(place.base, env)
+            part = self.element(place, whole, env) if isinstance(place, ast.Index) else place.name
+            value = self.own(self.value(node.value, env))
+            if isinstance(value, (dict, list)):
+                _replace(whole[part], value)
+            else:
+                whole[part] = value
+        elif isinstance(node, ast.Print):
+            value = self.value(node.value, env)
+            if isinstance(value, bool):
+                value = 'true' if value else 'false'
+            elif isinstance(value, float):
+                value = decimal(value)
+            self.write(f'{value}\n'.encode('utf8'))
+        elif isinstance(node, ast.CallStatement):
+            self.value(node.call, env)
+        elif isinstance(node, ast.If):
+            if self.condition(node.condition, env):
+                self.block(node.then, env)
+            elif node.otherwise:
+                self.block(node.otherwise, env)
+        elif isinstance(node, ast.While):
+            while self.condition(node.condition, env):
+                self.block(node.body, env)
+        elif node.value is not None and any_length(node.value.ty):
+            raise _Return(self.owned(node.value, env))
+        else:
+            raise _Return(None if node.value is None else self.give(self.value(node.value, env)))
+
+    def owned(self, node, env):
+        """An array that the caller of this has to give an owner or to free."""
+        if isinstance(node, (ast.Move, ast.Name)):
+            return self.alive(env.pop(ast.root(node).binding))
+        if isinstance(node, ast.Call):
+            return self.called(node, env)
+        if node.length is None:
+            array = Array(self.own(self.value(node.value, env)))
+        else:
+            length, value = self.value(node.length, env), self.value(node.value, env)
+            if length < 0:
+                self.trap('negative array length', node)
+            if length > MAX_LENGTH:
+                raise LimitReached(f'the interpreter makes no array with more than {MAX_LENGTH} elements')
+            parts = isinstance(value, (dict, list))
+            array = Array([self.own(value) for _ in range(length)] if parts else [value] * length)
+        self.arrays += 1
+        return array
+
+    def hold(self, array):
+        """An array that gets an owner. It is not copied."""
+        return array
+
+    def called(self, node, env):
+        params = self.functions[node.name].params if node.name in self.functions else ()
+        args = [self.owned(arg, env) if at < len(params) and params[at].taken else self.value(arg, env)
+                for at, arg in enumerate(node.args)]
+        for arg in args:
+            self.alive(arg)
+        return self.call(node.name, args)
 
     def value(self, node, env):
+        if isinstance(node, ast.New) or isinstance(node, ast.Call) and any_length(node.ty):
+            self.unnamed.append(self.owned(node, env))
+            return self.unnamed[-1]
         if isinstance(node, (ast.Int, ast.Float, ast.Bool, ast.Str)):
             return node.value
         if isinstance(node, ast.Name):
-            return env[node.binding]
+            return self.alive(env[node.binding])
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             value = self.value(node.args[0], env)
             if node.name == 'u8' and not 0 <= value <= 255:
@@ -137,7 +235,7 @@ class Interpreter:
                 return int(value)
             return float(value) if node.name == 'f64' else value
         if isinstance(node, ast.Call):
-            return self.call(node.name, [self.value(arg, env) for arg in node.args])
+            return self.called(node, env)
         if isinstance(node, ast.Array):
             return [self.own(self.value(item, env)) for item in node.items]
         if isinstance(node, ast.Fill):
@@ -184,6 +282,7 @@ class Interpreter:
     def element(self, node, array, env):
         """The checked index of an Index into an array."""
         index = self.value(node.index, env)
+        self.alive(array)
         if not 0 <= index < len(array):
             self.trap('index out of range', node)
         return index

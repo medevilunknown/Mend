@@ -1,9 +1,10 @@
 """How types are written, and the space their values need.
 
 Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and the name
-of a structure. [i64] is an array of any length, which only a parameter can have.
+of a structure. [i64] is an array of any length, for a variable, a parameter or a result.
 In the IR a register can also refer to a value of some type, which is written &i64
-or &[8 of i64]. &[i64] is an address together with a length.
+or &[8 of i64]. &[i64] is an address together with a length. A register of type [i64]
+is the same, and owns the array: it was made with new and has to be freed once.
 """
 from __future__ import annotations
 
@@ -59,6 +60,11 @@ def innermost(ty):
 def is_composite(ty):
     """Whether values of the type have parts: an array or a structure."""
     return bool(ty) and ty not in SCALARS and ty != UNIT and ty[0] != '&'
+
+
+def in_place(ty):
+    """Whether values of the type are held where their variable is. The elements of an array of any length are not."""
+    return is_composite(ty) and not any_length(ty)
 
 
 def target(ty):
