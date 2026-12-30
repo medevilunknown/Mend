@@ -11,6 +11,7 @@
         {"name": "invalid.illegal.escape.mend", "match": "\\\\."}
       ]
     },
+    {"name": "storage.modifier.test.mend", "match": "@\\s*test\\b"},
     {
       "begin": "@\\s*(?:deny|assume)\\b", "end": "\\)|(?=\\b(?:fn|extern)\\b)",
       "beginCaptures": {"0": {"name": "storage.modifier.contract.mend"}},

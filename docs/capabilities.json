@@ -624,13 +624,12 @@
     "tests/test_command.py"
    ],
    "limitations": [
-    "No test command yet"
+    "Tests have no parameters"
    ],
    "remaining": [
-    "@test, expect and mend test",
     "Chosen values, seeds and smaller cases"
    ],
-   "next_action": "Add @test and expect to both compilers, then mend test"
+   "next_action": "Let mend test choose values from the types of the parameters"
   },
   {
    "id": "tools.library",

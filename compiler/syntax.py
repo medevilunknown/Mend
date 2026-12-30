@@ -256,6 +256,7 @@ class Effect(Node):
 
 @dataclass(eq=False)
 class Function(Node):
+    test: bool              # anvil test runs it, and nothing else can call it
     deny: List[Effect]      # the effects its contract rules out
     public: bool            # other files can import it
     name: str

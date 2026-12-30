@@ -14,10 +14,11 @@ import sys
 import threading
 
 from . import syntax as ast
-from .modules import IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE, plain
+from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE, plain
 from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, owned_by
 
 MAX_CALLS = 1000
+COMPARISONS = ('==', '!=', '<', '<=', '>', '>=')
 MAX_LENGTH = 2 ** 27
 
 
@@ -264,12 +265,7 @@ class Interpreter:
             else:
                 whole[part] = value
         elif isinstance(node, ast.Print):
-            value = self.value(node.value, env)
-            if isinstance(value, bool):
-                value = 'true' if value else 'false'
-            elif isinstance(value, float):
-                value = decimal(value)
-            self.write(f'{value}\n'.encode('utf8'))
+            self.write(f'{shown(self.value(node.value, env))}\n'.encode('utf8'))
         elif isinstance(node, ast.CallStatement):
             self.value(node.call, env)
         elif isinstance(node, ast.If):
@@ -385,6 +381,8 @@ class Interpreter:
             return _square_root(self.value(node.args[0], env))
         if isinstance(node, ast.Call) and node.name == STOP:
             raise Stopped(self.value(node.args[0], env))
+        if isinstance(node, ast.Call) and node.name == EXPECT:
+            return self.expect(node, node.args[0], env)
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             value = self.value(node.args[0], env)
             if node.name == 'u8' and not 0 <= value <= 255:
@@ -421,6 +419,19 @@ class Interpreter:
         if node.op == '||':
             return left or self.value(node.right, env)
         right = self.value(node.right, env)
+        return self.combine(node, left, right)
+
+    def expect(self, node, condition, env):
+        if not isinstance(condition, ast.Binary) or condition.op not in COMPARISONS:
+            if not self.value(condition, env):
+                self.trap('expectation failed', node)
+            return
+        left = self.value(condition.left, env)
+        right = self.value(condition.right, env)
+        if not self.combine(condition, left, right):
+            self.trap(f'expected {shown(left)} {condition.op} {shown(right)}', node)
+
+    def combine(self, node, left, right):
         op = node.op
         if op == '/' and isinstance(left, float):
             return _divide(left, right)
@@ -461,6 +472,13 @@ class Interpreter:
         if isinstance(value, int) and not -2 ** 63 <= value < 2 ** 63:
             self.trap('integer overflow', node)
         return value
+
+
+def shown(value):
+    """A value as print shows it."""
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    return decimal(value) if isinstance(value, float) else str(value)
 
 
 def decimal(value):

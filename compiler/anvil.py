@@ -15,13 +15,14 @@ if not __package__:
     # Run as a script: import siblings through the package, not the script folder.
     sys.path[0] = str(Path(__file__).resolve().parent.parent)
 
-from compiler import checker, effects, emit_c, interpreter, ir, lowering, parsing, syntax
+from compiler import checker, effects, emit_c, interpreter, ir, lowering, parsing, syntax, testing
 from compiler.source import Diagnostic, Source
 
 ACTIONS = {
     'check': 'validate without running anything',
     'run': 'compile and run',
     'build': 'write a native executable to build/',
+    'test': 'run the tests in the file and in those it imports by path',
     'effects': 'show what each function can do, and through which calls',
     'graph': 'print functions, calls, effects and contracts as JSON, even if a contract is broken',
     'interpret': 'run with the reference interpreter, no C compiler needed',
@@ -58,19 +59,25 @@ def check_options(args):
     for lib in args.libs:
         if not re.fullmatch('[A-Za-z0-9_][A-Za-z0-9_.+-]*', lib):
             raise ValueError(f'--lib takes a name such as m, found {lib}')
-    if (args.sources or args.libs) and args.action not in ('run', 'build'):
-        raise ValueError('--with and --lib are only for run and build')
-    if args.keep_checks and args.action not in ('run', 'build', 'emit-c'):
-        raise ValueError('--keep-checks is only for run, build and emit-c')
+    if (args.sources or args.libs) and args.action not in ('run', 'build', 'test'):
+        raise ValueError('--with and --lib are only for run, build and test')
+    if args.keep_checks and args.action not in ('run', 'build', 'test', 'emit-c'):
+        raise ValueError('--keep-checks is only for run, build, test and emit-c')
     if args.test_claims and args.action not in ('run', 'build', 'emit-c'):
         raise ValueError('--test-claims is only for run, build and emit-c')
     if args.public and (args.action != 'effects' or args.json):
         raise ValueError('--public is only for effects, without --json')
+    if args.tests and args.action != 'emit-c':
+        raise ValueError('--tests is only for emit-c')
+    if args.tests and args.test_claims:
+        raise ValueError('--tests and --test-claims do not work together')
+    if args.seconds is not None and args.action != 'test':
+        raise ValueError('--seconds is only for test')
     if args.arguments and args.action not in ('run', 'interpret'):
         raise ValueError('arguments after -- are only for run and interpret')
 
 
-def native(module, args):
+def native(module, args, tests=()):
     # Headers can be next to the program or to a C file that comes with it. No path can look like an option.
     folders = [word for path in [args.file, *args.sources] for word in ('-iquote', os.path.join('.', path.parent))]
     files, libs = [os.path.join('.', path) for path in args.sources], ['-l' + lib for lib in args.libs]
@@ -80,7 +87,7 @@ def native(module, args):
         output = Path(tmp) / 'program'
         try:
             subprocess.run([args.cc, '-std=c11', '-O2', *folders, '-x', 'c', '-', *files, '-o', str(output), *libs],
-                           input=emit_c.emit(module, args.test_claims, args.keep_checks).encode(), check=True)
+                           input=emit_c.emit(module, args.test_claims, args.keep_checks, tests).encode(), check=True)
         except FileNotFoundError:
             raise ValueError(f'cannot find the C compiler {args.cc}. Install one (macOS: xcode-select --install, '
                              'Debian or Ubuntu: sudo apt install gcc) or choose one with --cc') from None
@@ -89,6 +96,8 @@ def native(module, args):
                 raise
             raise ValueError(f'{args.cc} did not accept the program. Compare its extern declarations with the headers, '
                              'and check --with and --lib') from None
+        if tests:
+            return 0 if testing.run(module, tests, str(output), args.seconds or testing.SECONDS) else 1
         if args.action == 'run':
             status = subprocess.run([str(output), *args.arguments]).returncode
             return status if status >= 0 else 128 - status
@@ -139,7 +148,8 @@ def execute(args):
     if args.action == 'emit-ast':
         print(json.dumps(syntax.to_json(tree)))
         return 0
-    program = checker.check(tree, library=args.public)
+    for_tests = args.tests or args.action == 'test'
+    program = checker.check(tree, library=args.public or for_tests)
     if args.action == 'graph':
         print(json.dumps(effects.to_graph(*unchecked(program))))
         return 0
@@ -164,10 +174,21 @@ def execute(args):
     if args.action == 'emit-ir':
         print(json.dumps(ir.to_json(module)) if args.json else ir.to_text(module))
         return 0
+    tests = ir.tests(module) if for_tests else []
+    if for_tests and not tests:
+        raise ValueError(f'{args.file} has no tests')
+    module = ir.used(module, tests or ['main'])
     if args.action == 'emit-c':
-        print(emit_c.emit(ir.used(module), args.test_claims, args.keep_checks), end='')
+        print(emit_c.emit(module, args.test_claims, args.keep_checks, tests), end='')
         return 0
-    return native(ir.used(module), args)
+    return native(module, args, tests)
+
+
+def positive(text):
+    value = float(text)
+    if not 0 < value < float('inf'):
+        raise ValueError
+    return value
 
 
 def main():
@@ -191,6 +212,8 @@ def main():
                         help='stop if a C function writes output or allocates although it is assumed not to, and report what was tested')
     parser.add_argument('--keep-checks', action='store_true',
                         help='keep the checks that are proven unnecessary. The program must behave the same')
+    parser.add_argument('--tests', action='store_true', help='for emit-c: the program that runs the tests instead of main')
+    parser.add_argument('--seconds', type=positive, metavar='N', help=f'for test: how long each one can take, default {testing.SECONDS}')
     parser.add_argument('--public', action='store_true',
                         help='for effects: one line for each public function of the file, which needs no main')
     words = sys.argv[1:]

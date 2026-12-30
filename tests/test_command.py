@@ -97,8 +97,10 @@ class Command(unittest.TestCase):
         cases = [(['run', 'gone.mend'], 1, 'mend: gone.mend: No such file or directory'),
                  (['run', 'notes.txt'], 1, 'mend: notes.txt: expected a .mend file'),
                  (['run', '--cc', 'no-such-compiler', 'hello.mend'], 1, 'mend: cannot find the C compiler no-such-compiler'),
-                 (['check', '--lib', 'm', 'hello.mend'], 1, 'mend: --with and --lib are only for run and build'),
-                 (['build', 'hello.mend', '--cc', CC], 2, 'mend: only run takes something after the file. Options stand before it')]
+                 (['check', '--lib', 'm', 'hello.mend'], 1, 'mend: --with and --lib are only for run, build and test'),
+                 (['build', 'hello.mend', '--cc', CC], 2, 'mend: only run and test take something after the file. Options stand before it'),
+                 (['test', 'hello.mend', '--cc', CC], 2, 'mend: options stand before the first file'),
+                 (['test', 'hello.mend'], 1, 'mend: hello.mend has no tests')]
         for words, status, message in cases:
             with self.subTest(words):
                 done = self.mend(*words)
@@ -111,11 +113,62 @@ class Command(unittest.TestCase):
                 self.assertEqual((status, output), (2, ''))
                 self.assertIn('usage: mend', errors)
 
+    def test_the_tests_of_the_proposal(self):
+        """The function, the test and the message are in RFC 0010, where the function is wrong."""
+        blocks = re.findall(r'```(\w+)\n(.*?)```', (ROOT / 'docs/rfcs/0010-command-and-tests.md').read_text(encoding='utf8'), re.S)
+        largest = next(text for kind, text in blocks if kind == 'mend' and text.startswith('fn largest('))
+        fine = next(text for kind, text in blocks if kind == 'mend' and text.startswith('import expect'))
+        message = next(text for kind, text in blocks if kind == 'text' and text.startswith('trap: expected'))
+        self.write('rows.mend', fine + largest)
+        self.assertEqual(self.mend('test', '--cc', CC, 'rows.mend'), (0, 'rows.mend  finds_the_largest  passed\n\n1 passed\n', ''))
+        wrong = '@test fn negative() {\n    expect(largest([-1]) == -1)\n}\n'
+        self.write('rows.mend', fine + largest + wrong)
+        status, output, errors = self.mend('test', 'rows.mend')
+        self.assertEqual((status, errors), (1, ''))
+        self.assertIn(message.split(' at ')[0], output)
+        self.assertIn('1 passed, 1 failed\n', output)
+        self.assertEqual(self.mend('check', 'rows.mend'), (0, '', ''))
+
+    def test_the_examples_of_the_documents(self):
+        for name, start, report in (('docs/SPEC.md', '## Tests\n', '1 passed\n'), ('site/pages/learn.md', '## Test it\n', None)):
+            with self.subTest(name):
+                section = (ROOT / name).read_text(encoding='utf8').split(start)[1]
+                program = re.search(r'```(?:rust|mend)\n(.*?)```', section, re.S)[1]
+                self.write('area.mend', program)
+                report = report or re.search(r'```text\n(.*?)```', section, re.S)[1]
+                status, output, errors = self.mend('test', 'area.mend')
+                self.assertEqual((status, errors), (0, ''))
+                self.assertTrue(output.endswith(report), output)
+        self.write('area.mend', program.replace('25', '26'))
+        self.assertIn(re.search(r'`(trap: [^`]*)`', section)[1], self.mend('test', 'area.mend')[1])
+
+    def test_test_takes_several_files_and_goes_on_after_a_failure(self):
+        self.write('good.mend', 'import expect from system\nimport half from "half.mend"\n@test fn four() { expect(half(8) == 4) }\n')
+        self.write('half.mend', 'pub fn half(n: i64) -> i64 { return n / 2 }\n@test fn quiet() { print("not shown") }\n')
+        self.write('broken.mend', '@test fn a() { print(b) }\n')
+        self.write('empty.mend', 'fn main() { }\n')
+        good = 'good.mend  four   passed\nhalf.mend  quiet  passed\n\n2 passed\n'
+        self.assertEqual(self.mend('test', 'good.mend'), (0, good, ''))
+        self.assertEqual(self.mend('test', 'good.mend', 'half.mend'), (0, good + '\nhalf.mend  quiet  passed\n\n1 passed\n', ''))
+        status, output, errors = self.mend('test', 'broken.mend', 'empty.mend', 'good.mend')
+        self.assertEqual((status, output), (1, good))
+        self.assertIn('broken.mend:1:22: error[E0200]', errors)
+        self.assertIn('mend: empty.mend has no tests\n', errors)
+
+    def test_a_slow_test(self):
+        self.write('slow.mend', '@test fn forever() { while true { } }\n')
+        self.assertEqual(self.mend('test', '--seconds', '1', 'slow.mend'),
+                         (1, 'slow.mend  forever  failed\n    not finished after 1 second\n\n0 passed, 1 failed\n', ''))
+
+    def test_the_library_has_no_part_in_the_tests_of_a_program(self):
+        self.write('sum.mend', 'import expect from system\nimport sum from numbers\n@test fn adds() { expect(sum([1.0, 2.0]) == 3.0) }\n')
+        self.assertEqual(self.mend('test', 'sum.mend'), (0, 'sum.mend  adds  passed\n\n1 passed\n', ''))
+
     def test_help(self):
         for words in (['--help'], ['-h'], ['run', '--help']):
             status, output, errors = self.mend(*words)
             self.assertEqual((status, errors), (0, ''))
-            for action in ('check', 'run', 'build'):
+            for action in ('check', 'run', 'test', 'build'):
                 self.assertRegex(output, rf'(?m)^  {action} ')
 
     def test_ctrl_c_stops_quietly(self):

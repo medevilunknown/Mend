@@ -81,6 +81,14 @@ class Editor(unittest.TestCase):
         # An unfinished contract must not swallow the function after it.
         self.assertTrue(re.match(rule['end'], 'fn main'))
 
+    def test_grammar_covers_tests(self):
+        grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())
+        rule = next(p for p in grammar['patterns'] if re.match(p.get('match', '$^'), '@test fn a() { }'))
+        self.assertEqual(rule['name'], 'storage.modifier.test.mend')
+        self.assertFalse(re.match(rule['match'], '@tests'))
+        # The word is not reserved.
+        self.assertFalse({'test', 'expect'} & KEYWORDS)
+
     def test_grammar_covers_calls_to_c(self):
         grammar = json.loads((self.folder / 'syntaxes/mend.tmLanguage.json').read_text())
         rule = next(p for p in grammar['patterns'] if re.match(p.get('begin', '$^'), '@assume(no io)'))
@@ -252,6 +260,7 @@ class Missing(unittest.TestCase):
     # The same for what is there.
     PRESENT = [('docs/SPEC.md', 'import exp, sum from numbers', 'import exp, sum from numbers fn main() { print(sum([exp(1.0)])) }'),
                ('docs/SPEC.md', '## Modules', 'pub struct A { x: i64 } pub fn f() -> A { return A(x: 1) } fn main() { }'),
+               ('docs/SPEC.md', '## Tests', 'import expect from system @test fn a() { expect(true) } fn main() { }'),
                ('docs/SPEC.md', '### The bytes of a string', 'fn main() { print("a".bytes[0]) print("a".bytes.len) }'),
                ('docs/SPEC.md', '| `f64` | [Fractions]', 'fn main() { let x: f64 = 1.5 }'),
                ('docs/SPEC.md', 'Arrays of any length', 'fn f(mut a: [i64]) { a[0] = a.len } fn main() { }'),

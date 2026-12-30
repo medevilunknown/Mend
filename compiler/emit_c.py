@@ -591,6 +591,41 @@ static void anvil_write_file(const anvil_stream *file, anvil_any_uint8_t bytes, 
     from += count;
   }}
 }}''',
+    'expect_i64': '''\
+static _Noreturn void anvil_expect_i64(int64_t left, const char *sign, int64_t right, int line, int column) {
+  char reason[64];
+  snprintf(reason, sizeof reason, "expected %" PRId64 " %s %" PRId64, left, sign, right);
+  anvil_trap(reason, line, column);
+}''',
+    'expect_f64': '''\
+#include <string.h>
+/* As print shows it. The program ends here, so the C library can do it. */
+static const char *anvil_shown(char *text, double value) {
+  if (value != value) return "nan";
+  if (value - value != 0) return value > 0 ? "inf" : "-inf";
+  int digits = 0;
+  while (snprintf(text, 32, "%.*e", digits, value), digits < 16 && strtod(text, NULL) != value) digits++;
+  char *end = strchr(text, 'e');
+  int power = atoi(end + 1);
+  if (power >= -5 && power < 16) {
+    snprintf(text, 32, "%.*f", digits - power > 1 ? digits - power : 1, value);
+  } else if (digits == 0) {
+    memmove(end + 2, end, strlen(end) + 1);
+    memcpy(end, ".0", 2);
+  }
+  return text;
+}
+static _Noreturn void anvil_expect_f64(double left, const char *sign, double right, int line, int column) {
+  char reason[96], a[32], b[32];
+  snprintf(reason, sizeof reason, "expected %s %s %s", anvil_shown(a, left), sign, anvil_shown(b, right));
+  anvil_trap(reason, line, column);
+}''',
+    'expect_bool': '''\
+static _Noreturn void anvil_expect_bool(bool left, const char *sign, bool right, int line, int column) {
+  char reason[32];
+  snprintf(reason, sizeof reason, "expected %s %s %s", left ? "true" : "false", sign, right ? "true" : "false");
+  anvil_trap(reason, line, column);
+}''',
     'stop': '''\
 static _Noreturn void anvil_stop(uint8_t status) {
   exit(fflush(stdout) != 0 ? 1 : status);
@@ -598,18 +633,33 @@ static _Noreturn void anvil_stop(uint8_t status) {
 }
 
 
+# Instead of stop, in a program for tests.
+STOP_TEST = '''\
+static _Noreturn void anvil_stop(uint8_t status) {
+  fflush(stdout);
+  fprintf(stderr, "stop ended the test with status %d\\n", status);
+  exit(101);
+}'''
+# The exit status of a program for tests if the test passed. 0 can also come from a C function that calls exit.
+PASSED = 100
+
+
 def _helper(function, item):
     """Name of the runtime helper an instruction needs, if any."""
     if item.op == 'print':
-        return _print(function[item.args[0]])
+        return 'print_' + _printed(function[item.args[0]])
     if item.op in ('new', 'clone'):
         return 'new'
+    if item.op == 'expect' and item.imm:
+        return 'expect_' + _printed(function[item.args[1]])
+    if item.op == 'expect':
+        return 'expect'
     return item.op if item.op in HELPERS else None
 
 
-def _print(ty):
+def _printed(ty):
     # C turns a byte into the same number.
-    return 'print_' + ('i64' if ty == 'u8' else ty)
+    return 'i64' if ty == 'u8' else ty
 
 
 def _c_type(ty):
@@ -747,9 +797,10 @@ def needs_math(module):
     return any(i.op == 'fsqrt' for f in module.functions for b in f.blocks for i in b.instructions)
 
 
-def emit(module, test_claims=False, keep_checks=False):
+def emit(module, test_claims=False, keep_checks=False, tests=()):
     """With test_claims, the program stops when a C function writes output or allocates memory although it is assumed not to.
-    With keep_checks, it also has the checks that can never fail."""
+    With keep_checks, it also has the checks that can never fail.
+    With the names of tests, the program runs the one whose number it is given, instead of main."""
     watched = {e.name for e in module.externs if test_claims and set(TESTED) & set(e.assumes)}
     counts = test_claims and any('alloc' in e.assumes for e in module.externs)
     types = {f.name: {i.dst: i.ty for b in f.blocks for i in b.instructions if i.dst is not None}
@@ -766,7 +817,8 @@ def emit(module, test_claims=False, keep_checks=False):
     arrays = {f.name: _array_bytes(f, sizes) for f in module.functions}
     deep = {f.name for f in module.functions for b in f.blocks for i in b.instructions if i.op == 'call'}
     deep |= {name for name, size in arrays.items() if size >= LARGE}
-    checked = arrays['main'] >= LARGE or any(
+    starts = [f for f in module.functions if f.name in (tests or ('main',))]
+    checked = any(arrays[f.name] >= LARGE for f in starts) or any(
         i.op == 'call' and i.imm in deep for f in module.functions for b in f.blocks for i in b.instructions)
     prints = any(i.op == 'print' for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER] + [LIMITS] * checked + [OUTPUT] * prints + [STRING]
@@ -786,7 +838,8 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new', 'open_file', 'read_file', 'write_file'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new', 'open_file', 'read_file', 'write_file',
+                                'expect', 'expect_i64', 'expect_f64', 'expect_bool'}:
         parts += [] if watched else several
         parts.append(_named(TRAP, module.source))
     if needed & {'open_file', 'read_file', 'write_file'}:
@@ -795,7 +848,7 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(CALL)
     if any(size >= LARGE for size in arrays.values()):
         parts.append(APART)
-    parts += [text for name, text in HELPERS.items() if name in needed]
+    parts += [STOP_TEST if tests and name == 'stop' else text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f, arrays) + ';' for f in module.functions)]
     parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched, unneeded[f.name], opens)
               for f in module.functions]
@@ -803,9 +856,15 @@ def emit(module, test_claims=False, keep_checks=False):
     start += '  anvil_watch();\n' if watched else ''
     start += '  anvil_count();\n' if counts else ''
     start += '  anvil_start();\n' if checked else ''
-    main = next(f for f in module.functions if f.name == 'main')
-    if arrays['main'] >= LARGE:
-        start += '  anvil_call(%d, %d, %d);\n' % (arrays['main'], *module.source.flat(main.span.start))
+    # The stack for the arrays of the first function, if they are large.
+    room = {f.name: '  anvil_call(%d, %d, %d);\n' % (arrays[f.name], *module.source.flat(f.span.start)) if arrays[f.name] >= LARGE else ''
+            for f in starts}
+    if tests:
+        cases = ''.join(f'  case {n}:\n{room[name]}  mend_{modules.in_c(name)}();\n  break;\n' for n, name in enumerate(tests))
+        parts.append(f'int main(int count, char **words) {{\n{start}  switch (count > 1 ? atoi(words[1]) : -1) {{\n{cases}'
+                     f'  default:\n  return 2;\n  }}\n  return fflush(stdout) != 0 ? 1 : {PASSED};\n}}')
+        return '\n\n'.join(parts) + '\n'
+    main, start = starts[0], start + room['main']
     given, arguments = 'void', ''
     if main.params:
         parts.append(ARGUMENTS)
@@ -916,6 +975,11 @@ def _instruction(item, f, types, source, structs, unneeded, opens):
         return f'for (size_t i = 0; i < {length}; i++) {args[0]}->item[i] = {value}'
     if item.op in ('copy', 'move'):
         return f'*{args[0]} = *{args[1]}'
+    if item.op == 'expect':
+        at = '%d, %d' % source.flat(item.span.start)
+        if item.imm is None:
+            return f'if (!{args[0]}) anvil_trap("expectation failed", {at})'
+        return f'if (!{args[0]}) anvil_expect_{_printed(types[item.args[1]])}({args[1]}, "{INFIX[item.imm]}", {args[2]}, {at})'
     if item.op == 'free':
         value = f's{item.imm}'
         return _free(value if any_length(f.slots[item.imm].ty) else f'(&{value})' if item.imm >= f.params else value, f.slots[item.imm].ty, structs, opens)
@@ -987,7 +1051,7 @@ def _instruction(item, f, types, source, structs, unneeded, opens):
     elif item.op == 'stop':
         value = f'anvil_stop({args[0]})'
     elif item.op == 'print':
-        value = f'anvil_{_print(types[item.args[0]])}({args[0]})'
+        value = f'anvil_print_{_printed(types[item.args[0]])}({args[0]})'
     elif item.dst in unneeded:
         value = f'-{args[0]}' if item.op == 'neg' else f'{args[0]} {SYMBOLS[item.op]} {args[1]}'
     else:
