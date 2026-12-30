@@ -1,0 +1,25 @@
+compiler,action,program,milliseconds
+"Python, before",build,"imported, not used",287.5
+"Python, before",build,no import,115.0
+"Python, before",build,sum used,218.7
+"Python, before",check,"imported, not used",75.7
+"Python, before",check,no import,55.3
+"Python, before",check,sum used,63.9
+"Rust, after",build,"imported, not used",60.2
+"Rust, after",build,no import,57.7
+"Rust, after",build,sum used,106.8
+"Rust, after",check,"imported, not used",5.6
+"Rust, after",check,no import,3.2
+"Rust, after",check,sum used,4.2
+"Rust, before",build,"imported, not used",112.5
+"Rust, before",build,no import,57.8
+"Rust, before",build,sum used,122.0
+"Rust, before",check,"imported, not used",5.7
+"Rust, before",check,no import,3.3
+"Rust, before",check,sum used,4.2
+this repository,build,"imported, not used",139.0
+this repository,build,no import,116.2
+this repository,build,sum used,167.1
+this repository,check,"imported, not used",77.5
+this repository,check,no import,55.4
+this repository,check,sum used,62.5

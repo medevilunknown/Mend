@@ -12,7 +12,7 @@ fn main() {
 }
 ```
 
-The compiler finds the library in this folder, wherever your program is. The [specification](../docs/SPEC.md#modules) has the rules for imports.
+The compiler finds the library in this folder, wherever your program is. What you do not use is checked but not built, so importing both files adds [23 ms to a build](../docs/rfcs/0008-modules.md#what-an-unused-import-costs). The [specification](../docs/SPEC.md#modules) has the rules for imports.
 
 | Function | Result |
 | --- | --- |

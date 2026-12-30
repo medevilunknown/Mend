@@ -73,7 +73,7 @@ def execute(text, view):
             # Threads are unavailable in a browser, so call the interpreter directly.
             interpreter.Interpreter(program, out.extend).call('main', [])
             return shown(), False, 'Finished with status 0', None
-        return {'ir': ir.to_text, 'c': emit_c.emit, 'effects': effects.to_text}[view](module), False, 'Compiled', None
+        return {'ir': ir.to_text, 'c': lambda module: emit_c.emit(ir.used(module)), 'effects': effects.to_text}[view](module), False, 'Compiled', None
     except Diagnostic as error:
         note = 'Rejected by the compiler'
         if any(e.code == 'E0500' and ' in the folder of ' in e.message for e in error.errors):

@@ -219,9 +219,9 @@
     "No packages"
    ],
    "remaining": [
-    "Leaving functions that nobody calls out of the C"
+    "A list of the effects of public functions"
    ],
-   "next_action": "Leave out functions that nobody calls, the fourth step of RFC 0008"
+   "next_action": "Show in anvil effects which functions are public"
   },
   {
    "id": "language.concurrency",

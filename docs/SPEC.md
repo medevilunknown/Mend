@@ -402,7 +402,7 @@ fn twice(n: i64) -> i64 {
 - A file is read once, however many files import it. Files cannot import each other in a circle.
 - `main` belongs to the file given to the compiler, and no other file has a function with that name.
 
-Two files can use one name for different things. All files are compiled together as one program, so [contracts](#contracts) hold across files. In a function with a contract, `pub` follows the contract: `@deny(io) pub fn`.
+Two files can use one name for different things. All files are compiled together as one program, so [contracts](#contracts) hold across files. A function that nobody calls has to be correct too, but an implementation can leave it out of the program. In a function with a contract, `pub` follows the contract: `@deny(io) pub fn`.
 
 A name without quotes is a file of the [library](../lib) that comes with the compiler:
 

@@ -48,7 +48,7 @@ def to_module(program):
 def compile_source(source):
     """Translate Mend source text to C11."""
     tree = parsing.parse(Source('source.mend', source.encode('utf8')))
-    return emit_c.emit(to_module(checker.check(tree)))
+    return emit_c.emit(ir.used(to_module(checker.check(tree))))
 
 
 def check_options(args):
@@ -126,9 +126,9 @@ def execute(args):
         print(json.dumps(ir.to_json(module)) if args.json else ir.to_text(module))
         return 0
     if args.action == 'emit-c':
-        print(emit_c.emit(module, args.test_claims, args.keep_checks), end='')
+        print(emit_c.emit(ir.used(module), args.test_claims, args.keep_checks), end='')
         return 0
-    return native(module, args)
+    return native(ir.used(module), args)
 
 
 def main():
