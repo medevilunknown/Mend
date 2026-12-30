@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 46](https://github.com/medevilunknown/ANVIL/pull/46)
+
+- `anvil effects --public` lists what each public function of a library can do. [Mend's library](https://github.com/medevilunknown/Mend/tree/main/lib#what-they-can-do) keeps these lists, and a test fails when a function starts to print or allocate
+
 **Anvil** · [pull request 45](https://github.com/medevilunknown/ANVIL/pull/45)
 
 - Functions that nobody calls are checked and then left out of the program. So an import costs little when most of the file is not used

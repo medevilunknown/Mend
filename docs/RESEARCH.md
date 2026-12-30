@@ -27,7 +27,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0005 · Bytes](rfcs/0005-bytes.md), implemented
 - [0006 · Memory that is asked for](rfcs/0006-memory.md), three steps implemented
 - [0007 · Fractions](rfcs/0007-fractions.md), implemented
-- [0008 · Modules](rfcs/0008-modules.md), implemented. The list of effects of public functions is open
+- [0008 · Modules](rfcs/0008-modules.md), implemented
 
 ## Open questions
 

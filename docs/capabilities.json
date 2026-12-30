@@ -219,9 +219,9 @@
     "No packages"
    ],
    "remaining": [
-    "A list of the effects of public functions"
+    "Fields that are private to a file"
    ],
-   "next_action": "Show in anvil effects which functions are public"
+   "next_action": "Decide on private fields when a second library needs them"
   },
   {
    "id": "language.concurrency",

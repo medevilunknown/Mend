@@ -27,6 +27,16 @@ The compiler finds the library in this folder, wherever your program is. What yo
 
 Impossible inputs give `nan`, and results that are too large give `inf`, as in C. Lists or tables whose sizes do not fit stop the program.
 
+## What they can do
+
+[`numbers.effects`](numbers.effects) and [`text.effects`](text.effects) list for each function whether it can print, allocate, free, copy, call itself or stop because of a calculation, also through what it calls. The compiler writes them, and [a test](../tests/test_project.py) fails when a change to the library adds or removes something. After an intended change:
+
+```sh
+python3 compiler/anvil.py effects --public lib/numbers.mend > lib/numbers.effects
+```
+
+Some functions also have `@deny`, such as `@deny(alloc, copy)` on `sum`. There the compiler itself rejects the change.
+
 ## How exact they are
 
 One step is the distance between a fraction and the next one that `f64` has. No function can promise better than half a step. [The tests](../tests/test_numbers.py) compare thousands of inputs with 60-digit arithmetic and fail if a result is further away than this:

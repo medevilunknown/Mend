@@ -13,7 +13,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **Packages,** with the effects of public functions written down.
+4. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
 5. **A larger program** that needs text, files and a heap.
 
 **Done**
