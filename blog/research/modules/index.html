@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0008 · Modules · Mend and Anvil</title>
+<meta name="description" content="RFC 0008 · Modules, from the Mend repository.">
+<meta property="og:title" content="RFC 0008 · Modules">
+<meta property="og:description" content="RFC 0008 · Modules, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0008-modules">RFC 0008 · Modules</h1>
+<p>Status: Draft · Date: 2026-12-30</p>
+<p>Nothing in this proposal is built yet. The <a href="#open-questions">open questions</a> come first, then the code.</p>
+<h2 id="problem">Problem</h2>
+<p>A Mend program is one file. The library exists, but a program can only use it by being glued to it:</p>
+<pre tabindex="0" data-language="sh"><code>cat lib/numbers.mend lib/text.mend apps/summary/summary.mend &gt; build/summary.mend</code></pre>
+<p>This has four costs, all seen in <a href="https://github.com/medevilunknown/Mend/blob/main/apps/summary"><code>apps/summary</code></a>:</p>
+<ul><li><strong>Errors point at the wrong place.</strong> A misspelled field in line 74 of <code>summary.mend</code> is reported as <code>glued.mend:793</code>, because 719 lines of library come first.</li><li><strong>Order and dependencies are kept by hand.</strong> <code>text.mend</code> uses three functions of <code>numbers.mend</code>. Only its README says so.</li><li><strong>Names collide.</strong> The two library files take 45 names, among them <code>size</code>, <code>sum</code>, <code>loss</code> and <code>Text</code>. <a href="https://github.com/medevilunknown/Mend/blob/main/apps/sort"><code>apps/sort</code></a> has its own <code>Text</code> and <code>smaller</code>, so it cannot use the library as it is.</li><li><strong>Nothing is internal.</strong> <code>summary.mend</code> uses 10 of the 45. The others include helpers such as <code>drop_zeros</code> and <code>exp_near_zero</code>, and any program can start to depend on them.</li></ul>
+<h2 id="proposal">Proposal</h2>
+<p>Each file is a module. A file says which names it takes from other files, and which of its own names others may take.</p>
+<pre tabindex="0" data-language="mend"><code>import Text, empty_text, add_byte from text
+import read_row from <i class="text">"rows.mend"</i>
+
+<i class="key">fn</i> main() {
+    <i class="key">let</i> <i class="key">mut</i> line = empty_text()
+    add_byte(<i class="key">mut</i> line, <i class="num">72</i>)
+    <i class="key">let</i> row = read_row(line)
+    <i class="key">print</i>(row.amount)
+}</code></pre>
+<p>In <code>rows.mend</code>:</p>
+<pre tabindex="0" data-language="mend"><code>import Text from text
+
+pub <i class="key">struct</i> Row { name: Text, amount: <i class="type">f64</i> }
+
+pub <i class="key">fn</i> read_row(line: Text) -&gt; Row { ... }
+
+<i class="key">fn</i> skip_blanks(line: Text, start: <i class="type">i64</i>) -&gt; <i class="type">i64</i> { ... }</code></pre>
+<h3 id="imports">Imports</h3>
+<ul><li>Imports stand at the top of a file, before everything else. Each one lists its names. There is no form that takes everything.</li><li>An imported name is used like a name of the file itself: <code>add_byte(...)</code>, not <code>text.add_byte(...)</code>. Programs that use the library today keep their code and only gain the imports.</li><li><code>import smaller as smaller_number from numbers</code> gives a name another one in this file. This is the way out of a collision.</li><li><code>import</code> becomes a keyword. <code>from</code> and <code>as</code> have a meaning only inside an import, because <code>from</code> is already a variable in <code>text.mend</code>.</li></ul>
+<h3 id="finding-a-file">Finding a file</h3>
+<ul><li><strong>In quotes:</strong> a file of the program. The path starts at the folder of the file given to the compiler, ends in <code>.mend</code>, uses <code>/</code>, and has no <code>..</code>. C headers are already found from that folder. One file therefore has one path, wherever it is imported.</li><li><strong>Without quotes:</strong> a file of the library that comes with the compiler. <code>text</code> is <code>lib/text.mend</code>. Nothing is downloaded and no other folder is searched. <code>--library FOLDER</code> names another folder, which Anvil's own tests need.</li></ul>
+<p>A file is read once, however often it is imported. Files cannot import each other in a circle.</p>
+<h3 id="what-other-files-can-see">What other files can see</h3>
+<ul><li>A function or structure is private to its file unless it starts with <code>pub</code>, which becomes a keyword.</li><li>The fields of a <code>pub struct</code> can be seen by every file that has a value of it. <code>summary.mend</code> reads <code>line.used</code> and <code>line.bytes</code> today.</li><li>A <code>pub fn</code> or <code>pub struct</code> cannot mention a private structure of its file. Otherwise a caller would hold a value whose type it cannot write.</li><li>An import is not passed on. If <code>text.mend</code> imports <code>size</code>, a program that imports <code>text</code> does not get <code>size</code>.</li><li>A C function declared with <code>extern</code> is private to its file. Another file gets it through a <code>pub fn</code>.</li></ul>
+<p>Two files can use the same name for different things. Only names that one file imports or declares can collide in it.</p>
+<h3 id="one-program">One program</h3>
+<p><code>main</code> belongs to the file given to the compiler, and an imported file has none. All files are compiled together, as one program. So effects, contracts and the removal of unnecessary checks work across files as they do now, and <code>@deny(alloc)</code> in one file covers a call into another.</p>
+<p>Names in the generated C get the number of their file, as in <code>mend_1_size</code>. The first file keeps today's names, so the C of a program with one file does not change by a byte.</p>
+<h3 id="messages">Messages</h3>
+<p>Every position names its file. The example above becomes <code>summary.mend:74</code>. In JSON, each error and each note gets a <code>file</code> of its own, because one run can find errors in several files, and an error can point to a declaration in another. A trap in an imported file prints <code>at text.mend:12:5</code>. In the first file it stays <code>at 12:5</code>.</p>
+<h3 id="effects-at-the-boundary">Effects at the boundary</h3>
+<p>The <a href="https://github.com/medevilunknown/Mend/blob/main/docs/ROADMAP.md">roadmap</a> wants the effects of public functions written down. This proposal does not require it in the source, because <code>@deny</code> already states the promises that matter to a caller, and the compiler checks them. Instead, <code>anvil effects</code> lists the public functions of each file. A library can keep that list next to its code, and a test fails when an edit adds an effect.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Code</th><th>Case</th><th>Hint</th></tr></thead><tbody><tr><td>E0100</td><td>An import after a declaration</td><td>Move it to the top</td></tr><tr><td>E0203</td><td>An imported name is already used in this file</td><td>Write <code>as</code> and another name</td></tr><tr><td>E0204</td><td>An imported file has a <code>main</code></td><td>Only the first file has one</td></tr><tr><td>E0500</td><td>The file does not exist, cannot be read, or its path is not allowed</td><td>The folder that was searched</td></tr><tr><td>E0501</td><td>Files import each other in a circle</td><td>The whole circle, file by file</td></tr><tr><td>E0502</td><td>The file does not have this name</td><td>The nearest public name</td></tr><tr><td>E0503</td><td>The name is private to its file</td><td>Where it is declared, and <code>pub</code></td></tr><tr><td>E0504</td><td>A public function or structure mentions a private structure</td><td>Where that structure is declared</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>To learn:</strong> <code>import</code> and <code>pub</code>, and the difference between a path in quotes and a library name.</li><li><strong>To write:</strong> a list of names at the top of each file. <code>summary.mend</code> needs 10, <code>classify.mend</code> needs 10.</li><li><strong>To compile:</strong> more text. For a program that only prints a number, both library files in front of it raise checking from 59 to 77 ms and building from 109 to 280 ms, without using any of it. That is the median of nine runs of the Python compiler on one Apple M2, a first look and not a benchmark. Most of the difference is C for functions that nobody calls, so the last step leaves those out.</li><li><strong>At run time:</strong> nothing. The program is the same as the one made with <code>cat</code>.</li><li><strong>In the compiler:</strong> positions are offsets into a single text in both compilers, and facts in the Rust compiler are found by position. Both must learn about files first. The interpreter follows from that. The playground keeps one file and can import the library.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>Do nothing.</strong> <code>cat</code> works, and has the four costs above.</li><li><strong>Put the file's name in front:</strong> <code>text.add_byte(...)</code>. Each call then shows where the function comes from, and lists of names are not needed. But <code>text</code> is also the natural name for a variable, and Mend does not allow two meanings for one name. Types would read <code>text.Text</code>. JavaScript has <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import#forms_of_import_declarations">both forms</a>. Mend would rather have one.</li><li><strong>Take every public name:</strong> <code>import text</code>. This is the shortest, but a new function in the library could then break a program that has one of the same name. Python's tutorial calls this form <a href="https://docs.python.org/3/tutorial/modules.html#more-on-modules">bad practice in production code</a>.</li><li><strong>Everything is public.</strong> No new word, but every helper becomes something that others depend on. In <a href="https://doc.rust-lang.org/reference/visibility-and-privacy.html">Rust</a> items are private unless marked <code>pub</code>, and so are the fields of a structure.</li><li><strong>Allow circles.</strong> Possible while the whole program is compiled at once. Without them, every file can be understood after the files it imports, and could be compiled alone later. <a href="https://go.dev/ref/spec#Import_declarations">Go</a> does not allow them either.</li><li><strong>Packages with versions and downloads.</strong> They need names, a server and trust. That is a separate proposal, after this one is in use.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<p>The first three decide how every program looks. The proposal above follows the suggestion in each.</p>
+<ol><li><strong>How is an imported function called?</strong> Suggested: by its own name, <code>add_byte(...)</code>, with the names listed at the top. The other choice is <code>text.add_byte(...)</code>.</li><li><strong>What can other files see?</strong> Suggested: only what is marked <code>pub</code>. The other choice is everything.</li><li><strong>How is the library told apart from the program's own files?</strong> Suggested: a library name has no quotes, a path has them.</li><li><strong>Can a public structure hide its fields?</strong> Suggested: not yet. A <code>Text</code> whose <code>used</code> is changed from outside can end up wrong, but it cannot touch memory that is not its own, because every index is checked. Hiding needs functions for reading, and a second real library should show which.</li><li><strong>Is an unused import an error?</strong> Suggested: no. Mend has no warnings, and an error would stop a program while it is being changed.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<p>Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.</p>
+<ol><li><strong>Positions know their file.</strong> <em>Finished when</em> errors, notes, JSON and traps can name any file, and the output for one file is unchanged.</li><li><strong><code>import</code> with a path, and <code>pub</code>.</strong> <em>Finished when</em> a program of three files runs, each error above has a test, and both compilers agree.</li><li><strong>The library.</strong> <em>Finished when</em> <code>apps/summary</code> and <code>apps/classify</code> build without <code>cat</code>, and their results are the same.</li><li><strong>Functions that nobody calls are left out of the C.</strong> <em>Finished when</em> importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0008-modules.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
