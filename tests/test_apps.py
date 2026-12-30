@@ -276,8 +276,12 @@ class Columns(unittest.TestCase):
         for case in range(60):
             width = rng.randint(1, 20)
             table = [[f'c{n}' for n in range(width)]] + [[rng.choice(cells[:-1 if case else None]) for _ in range(width)] for _ in range(rng.randint(0, 30))]
+            end, quoting = rng.choice((('\n', csv.QUOTE_ALL), ('\n', csv.QUOTE_MINIMAL), ('\r\n', csv.QUOTE_MINIMAL)))
+            if (end, quoting) == ('\n', csv.QUOTE_MINIMAL):
+                # Before Python 3.13 a CR gets no quotes here, and at the end of a line it would be a part of the line end.
+                table = [[cell.replace('\r', 'x') for cell in row] for row in table]
             text = io.StringIO()
-            csv.writer(text, lineterminator=rng.choice(('\n', '\r\n'))).writerows(table)
+            csv.writer(text, lineterminator=end, quoting=quoting).writerows(table)
             chosen = [rng.randrange(width) for _ in range(rng.randint(1, 5))]
             with self.subTest(case):
                 status, output, errors = self.run_with(text.getvalue().encode(), *(f'c{n}' for n in chosen))
