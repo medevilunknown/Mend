@@ -1,6 +1,6 @@
 // Reads a table as CSV and writes one line about each column: how many cells hold a number, are empty or hold
 // something else, and the sum, average, smallest and largest number.
-import File, errors, input, is_open, open, output, problem, read, stop, write from system
+import File, errors, expect, input, is_open, open, output, problem, read, stop, write from system
 import infinity, size from numbers
 import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, is_blank, read_number from text
 
@@ -222,6 +222,23 @@ fn add_name(mut out: Text, names: Text, from: i64, end: i64) {
     add_byte(mut out, quote)
 }
 
+@deny(io, alloc, free, recursion, copy)
+fn average(table: Table, column: i64, total: f64) -> f64 {
+    let result = total / f64(table.numbers[column])
+    if size(total) == infinity() { return result }
+    // The total is rounded, so the result can be just outside of the numbers, where no average is.
+    if result < table.smallest[column] { return table.smallest[column] }
+    if result > table.largest[column] { return table.largest[column] }
+    return result
+}
+
+fn whole_total(table: Table, column: i64) -> f64 {
+    let total = table.total[column]
+    // An infinite total has no lost digits.
+    if size(total) < infinity() { return total + table.lost[column] }
+    return total
+}
+
 @deny(io, recursion)
 fn report(table: Table) -> Text {
     let comma = u8(44)
@@ -241,13 +258,11 @@ fn report(table: Table) -> Text {
             // There is no average of nothing.
             add_string(mut out, ",,,,")
         } else {
-            let mut total = table.total[i]
-            // An infinite total has no lost digits.
-            if size(total) < infinity() { total = total + table.lost[i] }
+            let total = whole_total(table, i)
             add_byte(mut out, comma)
             add_fraction(mut out, total)
             add_byte(mut out, comma)
-            add_fraction(mut out, total / f64(table.numbers[i]))
+            add_fraction(mut out, average(table, i, total))
             add_byte(mut out, comma)
             add_fraction(mut out, table.smallest[i])
             add_byte(mut out, comma)
@@ -280,4 +295,99 @@ fn main(arguments: [str]) {
     print("column,numbers,empty,other,sum,average,smallest,largest")
     let lines = report(table)
     write(mut out, lines.bytes, 0, lines.used)
+}
+
+// What is true for every input. mend test looks for some that break it.
+
+// Reads a table in two parts, the first one with so many bytes.
+fn table_of(bytes: [u8], count: i64, first: i64) -> Table {
+    let mut table = empty_table()
+    let mut cell = empty_text()
+    let mut place = Place(state: 0, header: true, column: 0, line: 1, quote_line: 0)
+    read_part(bytes, first, mut place, mut table, mut cell)
+    let mut rest = new [count - first of u8(0)]
+    let mut i = first
+    while i < count {
+        rest[i - first] = bytes[i]
+        i = i + 1
+    }
+    read_part(rest, rest.len, mut place, mut table, mut cell)
+    end_line(mut place, mut table, mut cell)
+    return table
+}
+
+fn expect_same(a: Text, b: Text) {
+    expect(a.used == b.used)
+    let mut i = 0
+    while i < a.used {
+        expect(a.bytes[i] == b.bytes[i])
+        i = i + 1
+    }
+}
+
+// Two columns, and the choices as commas, line ends, digits and blanks, so that most of it is a table.
+fn some_table(choices: [u8]) -> Text {
+    let mut text = empty_text()
+    add_string(mut text, "a,b\n")
+    let signs = ["\n", ",", "\n", "1", "2", "-", ".", " ", "x", "\r\n", "e", "0"]
+    let mut commas = 0
+    let mut i = 0
+    while i < choices.len {
+        let n = i64(choices[i]) % signs.len
+        if n == 1 { commas = commas + 1 }
+        if n == 0 || n == 2 || n == 9 { commas = 0 }
+        if commas < 2 { add_string(mut text, signs[n]) } else { commas = 1 }
+        i = i + 1
+    }
+    return text
+}
+
+@test fn parts_give_the_table_of_the_whole(choices: [u8], n: u8) {
+    let text = some_table(choices)
+    let mut first = i64(n)
+    if first > text.used { first = text.used }
+    expect_same(report(table_of(text.bytes, text.used, 0)), report(table_of(text.bytes, text.used, first)))
+}
+
+@test fn every_line_counts_once_in_each_column(choices: [u8]) {
+    let text = some_table(choices)
+    let table = table_of(text.bytes, text.used, 0)
+    expect(table.columns == 2)
+    expect(table.numbers[0] + table.empty[0] + table.others[0] == table.numbers[1] + table.empty[1] + table.others[1])
+}
+
+@test fn a_name_is_read_as_it_was_written(name: [u8]) {
+    if name.len == 0 { return }
+    let mut names = empty_text()
+    add_bytes(mut names, name, 0, name.len)
+    let mut text = empty_text()
+    add_name(mut text, names, 0, names.used)
+    add_string(mut text, ",end\n")
+    let table = table_of(text.bytes, text.used, 0)
+    expect(table.columns == 2)
+    expect(table.name_end[0] == name.len)
+    let mut i = 0
+    while i < name.len {
+        expect(table.names.bytes[i] == name[i])
+        i = i + 1
+    }
+}
+
+@test fn the_average_is_between_the_smallest_and_the_largest(list: [f64]) {
+    let mut table = empty_table()
+    add_column(mut table, empty_text())
+    end_header(mut table)
+    let mut i = 0
+    while i < list.len {
+        if size(list[i]) < 1.0e300 {
+            let mut cell = empty_text()
+            add_fraction(mut cell, list[i])
+            add_cell(mut table, 0, cell)
+        }
+        i = i + 1
+    }
+    if table.numbers[0] == 0 { return }
+    let found = average(table, 0, whole_total(table, 0))
+    expect(found >= table.smallest[0])
+    expect(found <= table.largest[0])
 }

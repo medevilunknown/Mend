@@ -20,6 +20,16 @@ def anvil(*args, **options):
     return subprocess.run([sys.executable, str(ANVIL), '--cc', CC, *map(str, args)], capture_output=True, **options)
 
 
+class Rules(unittest.TestCase):
+    def test_what_holds_for_every_input(self):
+        """The tests in the applications themselves."""
+        files = [str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary')]
+        done = subprocess.run([str(ROOT / 'mend'), 'test', '--cc', CC, *files], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout[-2000:])
+        for passed in ('2 passed', '3 passed', '4 passed'):
+            self.assertIn(passed, done.stdout)
+
+
 class WordCount(unittest.TestCase):
     folder = APPS / 'wc'
 
@@ -157,12 +167,15 @@ class Summary(unittest.TestCase):
         self.assertEqual(self.summary(b''), head)
         self.assertEqual(self.summary(b'\xef\xbb\xbf"na,me",age,x\r\nBob,30,0.5\r\n"Al ""x""\nb",41,-2\r\n\r\nZ,\r\nY,"7",1e400'),
                          head + b'"na,me",0,0,4,,,,\nage,3,1,0,78,26,7,41\nx,2,1,1,-1.5,-0.75,-2,0.5\n')
+        self.assertEqual(self.summary(b'a\n24.96\n24.96\n24.96\n'), head + b'a,3,0,0,74.88,24.96,24.96,24.96\n')
         # Plain addition would give 0.
         self.assertEqual(self.summary(b'a\n1e100\n1\n-1e100\n'), head + b'a,3,0,0,1,0.3333333333333333,-1e+100,1e+100\n')
 
     def test_agrees_with_the_csv_module_of_python(self):
         rng = random.Random(1)
         inputs = [b'a', b'a\n', b'\n\na,b\n1\n', b'a\n""\n', b'a,\n,\n', b'"a\r\nb","c""d"\r\n1,2\r\n', b'a\n 5\t\n+.5\n5.\n.\n1 2\n',
+                  # Rounding the sum must not put the average below or above all numbers.
+                  b'a\n24.96\n24.96\n24.96\n', b'a\n-24.96\n-24.96\n-24.96\n',
                   b'a\n1e308\n1e308\n', b'a\n-0\n', b'a\nx"y\n', b'\xff,\xc3\xa9\n1,2\n', b'\xef\xbb\xbf\n1\n',
                   # Cells and lines across the end of a block, and cells and headers that make memory grow.
                   b'a,b\n' + b'x' * 65530 + b',12345678\n', b'a\n"' + b'""' * 70000 + b'"\n7\n',
@@ -184,6 +197,7 @@ class Summary(unittest.TestCase):
         for data, message in ((b'a,b\n1,2\n\n1,2,3\n', b'line 4: more cells than the first line has'),
                               (b'a\n"x"y\n', b'line 2: text after a closing quote'),
                               (b'a\n"x"\ry\n', b'line 2: text after a closing quote'),
+                              (b'a\n"x"\r"y"\n', b'line 2: text after a closing quote'),
                               (b'a\n"x\ny\n\n', b'line 2: a quote that is never closed')):
             for name, command in self.programs.items():
                 if name != 'Python':  # its module accepts some of these

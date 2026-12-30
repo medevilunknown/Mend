@@ -21,7 +21,7 @@
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
 <p><strong>Mend</strong></p>
-<ul><li>The <a href="https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are">library</a> has tests that search for mistakes, and they found three. <code>size(-0.0)</code> has no sign now, <code>largest</code> gives <code>nan</code> wherever the <code>nan</code> stands in the list, and <code>tanh(-x)</code> is exactly <code>-tanh(x)</code></li></ul>
+<ul><li>The <a href="https://github.com/medevilunknown/Mend/tree/main/lib#how-exact-they-are">library</a> has tests that search for mistakes, and they found three. <code>size(-0.0)</code> has no sign now, <code>largest</code> gives <code>nan</code> wherever the <code>nan</code> stands in the list, and <code>tanh(-x)</code> is exactly <code>-tanh(x)</code></li><li><a href="https://github.com/medevilunknown/Mend/tree/main/apps"><code>wc</code>, <code>sort</code> and <code>summary</code></a> have such tests too. They found an average in <code>summary</code> that was below the smallest number, for <code>24.96</code> three times</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/54">pull request 54</a></p>
 <ul><li>A file that ends right after <code>[</code>, as while typing, is reported as an error. The Python version crashed before</li></ul>
 <p><strong>Mend</strong></p>

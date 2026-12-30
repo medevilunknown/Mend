@@ -38,7 +38,9 @@ The result is CSV too.
 
 It reads 64 KB at a time and keeps only the cell it is in and a few numbers for each column. So the file can be larger than the memory of the computer: with a file of 25 MB the program uses 1.4 MB. A single cell has to fit in memory.
 
-[`lib/text.mend`](../../lib) turns text into the nearest `f64` and back. It is written in Mend, so the digits do not depend on the C library. What each addition rounds away is kept and added at the end. For `1e100`, `1` and `-1e100` the sum is 1. Plain addition gives 0.
+[`lib/text.mend`](../../lib) turns text into the nearest `f64` and back. It is written in Mend, so the digits do not depend on the C library. What each addition rounds away is kept and added at the end. For `1e100`, `1` and `-1e100` the sum is 1.
+
+The average is never below the smallest or above the largest number. It was once: for `24.96` three times, all four versions gave `24.959999999999997`, because the sum is rounded before it is divided. Comparing them with each other could not show that. A [test in `summary.mend`](summary.mend) that tries chosen numbers did. If the sum is too large for `f64`, both are `inf`. Plain addition gives 0.
 
 ```rust
 @deny(io, alloc, free, recursion)

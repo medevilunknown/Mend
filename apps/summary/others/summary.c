@@ -174,7 +174,11 @@ int main(void) {
     }
     double total = isfinite(c->total) ? c->total + c->lost : c->total;
     write_fraction(total);
-    write_fraction(total / (double)c->numbers);
+    double average = total / (double)c->numbers;
+    // The total is rounded, so the average can be just outside of the numbers.
+    if (isfinite(total) && average < c->smallest) average = c->smallest;
+    if (isfinite(total) && average > c->largest) average = c->largest;
+    write_fraction(average);
     write_fraction(c->smallest);
     write_fraction(c->largest);
     putchar('\n');

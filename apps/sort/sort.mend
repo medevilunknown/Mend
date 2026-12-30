@@ -1,5 +1,5 @@
 // Sorts the lines of standard input by their bytes, like LC_ALL=C sort. The input can have any size.
-import input, output, read, write from system
+import expect, input, output, read, write from system
 
 // Only the first bytes are used. The others are room to grow.
 struct Text { bytes: [u8], used: i64 }
@@ -154,4 +154,69 @@ fn main() {
     let order = sorted(text.bytes, start)
     let mut out = output()
     write(mut out, in_order(text, start, order), 0, text.used)
+}
+
+// What is true for every input. mend test looks for some that break it.
+
+// The bytes as lines. Only the lowest bits of each count, so that many lines are equal or begin alike.
+fn few_letters(bytes: [u8]) -> Text {
+    let mut text = Text(bytes: new bytes, used: bytes.len)
+    let mut i = 0
+    while i < bytes.len {
+        let kind = i64(bytes[i]) % 4
+        if kind == 0 { text.bytes[i] = u8(10) } else { text.bytes[i] = u8(96 + kind) }
+        i = i + 1
+    }
+    end_last_line(mut text)
+    return text
+}
+
+@test fn lines_are_in_order_and_each_is_there_once(bytes: [u8]) {
+    let text = few_letters(bytes)
+    let start = starts(text)
+    let order = sorted(text.bytes, start)
+    let mut seen = new [order.len of false]
+    let mut i = 0
+    while i < order.len {
+        expect(!seen[order[i]])
+        seen[order[i]] = true
+        if i > 0 {
+            expect(!after(text.bytes, start, order[i - 1], order[i]))
+            // Equal lines stay in the order of the input.
+            expect(after(text.bytes, start, order[i], order[i - 1]) || order[i - 1] < order[i])
+        }
+        i = i + 1
+    }
+}
+
+// Without the comparison of the program: a line comes before the same line with something behind it.
+@test fn the_shorter_line_comes_first(line: [u8], more: u8) {
+    let mut bytes = new [2 * line.len + 3 of u8(10)]
+    let mut i = 0
+    while i < line.len {
+        if line[i] == u8(10) { return }
+        bytes[i] = line[i]
+        bytes[line.len + 2 + i] = line[i]
+        i = i + 1
+    }
+    if more == u8(10) { return }
+    bytes[line.len] = more
+    let start = starts(Text(bytes: new bytes, used: bytes.len))
+    let order = sorted(bytes, start)
+    expect(order[0] == 1 && order[1] == 0)
+}
+
+@test fn sorting_again_changes_nothing(bytes: [u8]) {
+    let mut text = Text(bytes: new bytes, used: bytes.len)
+    end_last_line(mut text)
+    let start = starts(text)
+    let once = Text(bytes: in_order(text, start, sorted(text.bytes, start)), used: text.used)
+    let again = starts(once)
+    let twice = in_order(once, again, sorted(once.bytes, again))
+    expect(twice.len == text.used)
+    let mut i = 0
+    while i < twice.len {
+        expect(twice[i] == once.bytes[i])
+        i = i + 1
+    }
 }
