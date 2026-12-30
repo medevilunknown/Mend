@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from . import ir, syntax as ast
 from .layout import CONVERSIONS, SQUARE_ROOT, any_length, is_composite, owned_by, split_array
+from .modules import STOP
 from .source import Span
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
@@ -356,6 +357,8 @@ class _Lowerer:
             return self.emit('load', node.span, node.ty, imm=self.index[node.binding])
         if isinstance(node, ast.Call) and node.name == SQUARE_ROOT:
             return self.emit('fsqrt', node.span, node.ty, [self.value(node.args[0])])
+        if isinstance(node, ast.Call) and node.name == STOP:
+            return self.emit('stop', node.span, args=[self.value(node.args[0])])
         if isinstance(node, ast.Call) and node.name in CONVERSIONS:
             op = {'u8': 'narrow', 'f64': 'round'}.get(node.name) or ('truncate' if node.args[0].ty == 'f64' else 'widen')
             return self.emit(op, node.span, node.ty, [self.value(node.args[0])])

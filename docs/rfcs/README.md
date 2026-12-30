@@ -17,4 +17,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0006 · Memory that is asked for](0006-memory.md) | Draft, implemented |
 | [0007 · Fractions](0007-fractions.md) | Draft, implemented |
 | [0008 · Modules](0008-modules.md) | Draft, implemented |
-| [0009 · Files and arguments](0009-files-and-arguments.md) | Draft, not started |
+| [0009 · Files and arguments](0009-files-and-arguments.md) | Draft, implemented in part |

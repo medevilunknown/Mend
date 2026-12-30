@@ -13,6 +13,9 @@ from .source import Diagnostic, Span
 from .layout import CONVERSIONS, LIMIT, MOST_OWNED, SCALARS, SQUARE_ROOT, UNIT, any_length, array_of, element_of, innermost, is_composite, measure, measure_struct, split_array
 from .parsing import MAX_DEPTH
 
+# Functions of the compiler with one value: its type, and that of the result.
+BUILT_IN = {SQUARE_ROOT: ('f64', 'f64'), modules.STOP: ('u8', UNIT)}
+
 
 @dataclass(eq=False)
 class Binding:
@@ -87,8 +90,6 @@ class Checker:
             end = self.program.span.end
             if not self.library:
                 self.fail('E0204', Span(end, end), 'expected a function named main')
-        elif main.params or main.result:
-            self.fail('E0204', main.name_span, 'main takes no parameters and returns nothing')
         self.structures()
         # Signatures first, so calls may refer to functions defined later.
         for function in self.program.externs:
@@ -100,8 +101,16 @@ class Checker:
             if function.result:
                 self.annotation(function.result)
             self.effects(function.deny, 'denied')
+        if main:
+            self.entry(main)
         for function in self.program.functions:
             self.check_function(function)
+
+    def entry(self, main):
+        """Check what main takes. An unknown type was already reported."""
+        fits = all(param.type.ty in ('[str]', None) and not param.mutable and not param.taken for param in main.params)
+        if len(main.params) > 1 or main.result or not fits:
+            self.fail('E0204', main.name_span, 'main takes nothing or one [str], and returns nothing')
 
     def effects(self, effects, verb):
         seen = set()
@@ -586,9 +595,9 @@ class Checker:
         return self.unsized(element_of(ty), node.span)
 
     def convert(self, node):
-        """Check u8(n), f64(n), i64(b), i64(x) or sqrt(x)."""
+        """Check a call with one value: u8(n), f64(n), i64(b), i64(x), sqrt(x) or stop(status)."""
         for arg in node.args[:1]:
-            self.require(arg, *CONVERSIONS.get(node.name, ('f64',)))
+            self.require(arg, *(CONVERSIONS.get(node.name) or BUILT_IN[node.name][:1]))
             if isinstance(arg, ast.Lend):
                 self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
             elif node.name == 'u8' and isinstance(arg, ast.Int) and not 0 <= arg.value <= 255:
@@ -597,10 +606,10 @@ class Checker:
             self.fail('E0301', node.name_span, f'{node.name} takes one value, found {len(node.args)}')
             for arg in node.args[1:]:
                 self.expression(arg)
-        return 'f64' if node.name == SQUARE_ROOT else node.name
+        return BUILT_IN[node.name][1] if node.name in BUILT_IN else node.name
 
     def call(self, node):
-        if node.name in CONVERSIONS or node.name == SQUARE_ROOT:
+        if node.name in CONVERSIONS or node.name in BUILT_IN:
             return self.convert(node)
         function = self.declared(node, 'function')
         found = len(node.args)

@@ -333,7 +333,7 @@ A binding is visible from the end of its `let` to the end of its block. A name c
 
 ## Functions
 
-A program has one `main`, with no parameters and no result. Functions can be called before they are defined and can be recursive. In one [file](#modules), no two functions or structures have the same name.
+A program has one `main`, which returns nothing and can take the [arguments](#arguments-and-exit-status) of the program. Functions can be called before they are defined and can be recursive. In one [file](#modules), no two functions or structures have the same name.
 
 A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a `return`, or an `if` whose two branches both return. A `while` never counts. A statement after one that always returns is an error.
 
@@ -416,6 +416,28 @@ fn main() {
 
 This is `lib/numbers.mend`, next to the folder of the compiler. No other folder is searched and nothing is downloaded. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
 
+## Arguments and exit status
+
+`main` can have one parameter, an array of strings. It holds what was typed after the name of the program, in that order and without the name:
+
+```rust
+import stop from system
+
+fn main(arguments: [str]) {
+    if arguments.len == 0 {
+        print("give at least one name")
+        stop(u8(1))
+    }
+    print(arguments[0])
+}
+```
+
+- The parameter can have any name. Its type is `[str]`, without `mut` or `move`. A program whose `main` has no parameter ignores all arguments.
+- A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
+- With Anvil, the arguments follow `--`, as in `anvil run hello.mend -- Asha "Rao Vikram"`.
+
+`system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. So far it has one function. `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
+
 ## Contracts
 
 `@deny(...)` before a function lists effects that the function must not have:
@@ -431,7 +453,7 @@ A function has an effect if its own code causes it, or if it calls a function th
 
 | Effect | Cause |
 | --- | --- |
-| `io` | `print` |
+| `io` | `print`, or [`stop`](#arguments-and-exit-status) |
 | `arithmetic` | `+`, `-`, `*`, `/`, `%` or a minus sign before anything but a literal, whatever the values. Not on [fractions](#fractions) |
 | `recursion` | A call that can lead back to the function that makes it |
 | `copy` | Copying an array or a structure that exists already, see below |
@@ -530,7 +552,7 @@ These stop the program with a **trap**:
 
 A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. In an [imported file](#modules) the position starts with its path, as in `at lib/rows.mend:3:5`. Arithmetic, index and conversion traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
 
-`print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
+`print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns, or with the status given to [`stop`](#arguments-and-exit-status).
 
 An implementation can leave out an array that nothing uses. Then the program does not stop for a lack of memory there. Linux can also promise memory that it does not have, and end the program when the memory is used.
 

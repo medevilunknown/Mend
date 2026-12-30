@@ -199,6 +199,20 @@ class LibraryEffects(unittest.TestCase):
         self.assertEqual(len(before), len(after))
 
 
+class ArgumentsAndStatus(unittest.TestCase):
+    def test_the_example_in_the_specification(self):
+        section = (ROOT / 'docs/SPEC.md').read_text(encoding='utf8').split('## Arguments and exit status')[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'hello.mend'
+            path.write_text(section.split('```rust\n')[1].split('```')[0])
+            for action in 'run', 'interpret':
+                for given, expected in ((['Asha', 'Rao Vikram'], (0, 'Asha\n')), ([], (1, 'give at least one name\n'))):
+                    with self.subTest(action, given=given):
+                        done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), action, str(path), '--', *given],
+                                              capture_output=True, text=True)
+                        self.assertEqual((done.returncode, done.stdout), expected)
+
+
 class Missing(unittest.TestCase):
     """What the documents call missing has to be missing. Otherwise they are out of date."""
 

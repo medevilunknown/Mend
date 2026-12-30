@@ -66,6 +66,8 @@ def check_options(args):
         raise ValueError('--test-claims is only for run, build and emit-c')
     if args.public and (args.action != 'effects' or args.json):
         raise ValueError('--public is only for effects, without --json')
+    if args.arguments and args.action not in ('run', 'interpret'):
+        raise ValueError('arguments after -- are only for run and interpret')
 
 
 def native(module, args):
@@ -88,7 +90,7 @@ def native(module, args):
             raise ValueError(f'{args.cc} did not accept the program. Compare its extern declarations with the headers, '
                              'and check --with and --lib') from None
         if args.action == 'run':
-            status = subprocess.run([str(output)]).returncode
+            status = subprocess.run([str(output), *args.arguments]).returncode
             return status if status >= 0 else 128 - status
         dest = Path('build') / args.file.stem
         dest.parent.mkdir(exist_ok=True)
@@ -117,10 +119,9 @@ def execute(args):
         return 0
     if args.action == 'interpret':
         try:
-            interpreter.run(program, sys.stdout.buffer.write)
+            return interpreter.run(program, sys.stdout.buffer.write, arguments=[os.fsencode(word) for word in args.arguments])
         finally:
             sys.stdout.flush()
-        return 0
     if args.public:
         text = effects.public_text(program, module)
         if not text:
@@ -142,6 +143,7 @@ def execute(args):
 def main():
     parser = argparse.ArgumentParser(
         prog='anvil', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        usage='%(prog)s [options] action file [-- arguments of the program]',
         epilog='actions:\n' + '\n'.join(f'  {name:<10} {text}' for name, text in ACTIONS.items()))
     parser.add_argument('action', choices=ACTIONS, metavar='action')
     parser.add_argument('file', type=Path)
@@ -161,11 +163,17 @@ def main():
                         help='keep the checks that are proven unnecessary. The program must behave the same')
     parser.add_argument('--public', action='store_true',
                         help='for effects: one line for each public function of the file, which needs no main')
-    args = parser.parse_args()
+    words = sys.argv[1:]
+    end = words.index('--') if '--' in words else len(words)
+    args = parser.parse_args(words[:end])
+    args.arguments = words[end + 1:]
     try:
         return execute(args)
     except Diagnostic as error:
         print(json.dumps(error.to_json()) if args.json else error.render(), file=sys.stderr)
+        return 1
+    except interpreter.BadArgument as error:
+        print(error, file=sys.stderr)
         return 1
     except interpreter.Trap as trap:
         print(trap, file=sys.stderr)

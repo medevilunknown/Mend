@@ -31,6 +31,7 @@ A call that gives a structure or an array with a fixed length takes the place fo
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
 round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
 fadd, fsub, fmul, fdiv, fneg and fsqrt work on f64 and never stop the program.
+stop ends the program with a status, after what was printed. Nothing after it runs.
 foreign calls a C function. Nothing is known about what that does.
 """
 from __future__ import annotations
@@ -50,7 +51,7 @@ FRACTIONS = ('fadd', 'fsub', 'fmul', 'fdiv')
 ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
-EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
+EFFECTS = {'print': ('io',), 'stop': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
            'truncate': ('trap',), 'new': ('trap',), 'clone': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
@@ -339,6 +340,8 @@ class _Validator:
             wanted, result = ['i64'], 'i64'
         elif op == 'not':
             wanted, result = ['bool'], 'bool'
+        elif op == 'stop':
+            wanted, result = ['u8'], None
         elif op == 'print':
             wanted, result = args[:1] if args and not target(args[0]) and not is_composite(args[0]) else ['value'], None
         elif op == 'call':

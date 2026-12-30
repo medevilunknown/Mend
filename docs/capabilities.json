@@ -224,6 +224,35 @@
    "next_action": "Decide on private fields when a second library needs them"
   },
   {
+   "id": "language.system",
+   "description": "Arguments, exit status and files, without C code",
+   "category": "language",
+   "repository": "ANVIL",
+   "status": "EXPERIMENTAL",
+   "depends_on": [
+    "language.modules",
+    "language.memory"
+   ],
+   "specification": "EXPERIMENTAL",
+   "implementation": "EXPERIMENTAL",
+   "tests": "TESTED",
+   "benchmarks": null,
+   "documentation": "IMPLEMENTED",
+   "evidence": [
+    "docs/SPEC.md",
+    "docs/rfcs/0009-files-and-arguments.md",
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_arguments.py"
+   ],
+   "limitations": [
+    "Reading, writing and opening files needs C code"
+   ],
+   "remaining": [
+    "Standard input and output as files",
+    "Opening and creating files"
+   ],
+   "next_action": "Build the second step of RFC 0009"
+  },
+  {
    "id": "language.concurrency",
    "description": "Threads, tasks and data-race freedom",
    "category": "language",
