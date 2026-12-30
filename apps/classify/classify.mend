@@ -1,5 +1,6 @@
 // Learns in which of three rings around the centre a point lies.
-// It uses lib/numbers.mend, which has to come first in the same file. See README.md.
+// See README.md.
+import Matrix, largest, loss, matrix, multiply, size, softmax, sum, tanh, transposed from numbers
 
 struct Points { places: Matrix, ring: [i64] }
 

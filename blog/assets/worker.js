@@ -5,9 +5,10 @@ let execute;
 self.onmessage = async ({ data }) => {
   if (data.compiler) {
     const python = await loadPyodide();
-    python.FS.mkdirTree('/home/pyodide/compiler');
-    for (const [name, text] of Object.entries(data.compiler)) {
-      python.FS.writeFile('/home/pyodide/compiler/' + name, text);
+    for (const folder of ['compiler', 'library']) {
+      const path = '/home/pyodide/' + (folder === 'library' ? 'lib' : folder);
+      python.FS.mkdirTree(path);
+      for (const [name, text] of Object.entries(data[folder])) python.FS.writeFile(path + '/' + name, text);
     }
     python.runPython("import sys\nif '/home/pyodide' not in sys.path: sys.path.insert(0, '/home/pyodide')");
     python.runPython(data.driver);

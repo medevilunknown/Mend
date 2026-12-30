@@ -2,13 +2,17 @@
 
 [`numbers.mend`](numbers.mend) has the functions that a program with fractions usually needs. They are written in Mend and use only `+`, `-`, `*` and `/`, which, like `sqrt(x)` in the language itself, give the same result on every computer. So these functions do too.
 
-The functions cannot be imported yet, because nothing here is marked `pub`. That is the next step of [RFC 0008](../docs/rfcs/0008-modules.md). Until then, put the file in front of your program:
+A program names the functions that it uses, and then calls them like its own:
 
-```sh
-mkdir -p build
-cat lib/numbers.mend my-program.mend > build/program.mend
-python3 compiler/anvil.py run build/program.mend
+```rust
+import exp, sum from numbers
+
+fn main() {
+    print(sum([exp(0.5), exp(1.5)]))
+}
 ```
+
+The compiler finds the library in this folder, wherever your program is. The [specification](../docs/SPEC.md#modules) has the rules for imports.
 
 | Function | Result |
 | --- | --- |
@@ -18,7 +22,8 @@ python3 compiler/anvil.py run build/program.mend
 | `dot(a, b)`, `largest(list)` | The sum of products, and the largest number |
 | `softmax(mut scores)` | Turns scores into chances that add up to 1 |
 | `loss(scores, wanted)` | How surprising the right answer is, known as cross-entropy |
-| `matrix(rows, columns)`, `transposed(a)`, `multiply(a, b, mut out)` | Tables of numbers |
+| `matrix(rows, columns)`, `transposed(a)`, `multiply(a, b, mut out)` | Tables of numbers, each a `Matrix` |
+| `size(x)`, `infinity()`, `not_a_number()`, `power_of_two(n)` | A number without its sign, two special values, and 2 to the power of `n` |
 
 Impossible inputs give `nan`, and results that are too large give `inf`, as in C. Lists or tables whose sizes do not fit stop the program.
 
@@ -57,10 +62,11 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 
 ## Text
 
-[`text.mend`](text.mend) has text that grows, and turns numbers into text and back. It needs `numbers.mend` in front of it.
+[`text.mend`](text.mend) has text that grows, and turns numbers into text and back. `import add_fraction, empty_text from text` takes two of its functions.
 
 | Function | Result |
 | --- | --- |
+| `is_blank(byte)` | Whether a byte is a space or a tab |
 | `empty_text()`, `make_room(mut text, more)` | A `Text` with its `bytes`, of which the first `used` count |
 | `add_byte(mut text, byte)`, `add_bytes(mut text, bytes, from, end)` | Adds at the end |
 | `add_integer(mut text, n)`, `add_fraction(mut text, x)` | Adds a number with the digits of `print`, but a whole one without `.0` |

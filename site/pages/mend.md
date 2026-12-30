@@ -63,4 +63,4 @@ A promise that a function never waits. It needs an exact meaning first.
 
 ## Does not exist yet
 
-Enumerations, packages, a standard library, lists, trees, concurrency and calls to languages other than C.
+Enumerations, packages, a complete standard library, lists, trees, concurrency and calls to languages other than C.

@@ -310,10 +310,11 @@ def build():
         if path.is_file():
             files['assets/' + path.relative_to(SITE / 'assets').as_posix()] = path.read_bytes()
     compiler = {p.name: p.read_text(encoding='utf8') for p in sorted((ROOT / 'compiler').glob('*.py'))}
+    library = {p.name: p.read_text(encoding='utf8') for p in sorted((ROOT / 'lib').glob('*.mend'))}
     examples = {p.stem: p.read_text(encoding='utf8')
                 for folder in (ROOT / 'examples', SITE / 'examples') for p in sorted(folder.glob('*.mend'))}
     driver = (SITE / 'playground.py').read_text(encoding='utf8')
-    files['assets/anvil.json'] = json.dumps({'compiler': compiler, 'driver': driver, 'examples': examples}, ensure_ascii=False).encode()
+    files['assets/anvil.json'] = json.dumps({'compiler': compiler, 'library': library, 'driver': driver, 'examples': examples}, ensure_ascii=False).encode()
     if SITE_URL:
         pages = [n for n in files if n.endswith('.html') and n != '404.html'] + ['anvil.html', 'memory.html']
         files['sitemap.xml'] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

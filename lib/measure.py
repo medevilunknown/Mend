@@ -20,6 +20,7 @@ SIZE, TIMES = 200, 60
 CASES = [('nothing', 0.5, 20.0, 'nothing'), ('sqrt', 0.5, 1000.0, 'sqrt'), ('exp', -20.0, 20.0, 'exp'), ('ln', 0.5, 1000.0, 'log'), ('tanh', -3.0, 3.0, 'tanh')]
 
 MEND = '''
+import exp, ln, tanh from numbers
 fn nothing(x: f64) -> f64 {{ return x }}
 fn main() {{
     let step = ({high} - ({low})) / {calls}.0
@@ -39,6 +40,7 @@ int main(void) {{
 }}
 '''
 MEND_MATRIX = f'''
+import Matrix, matrix, multiply, sum from numbers
 fn fill(mut m: Matrix) {{ let mut i = 0 while i < m.values.len {{ m.values[i] = f64(i % 7) i = i + 1 }} }}
 fn main() {{
     let mut a = matrix({SIZE}, {SIZE}) fill(mut a)
@@ -84,7 +86,6 @@ def main():
     args = options.parse_args()
     if args.save and Path(args.save).exists():
         sys.exit(f'{args.save} exists; results are never overwritten')
-    library = (ROOT / 'lib/numbers.mend').read_text()
     with tempfile.TemporaryDirectory() as tmp:
         programs = {}
         sources = {(name, 'Mend'): MEND.format(name=name, low=low, high=high, calls=CALLS) for name, low, high, _ in CASES}
@@ -92,7 +93,7 @@ def main():
         sources.update({('multiply', 'Mend'): MEND_MATRIX, ('multiply', 'C'): C_MATRIX})
         for (name, language), source in sources.items():
             path = Path(tmp) / f'{name}_{language}.{"mend" if language == "Mend" else "c"}'
-            path.write_text(library + source if language == 'Mend' else source)
+            path.write_text(source)
             if language == 'Mend':
                 subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), '--cc', args.cc, 'build', str(path)], check=True, cwd=tmp, stdout=subprocess.DEVNULL)
                 programs[name, language] = Path(tmp) / 'build' / path.stem

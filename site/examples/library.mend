@@ -1,0 +1,11 @@
+// The library is written in Mend too.
+import exp, softmax, sum from numbers
+
+// Turns scores into chances that add up to 1.
+fn main() {
+    let mut scores = [1.0, 2.5, 0.5]
+    softmax(mut scores)
+    print(scores[1])
+    print(sum(scores))
+    print(exp(1.0))
+}

@@ -21,7 +21,7 @@
       ]
     },
     {
-      "begin": "\\bimport\\b", "end": "\\bfrom\\b(?=\\s*\")|(?=\"|@|\\b(?:fn|struct|pub|import|let)\\b)",
+      "begin": "\\bimport\\b", "end": "\\bfrom\\b(?=\\s*\"|\\s+[a-z_][A-Za-z_0-9]*\\s*$)|(?=\"|@|\\b(?:fn|struct|pub|import|let)\\b)",
       "beginCaptures": {"0": {"name": "keyword.control.import.mend"}},
       "endCaptures": {"0": {"name": "keyword.control.from.mend"}},
       "patterns": [

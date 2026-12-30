@@ -13,14 +13,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = (ROOT / 'lib/numbers.mend').read_text()
+IMPORT = 'import Matrix, dot, exp, largest, ln, loss, matrix, multiply, softmax, sum, tanh, transposed from numbers\n'
 CC = os.environ.get('CC', 'cc')
 decimal.getcontext().prec = 60
 
 
-def run(main, action=('--cc', CC, 'run'), library=LIBRARY):
+def run(main, action=('--cc', CC, 'run')):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'program.mend'
-        path.write_text(library + main)
+        path.write_text(IMPORT + main)
         return subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), *action, str(path)], capture_output=True, text=True)
 
 
@@ -148,7 +149,7 @@ class Numbers(unittest.TestCase):
                 # The first is in largest, the second in require.
                 place = 'let mut found = list[0]' if 'largest' in body else 'let stop = one[index]'
                 line = LIBRARY[:LIBRARY.index(place)].count('\n') + 1
-                self.assertIn(f'trap: index out of range at {line}:', done.stderr)
+                self.assertIn(f'trap: index out of range at numbers:{line}:', done.stderr)
 
 
 if __name__ == '__main__':

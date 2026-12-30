@@ -1,11 +1,12 @@
-// Text that grows, and numbers as text. Needs numbers.mend in front of it. See README.md.
+// Text that grows, and numbers as text. See README.md.
+import infinity, power_of_two, size from numbers
 
 // Only the first bytes are used. The others are room to grow.
-struct Text { bytes: [u8], used: i64 }
+pub struct Text { bytes: [u8], used: i64 }
 
-fn empty_text() -> Text { return Text(bytes: new [64 of u8(0)], used: 0) }
+pub fn empty_text() -> Text { return Text(bytes: new [64 of u8(0)], used: 0) }
 
-fn make_room(mut text: Text, more: i64) {
+pub fn make_room(mut text: Text, more: i64) {
     let needed = text.used + more
     if needed <= text.bytes.len { return }
     let mut length = 2 * text.bytes.len
@@ -19,14 +20,14 @@ fn make_room(mut text: Text, more: i64) {
     text.bytes = move larger
 }
 
-fn add_byte(mut text: Text, byte: u8) {
+pub fn add_byte(mut text: Text, byte: u8) {
     make_room(mut text, 1)
     text.bytes[text.used] = byte
     text.used = text.used + 1
 }
 
 // Adds the bytes from the first position up to, but not including, the second.
-fn add_bytes(mut text: Text, bytes: [u8], from: i64, end: i64) {
+pub fn add_bytes(mut text: Text, bytes: [u8], from: i64, end: i64) {
     make_room(mut text, end - from)
     let mut to = text.used
     let mut i = from
@@ -38,7 +39,7 @@ fn add_bytes(mut text: Text, bytes: [u8], from: i64, end: i64) {
     text.used = to
 }
 
-fn add_integer(mut text: Text, n: i64) {
+pub fn add_integer(mut text: Text, n: i64) {
     let mut digits = [20 of u8(0)]
     let mut from = digits.len
     let mut left = n
@@ -193,7 +194,7 @@ fn nearest_fraction(decimal: Decimal) -> f64 {
     return whole * power_of_two(power / 2) * power_of_two(power - power / 2)
 }
 
-struct Parsed { value: f64, good: bool }
+pub struct Parsed { value: f64, good: bool }
 
 // The f64 nearest to digits / 10^places, for up to 18 digits and 22 places. If that is too close to call,
 // the result is not good.
@@ -258,12 +259,12 @@ fn decimal_of(digits: i64, power: i64) -> Decimal {
 
 fn is_digit(byte: u8) -> bool { return byte >= u8(48) && byte <= u8(57) }
 
-fn is_blank(byte: u8) -> bool { return byte == u8(32) || byte == u8(9) }
+pub fn is_blank(byte: u8) -> bool { return byte == u8(32) || byte == u8(9) }
 
 // Reads a number such as 12, -0.5, .5 or 1.5e-7, with spaces around it. The result is the nearest f64.
 // It is not good if there is anything else, or if the number is too large.
 @deny(io, alloc, recursion)
-fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
+pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
     let bad = Parsed(value: 0.0, good: false)
     if from < 0 || end > bytes.len { return bad }
     let mut i = from
@@ -400,7 +401,7 @@ fn trimmed(digits: i64, count: i64, point: i64) -> Short {
 }
 
 // Writes a fraction as print does, but a whole number without .0 at the end.
-fn add_fraction(mut text: Text, x: f64) {
+pub fn add_fraction(mut text: Text, x: f64) {
     if x != x {
         add_bytes(mut text, "nan".bytes, 0, 3)
         return

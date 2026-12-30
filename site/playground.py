@@ -1,11 +1,43 @@
-"""Runs in the browser next to the pinned compiler. tests/test_website.py runs it here."""
+"""Runs in the browser next to the pinned compiler and the library. tests/test_website.py runs it here."""
 import json
+import re
+from pathlib import Path
 
 from compiler import anvil, checker, effects, emit_c, interpreter, ir, parsing, syntax
 from compiler.source import Diagnostic, Source
 
 # WebAssembly has a small stack. Deeper calls would crash Python itself.
 MAX_CALLS = 150
+LIBRARY = Path(anvil.__file__).resolve().parent.parent / 'lib'
+
+
+def read(folder, name):
+    """Files of the library. There are no others here."""
+    path = Path(folder) / name
+    return path.read_bytes() if folder == LIBRARY and path.is_file() else None
+
+
+def for_the_map(graph, source, imports):
+    """Leave out library functions that the program does not reach, and show the others where they are imported."""
+    if not imports:
+        return graph
+    functions = {f['name']: f for f in graph['functions']}
+    reached = [name for name in functions if '@' not in name]
+    for name in reached:
+        reached += [call['callee'] for call in functions[name]['calls'] if call['callee'] not in reached]
+    graph['functions'] = [f for name, f in functions.items() if name in reached]
+    place = source.place(imports[0].span)
+
+    def shown(item):
+        if isinstance(item, str):
+            return re.sub(r'(\w+)@(\d+)', lambda found: f'{found[1]} of {source.files[int(found[2])].name}', item)
+        if isinstance(item, list):
+            return [shown(part) for part in item]
+        if not isinstance(item, dict):
+            return item
+        here = place if 'file' in item and 'line' in item else {}
+        return {key: here.get(key, shown(value)) for key, value in item.items() if not here or key != 'file'}
+    return shown(graph)
 
 
 def execute(text, view):
@@ -16,7 +48,7 @@ def execute(text, view):
         return out.decode('utf8', 'replace')
 
     try:
-        tree = parsing.parse(Source('playground.mend', text.encode('utf8')))
+        tree = parsing.parse(Source('playground.mend', text.encode('utf8'), read, LIBRARY))
         if view == 'tree':
             return json.dumps(syntax.to_json(tree), indent=1, ensure_ascii=False), False, 'Parsed', None
         program = checker.check(tree)
@@ -33,6 +65,7 @@ def execute(text, view):
                 note = 'Every promise holds, if what is assumed about C is true'
             if not any(f['denies'] for f in graph['functions']):
                 note = 'This program promises nothing'
+            graph = for_the_map(graph, program.source, program.imports)
             return '', bool(broken), note, json.dumps(graph)
         module = anvil.to_module(program)
         if view == 'output':
@@ -43,8 +76,8 @@ def execute(text, view):
         return {'ir': ir.to_text, 'c': emit_c.emit, 'effects': effects.to_text}[view](module), False, 'Compiled', None
     except Diagnostic as error:
         note = 'Rejected by the compiler'
-        if any(e.code == 'E0500' and e.message.startswith('cannot read ') for e in error.errors):
-            note = 'The playground has only one file, so it cannot import others. Use anvil run'
+        if any(e.code == 'E0500' and ' in the folder of ' in e.message for e in error.errors):
+            note = 'The playground has only one file, so it can import only the library. Use anvil run'
         return error.render(), True, note, None
     except interpreter.Trap as trap:
         return shown() + str(trap), True, 'Stopped with status 101', None

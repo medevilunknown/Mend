@@ -102,7 +102,7 @@ def execute(args):
     if args.file.suffix != '.mend':
         raise ValueError(f'{args.file}: expected a .mend file')
     check_options(args)
-    tree = parsing.parse(Source.open(args.file))
+    tree = parsing.parse(Source.open(args.file, args.library))
     if args.action == 'emit-ast':
         print(json.dumps(syntax.to_json(tree)))
         return 0
@@ -145,6 +145,8 @@ def main():
                         help='compile this C file into the program. Can be repeated')
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
+    parser.add_argument('--library', type=Path, default=Path(__file__).resolve().parent.parent / 'lib', metavar='FOLDER',
+                        help='where imports without quotes are found, defaults to lib next to the compiler')
     parser.add_argument('--test-claims', action='store_true',
                         help='stop if a C function writes output or allocates although it is assumed not to, and report what was tested')
     parser.add_argument('--keep-checks', action='store_true',

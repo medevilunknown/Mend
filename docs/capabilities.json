@@ -197,7 +197,7 @@
   },
   {
    "id": "language.modules",
-   "description": "Programs of several files, with import and pub",
+   "description": "Programs of several files, with import, pub and a library folder",
    "category": "language",
    "repository": "ANVIL",
    "status": "TESTED",
@@ -216,14 +216,12 @@
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_files.py"
    ],
    "limitations": [
-    "The library cannot be imported by its name",
     "No packages"
    ],
    "remaining": [
-    "The library, without cat",
     "Leaving functions that nobody calls out of the C"
    ],
-   "next_action": "Build the library import, the third step of RFC 0008"
+   "next_action": "Leave out functions that nobody calls, the fourth step of RFC 0008"
   },
   {
    "id": "language.concurrency",
@@ -621,7 +619,7 @@
    "remaining": [
     "Everything"
    ],
-   "next_action": "Build the library import, the third step of RFC 0008"
+   "next_action": "Add to lib what programs need"
   },
   {
    "id": "bench.languages",

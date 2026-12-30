@@ -15,8 +15,10 @@ ROOT = Path(__file__).resolve().parent.parent
 BYTES = ROOT / 'apps/sort'
 CC = os.environ.get('CC', 'cc')
 decimal.getcontext().prec = 60
-LIBRARY = ''.join((ROOT / 'lib' / name).read_text() for name in ('numbers.mend', 'text.mend'))
 START = '''
+import infinity, not_a_number from numbers
+import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, make_room, read_number from text
+
 @assume(no io, no alloc)
 extern "bytes.h" fn read_input(mut bytes: [u8], from: i64, room: i64) -> i64
 
@@ -60,7 +62,7 @@ fn main() {
 def run(main, *options, data=b'', action='run'):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'program.mend'
-        path.write_text(LIBRARY + main)
+        path.write_text(main)
         for name in ('bytes.c', 'bytes.h'):
             (Path(tmp) / name).write_bytes((BYTES / name).read_bytes())
         done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), '--cc', CC, action, str(path), *options,

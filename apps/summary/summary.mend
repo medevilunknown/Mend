@@ -1,5 +1,7 @@
 // Reads a table as CSV and writes one line about each column: how many cells hold a number, are empty or hold
-// something else, and the sum, average, smallest and largest number. Needs numbers.mend and text.mend in front of it.
+// something else, and the sum, average, smallest and largest number.
+import infinity, size from numbers
+import Text, add_byte, add_bytes, add_fraction, add_integer, empty_text, is_blank, read_number from text
 
 @assume(no io, no alloc, no recursion)
 extern "input.h" fn read_input(mut bytes: [u8], size: i64) -> i64

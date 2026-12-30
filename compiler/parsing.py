@@ -6,7 +6,7 @@ import sys
 
 from . import syntax as ast
 from .lexer import INT_MAX, tokenize
-from .source import Diagnostic, Span
+from .source import Diagnostic, Span, in_library
 
 # Bounds recursion here and in every later pass over the tree.
 MAX_DEPTH = 128
@@ -28,7 +28,10 @@ def parse(source):
     programs = []
     while len(programs) < len(source.files):
         programs.append(Parser(source, len(programs)).program())
+        importer = source.files[len(programs) - 1]
         for item in programs[-1].imports:
+            if importer.start and in_library(importer.name) and not in_library(item.path):
+                raise Diagnostic(source, 'E0500', item.path_span, 'a file of the library can only import others of the library, by name')
             source.request(item.path)
     program, *others = programs
     for other in others:
@@ -140,12 +143,12 @@ class Parser:
             alias = self.expect('name') if self.at_word('as') and self.advance() else None
             names.append(ast.Imported(_span(name, alias or name), name.value, name.span, alias and alias.value, alias and alias.span))
         if not self.at_word('from'):
-            self.fail('expected from and the path of a file')
+            self.fail('expected from and a library name or the path of a file')
         self.advance()
-        if self.token.kind != 'string':
-            self.fail('expected the path of a file in quotes')
+        if self.token.kind not in ('name', 'string'):
+            self.fail('expected a library name or the path of a file in quotes')
         path = self.advance()
-        if not _HEADER.fullmatch(path.value) or not path.value.endswith('.mend'):
+        if path.kind == 'string' and not (_HEADER.fullmatch(path.value) and path.value.endswith('.mend')):
             self.fail('a file to import is a relative path such as rows.mend, without ..', path.span, 'E0500')
         return ast.Import(_span(start, path), names, path.value, path.span)
 

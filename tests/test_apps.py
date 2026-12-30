@@ -127,16 +127,12 @@ class Sort(unittest.TestCase):
 
 class Summary(unittest.TestCase):
     folder = APPS / 'summary'
-    parts = (ROOT / 'lib/numbers.mend', ROOT / 'lib/text.mend', APPS / 'summary/summary.mend')
 
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
-        cls.source = Path(tmp.name) / 'summary.mend'
-        cls.source.write_text(''.join(part.read_text() for part in cls.parts))
-        shutil.copy(cls.folder / 'input.h', tmp.name)
-        built = anvil('build', cls.source, '--with', cls.folder / 'input.c', cwd=tmp.name)
+        built = anvil('build', cls.folder / 'summary.mend', '--with', cls.folder / 'input.c', cwd=tmp.name)
         if built.returncode:
             raise AssertionError(built.stderr.decode())
         c = Path(tmp.name) / 'c'
@@ -194,10 +190,10 @@ class Summary(unittest.TestCase):
                         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, b'', b'summary: ' + message + b'\n'))
 
     def test_the_claims_hold_and_printing_a_cell_is_refused(self):
-        done = anvil('run', self.source, '--with', self.folder / 'input.c', '--test-claims', input=b'a\n1\n')
+        done = anvil('run', self.folder / 'summary.mend', '--with', self.folder / 'input.c', '--test-claims', input=b'a\n1\n')
         self.assertEqual((done.returncode, done.stdout.splitlines()[1]), (0, b'a,1,0,0,1,1,1,1'), done.stderr.decode())
         self.assertIn(b'no alloc held in 2 calls', done.stderr)
-        source = self.source.read_text()
+        source = (self.folder / 'summary.mend').read_text()
         changed = source.replace('    let x = number.value\n', '    let x = number.value\n    print(x)\n')
         self.assertNotEqual(changed, source)
         with tempfile.TemporaryDirectory() as tmp:
@@ -282,7 +278,7 @@ class Classify(unittest.TestCase):
     folder = APPS / 'classify'
 
     def results(self, change=lambda text: text):
-        text = (ROOT / 'lib/numbers.mend').read_text() + change((self.folder / 'classify.mend').read_text())
+        text = change((self.folder / 'classify.mend').read_text())
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / 'classify.mend').write_text(text)
             done = anvil('run', 'classify.mend', cwd=tmp, text=True)

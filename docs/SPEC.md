@@ -20,7 +20,7 @@ fn let mut print if else while return true false struct new move import pub
 
 ```text
 program    = { import } ( foreign | structure | function )*
-import     = "import" imported { "," imported } "from" string
+import     = "import" imported { "," imported } "from" ( name | string )
 imported   = name [ "as" name ]
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = [ "pub" ] "struct" name "{" param { "," param } [ "," ] "}"
@@ -404,7 +404,17 @@ fn twice(n: i64) -> i64 {
 
 Two files can use one name for different things. All files are compiled together as one program, so [contracts](#contracts) hold across files. In a function with a contract, `pub` follows the contract: `@deny(io) pub fn`.
 
-There is no import without quotes yet, so the [library](../lib) needs a path like any other file.
+A name without quotes is a file of the [library](../lib) that comes with the compiler:
+
+```rust
+import exp, sum from numbers
+
+fn main() {
+    print(sum([exp(0.5), exp(1.5)]))
+}
+```
+
+This is `lib/numbers.mend`, next to the folder of the compiler. No other folder is searched and nothing is downloaded. `--library FOLDER` names another folder. A program can have its own `numbers.mend` as well, because that one needs quotes. A file of the library can import only from the library. A trap in it stops with `at numbers:12:5`.
 
 ## Contracts
 
@@ -568,7 +578,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
-| E0500 | A file to import cannot be read, or its path is not allowed |
+| E0500 | A file to import cannot be read, its path is not allowed, or a file of the library imports one by path |
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
 | E0503 | The imported name is private to its file |
@@ -576,6 +586,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, imports of a library by its name, packages, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, packages, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.
