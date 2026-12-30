@@ -2,7 +2,7 @@
 
 Status: Draft, implemented in part · Date: 2026-12-30
 
-The first of the four [steps](#order-of-work) is done, and the [specification](../SPEC.md#packages) has its rules. The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
+The first two of the four [steps](#order-of-work) are done, and the [specification](../SPEC.md#packages) has the rules. The six [open questions](#open-questions) are decided. The command has its new name, `mendlang`.
 
 ## Problem
 
@@ -73,7 +73,7 @@ packages/csv/       the copy, kept in the repository of the program
 
 ```text
 csv: 1 function can do more than before
-  cells: io, through print at rows.mend:6
+  cells: io, in rows.mend:6: print(n)
 Nothing was changed. To accept this: mendlang add --accept csv ../shared/csv
 ```
 
@@ -127,6 +127,6 @@ All six were decided on 31 December 2026, as suggested.
 Each step to the compiler goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
 1. **A folder that paths start from,** for each package. *Finished when* the folder `csv` above works in a program without a change to it, in both compilers, the language server and the interpreter. *Done.*
-2. **`mendlang add` and `packages.json`,** for folders on the same computer. *Finished when* the update with the added `print` is stopped.
+2. **`mendlang add` and `packages.json`,** for folders on the same computer. *Finished when* the update with the added `print` is stopped. *Done.* It also stops if another package in the program does more because of the update.
 3. **A first real use.** `apps/summary` reads CSV itself. *Finished when* that part is a package which a second program uses too.
 4. **Git repositories,** once the first three steps work.

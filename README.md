@@ -66,7 +66,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
 | `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | A complete standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
-| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, a [small library](lib), and [packages](docs/SPEC.md#packages) that are copied in by hand | A command for packages |
+| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, a [small library](lib), and [packages](docs/SPEC.md#packages) that show when an update can do more | Packages from the network |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
 | [Tests](docs/SPEC.md#tests) next to the code, with `@test`, `expect` and `mendlang test`, which also [searches for values that fail](docs/SPEC.md#tests-that-search-for-a-mistake) | Measuring speed or covered lines with a command |

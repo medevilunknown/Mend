@@ -30,7 +30,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0008 · Modules](rfcs/0008-modules.md), implemented
 - [0009 · Files and arguments](rfcs/0009-files-and-arguments.md), implemented
 - [0010 · The mend command and tests](rfcs/0010-command-and-tests.md), implemented
-- [0011 · Packages](rfcs/0011-packages.md), the first step is implemented
+- [0011 · Packages](rfcs/0011-packages.md), two of four steps are implemented
 
 ## Open questions
 
