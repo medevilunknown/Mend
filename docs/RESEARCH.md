@@ -28,6 +28,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0006 · Memory that is asked for](rfcs/0006-memory.md), three steps implemented
 - [0007 · Fractions](rfcs/0007-fractions.md), implemented
 - [0008 · Modules](rfcs/0008-modules.md), implemented
+- [0009 · Files and arguments](rfcs/0009-files-and-arguments.md), proposed
 
 ## Open questions
 
