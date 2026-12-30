@@ -12,12 +12,14 @@ sys.path[0] = str(ROOT)
 
 from compiler import anvil, checker, parsing, testing
 from compiler.source import Diagnostic, Source
+from editors import server
 
 ACTIONS = {
     'check': 'report errors without running anything. The file needs no main',
     'run': 'compile and run. Everything after the file goes to the program',
     'test': 'run every function marked with @test, in one or more files',
     'build': 'write an executable to build/',
+    'serve': 'answer an editor, which starts this itself. Takes no file',
 }
 
 
@@ -56,6 +58,14 @@ def main():
     parser.add_argument('--seed', type=anvil.whole, metavar='N', help=f'for test: chooses other values, default {testing.SEED}')
     parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
                         help='link this library, such as m. Can be repeated')
+    if sys.argv[1:2] == ['serve']:
+        if sys.argv[2:]:
+            print('mend: serve takes nothing after it', file=sys.stderr)
+            return 2
+        try:
+            return server.serve(ROOT / 'lib')
+        except KeyboardInterrupt:
+            return 130
     front, arguments = split(sys.argv[1:])
     args = parser.parse_args(front)
     if arguments and args.action not in ('run', 'test'):

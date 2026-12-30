@@ -10,8 +10,8 @@ description: What comes next for the Mend language and the Anvil compiler.
 ## Mend
 
 1. Leaving out overflow and index checks that are proven unnecessary
-2. A `mend` command and a language server
-3. Packages
+2. Packages
+3. Completion and renaming in editors
 
 ## Anvil
 

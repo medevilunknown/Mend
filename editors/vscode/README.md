@@ -1,8 +1,14 @@
 # Mend for VS Code
 
-Colours for [Mend](https://github.com/medevilunknown/Mend) source files, with bracket matching, comment toggling, indentation and a file icon. Mend is an experimental systems language that compiles to native code.
+For [Mend](https://github.com/medevilunknown/Mend), an experimental systems language that compiles to native code.
 
-This extension does not check or run your code. It has no error messages and no completion yet. To run a program, use the [compiler](https://github.com/medevilunknown/Mend#quick-start).
+- **Errors while you type,** with the places they refer to. Broken promises such as `@deny(io)` are errors too. Text that you have not saved yet counts, also in imported files
+- **Hover** shows the type of a name. For a function it shows the declaration, the comment above it and its effects
+- **Go to definition** works across files and into the library
+- **Outline** of functions and structures
+- Colours, bracket matching, comment toggling, indentation and a file icon
+
+There is no completion yet, and the extension does not run your code. For that, use the [`mend` command](https://github.com/medevilunknown/Mend#quick-start).
 
 The icon appears when your file icon theme has no icon of its own for `.mend` files.
 
@@ -15,5 +21,11 @@ python3 editors/vscode/package.py
 ```
 
 This prints the path of a `.vsix` file. In VS Code, open the Command Palette, choose **Extensions: Install from VSIX...** and select it.
+
+## The setting
+
+The extension starts the command `mend`, which needs Python 3.9 or later. If VS Code does not find it, write the full path of the file `mend` from your copy of the repository in the setting `mend.command`, and reload the window. A project cannot change this setting, because it names a program that runs on your computer.
+
+Without the command, the colours still work.
 
 To work on the extension itself, open the `editors/vscode` folder in VS Code and press F5.

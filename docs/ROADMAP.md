@@ -8,15 +8,15 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **A language server** using Anvil's JSON diagnostics.
+2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
 
 **Later**
 
-3. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does.
-4. **A larger program** that needs text, files and a heap.
+3. **A larger program** that needs text, files and a heap.
 
 **Done**
 
+- **A language server.** [`mend serve`](../editors/README.md) checks files while they are typed, with the text of other open files, and tells what a name is and where it comes from. The [VS Code extension](../editors/vscode) starts it. Completion is missing.
 - **A `mend` command and tests.** All steps of [RFC 0010](rfcs/0010-command-and-tests.md): `mend check`, `run`, `build` and `test`. Tests stand next to the code. One with parameters runs with 1,000 chosen values, and `mend test` shows the smallest case that fails, as a test to paste.
 - **Files and arguments** without C code. All steps of [RFC 0009](rfcs/0009-files-and-arguments.md): a program gets its arguments, chooses its exit status, reads and writes standard input and output, and opens files by name. [`wc`, `sort` and `summary`](../apps) have no C left.
 - **Modules.** All steps of [RFC 0008](rfcs/0008-modules.md): `import` and `pub`, a [library](../lib) that is imported by its name, and functions that nobody calls are checked but left out of the program.

@@ -77,7 +77,7 @@ ln -s "$PWD/mend" ~/.local/bin/mend
 
 Then `mend run first.mend` works everywhere, if your `PATH` has `~/.local/bin`. The security scanner of Mend.io, which has nothing to do with this language, has a command with the same name. If you use it, choose another name for the link, such as `~/.local/bin/mend-lang`.
 
-## 4. Colours in VS Code
+## 4. Errors and colours in VS Code
 
 The extension is not on the Marketplace yet. Build it from the same folder:
 
@@ -85,7 +85,11 @@ The extension is not on the Marketplace yet. Build it from the same folder:
 python3 editors/vscode/package.py
 ```
 
-It prints the path of a `.vsix` file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose **Extensions: Install from VSIX...** and select that file. It adds colours, brackets and a file icon. It does not show errors yet.
+It prints the path of a `.vsix` file. In VS Code, open the Command Palette with Cmd+Shift+P or Ctrl+Shift+P, choose **Extensions: Install from VSIX...** and select that file. It adds colours, brackets and a file icon.
+
+It also shows errors while you type, explains a name when you point at it, and goes to its definition. For that it starts the `mend` command. If VS Code says that `mend` cannot be started, open its settings, search for `mend.command` and write the full path of the file `mend` in the folder you cloned.
+
+Other editors can start `mend serve` themselves. The [notes about editors](https://github.com/medevilunknown/Mend/blob/main/editors/README.md) say what it can do.
 
 ## If something goes wrong
 

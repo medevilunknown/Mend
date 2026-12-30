@@ -575,8 +575,7 @@
     "tests/test_project.py"
    ],
    "limitations": [
-    "Not on the Marketplace",
-    "No errors while typing"
+    "Not on the Marketplace"
    ],
    "remaining": [
     "Publishing"
@@ -587,24 +586,32 @@
    "id": "tools.language-server",
    "description": "Errors, hover and go to definition in any editor",
    "category": "tools",
-   "repository": "ANVIL",
-   "status": "PROPOSED",
+   "repository": "Mend",
+   "status": "EXPERIMENTAL",
    "depends_on": [
-    "compiler.rust"
+    "tools.command"
    ],
-   "specification": "PROPOSED",
-   "implementation": null,
-   "tests": null,
+   "specification": null,
+   "implementation": "EXPERIMENTAL",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": null,
+   "documentation": "IMPLEMENTED",
    "evidence": [
-    "docs/ROADMAP.md"
+    "editors/README.md",
+    "editors/server.py",
+    "tests/test_server.py",
+    "tests/test_extension.py"
    ],
-   "limitations": [],
+   "limitations": [
+    "No completion, renaming or list of uses",
+    "The extension is tested with a stand-in for VS Code"
+   ],
    "remaining": [
-    "Everything"
+    "Completion",
+    "Renaming",
+    "A list of uses"
    ],
-   "next_action": "Serve the existing JSON diagnostics"
+   "next_action": "Offer the names that are in reach"
   },
   {
    "id": "tools.command",

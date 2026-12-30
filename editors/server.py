@@ -1,0 +1,517 @@
+"""A language server: errors while typing, and what a name is and where it comes from.
+
+mend serve starts it. It speaks the Language Server Protocol over standard input and output, and uses the
+compiler as it is. Every open file is checked as a program of its own, together with what it imports. Text that
+is not saved yet counts, also in files that others import.
+"""
+from __future__ import annotations
+
+import bisect
+import json
+import os
+import queue
+import re
+import sys
+import threading
+import traceback
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from compiler import anvil, checker, effects, modules, parsing, syntax
+from compiler.layout import UNIT
+from compiler.source import SYSTEM, Diagnostic, Source, Span, _read, in_library
+
+# Numbers of the protocol.
+PARSE, INVALID, NO_METHOD, PARAMS, INTERNAL, EARLY = -32700, -32600, -32601, -32602, -32603, -32002
+ERROR, FUNCTION, STRUCT, FIELD = 1, 12, 23, 8
+CAPABILITIES = {'textDocumentSync': {'openClose': True, 'change': 1}, 'hoverProvider': True, 'definitionProvider': True,
+                'documentSymbolProvider': True}
+
+
+class Refused(Exception):
+    """The answer to a request that is an error."""
+
+
+class Text:
+    """Positions in one file as editors count them: lines from 0, and columns in UTF-16 code units."""
+
+    def __init__(self, text):
+        self.text = text
+        self.lines = [0] + [end.end() for end in re.finditer(r'\r\n|\n|\r', text)]
+
+    def position(self, offset):
+        line = bisect.bisect_right(self.lines, offset) - 1
+        return {'line': line, 'character': _units(self.text[self.lines[line]:offset])}
+
+    def offset(self, line, column):
+        """The nearest offset. Editors can ask for a column after the end of a line."""
+        if line >= len(self.lines):
+            return len(self.text)
+        at = self.lines[line]
+        end = self.lines[line + 1] - 1 if line + 1 < len(self.lines) else len(self.text)
+        while at < end and column > 0:
+            column -= _units(self.text[at])
+            at += 1
+        return at
+
+
+def _units(text):
+    return len(text) + sum(letter > '\uffff' for letter in text)
+
+
+class Program:
+    """An open file with everything it imports."""
+
+    def __init__(self, server, uri):
+        self.server, self.path = server, server.paths[uri]
+        self.asked = set()      # the files it depends on, also those that do not exist
+        self.source = self.tree = self.module = self.uses = self.found = None
+        self.texts, self.errors, self.uris = {}, [], {0: uri}
+        try:
+            self.tree = self.parse(server.open[uri])
+            self.source = self.tree.source
+            checker.check(self.tree, library=True)
+            _, self.module = anvil.unchecked(self.tree)
+            effects.enforce(self.tree, self.module)
+        except Diagnostic as error:
+            self.source, self.errors = error.source, error.errors
+        except Exception:
+            # A mistake in the compiler. The editor keeps working.
+            traceback.print_exc()
+
+    def parse(self, text):
+        """An imported file writes its paths from the folder of the main file, which is its own folder or one above."""
+        data = text.encode('utf8', 'surrogatepass')
+        if self.path is None:
+            return parsing.parse(Source('untitled.mend', data, self.read, self.server.library))
+        first = None
+        for folder in self.folders():
+            tree = parsing.parse(Source(str(folder / self.path.name), data, self.read, self.server.library))
+            first = first or tree
+            names = {file.name for file in tree.source.files}
+            if all(in_library(item.path) or item.path in names for item in tree.imports):
+                return tree
+        return first
+
+    def folders(self):
+        yield self.path.parent
+        for root in self.server.roots:
+            if root in self.path.parents:
+                yield from (folder for folder in self.path.parents if folder != self.path.parent and (folder == root or root in folder.parents))
+
+    def read(self, folder, name):
+        path = Path(folder) / name
+        if self.path is None and Path(folder) != self.server.library:
+            return None
+        self.asked.add(path)
+        uri = self.server.uri(path)
+        return self.server.open[uri].encode('utf8', 'surrogatepass') if uri in self.server.open else _read(folder, name)
+
+    def uri(self, number):
+        if number not in self.uris:
+            self.uris[number] = self.server.uri(Path(self.source.files[number].path))
+        return self.uris[number]
+
+    def text(self, number):
+        if number not in self.texts:
+            start, end = self.source.extent(number)
+            self.texts[number] = Text(self.source.text[start:end])
+        return self.texts[number]
+
+    def place(self, span):
+        number = self.source.number(span.start)
+        start, text = self.source.starts[number], self.text(number)
+        return {'uri': self.uri(number), 'range': {'start': text.position(span.start - start), 'end': text.position(span.end - start)}}
+
+    def diagnostics(self):
+        """The errors by file."""
+        found = {}
+        for error in self.errors:
+            where = self.place(error.span)
+            entry = {'range': where['range'], 'severity': ERROR, 'code': error.code, 'source': 'mend', 'message': error.message}
+            if error.notes:
+                entry['relatedInformation'] = [{'location': self.place(span), 'message': text} for span, text in error.notes]
+            found.setdefault(where['uri'], []).append(entry)
+        return found
+
+    def use(self, line, column):
+        """The name at a position and what it means, or None. The end of a name still belongs to it."""
+        if self.tree is None:
+            return None
+        if self.uses is None:
+            self.uses = Names(self.tree).uses
+        at, near = self.text(0).offset(line, column), None
+        for span, meaning in self.uses:
+            if span.start <= at < span.end:
+                return span, meaning
+            if span.end == at:
+                near = span, meaning
+        return near
+
+    def hover(self, line, column):
+        use = self.use(line, column)
+        if not use:
+            return None
+        text = self.describe(use[1])
+        return text and {'contents': {'kind': 'markdown', 'value': text}, 'range': self.place(use[0])['range']}
+
+    def definition(self, line, column):
+        use = self.use(line, column)
+        where = use and _declared(use[1])
+        return where and self.place(where)
+
+    def symbols(self):
+        if self.tree is None:
+            return None
+        found = []
+        for item in sorted(modules.declarations(self.tree), key=lambda item: item.span.start):
+            if self.source.number(item.span.start) == 0:
+                fields = item.fields if isinstance(item, syntax.Struct) else []
+                found.append({'name': modules.plain(item.name), 'kind': STRUCT if fields else FUNCTION, **self.ranges(item.span, item.name_span),
+                              'children': [{'name': field.name, 'kind': FIELD, 'detail': self.written(field.type.span),
+                                            **self.ranges(field.span, _name(field))} for field in fields]})
+        return found
+
+    def ranges(self, whole, name):
+        return {'range': self.place(whole)['range'], 'selectionRange': self.place(name)['range']}
+
+    def written(self, span):
+        return self.source.text[span.start:span.end].strip()
+
+    def describe(self, meaning):
+        """Markdown: the declaration as it is written, the comment above it, and the effects of a function."""
+        if isinstance(meaning, str):
+            return _code(meaning)
+        if isinstance(meaning, checker.Binding):
+            word = ('mut ' if meaning.mutable else 'move ' if meaning.taken else '') if meaning.param else 'let mut ' if meaning.mutable else 'let '
+            return _code(word + meaning.name + (f': {self.shown(meaning.ty)}' if meaning.ty else ''))
+        if isinstance(meaning, syntax.Param):
+            return _code(self.written(meaning.span))
+        if isinstance(meaning, Span):
+            return None
+        end = meaning.body.span.start if isinstance(meaning, syntax.Function) else meaning.span.end
+        parts = [_code(self.written(Span(meaning.span.start, end))), self.comment(meaning), self.effects(meaning)]
+        return '\n\n'.join(part for part in parts if part)
+
+    def shown(self, text):
+        return modules.reader(self.source, modules.names(self.tree))(text)
+
+    def comment(self, item):
+        """The lines right above a declaration that have only a comment."""
+        lines = self.source.text[self.source.file(item.span.start).start:item.span.start].split('\n')[:-1]
+        found = []
+        while lines and lines[-1].lstrip().startswith('//'):
+            found.append(lines.pop().strip()[2:].strip())
+        return '\n'.join(reversed(found))
+
+    def effects(self, item):
+        if self.module is None or not isinstance(item, syntax.Function):
+            return None
+        if self.found is None:
+            self.found = effects.summarize(self.module)
+        names = list(self.found.get(item.name, ()))
+        if effects.UNKNOWN in names:
+            names[names.index(effects.UNKNOWN)] = 'unknown, because it calls C'
+        return 'Effects: ' + (', '.join(names) or 'none')
+
+
+def _code(text):
+    return f'```mend\n{text}\n```'
+
+
+def _name(declaration):
+    """Where the name of a parameter or field is."""
+    return Span(declaration.span.start, declaration.span.start + len(declaration.name))
+
+
+def _declared(meaning):
+    """Where that is, or None for what the compiler has itself."""
+    if isinstance(meaning, str):
+        return None
+    if isinstance(meaning, (checker.Binding, Span)):
+        return meaning if isinstance(meaning, Span) else meaning.span
+    return _name(meaning) if isinstance(meaning, syntax.Param) else meaning.name_span
+
+
+def _built_in():
+    """The functions of the compiler, by their unique name, as they could be written."""
+    tables = {**{name: (((ty, ''),), result) for name, (ty, result) in checker.BUILT_IN.items()}, **checker.SYSTEM}
+    found = {}
+    for name, (params, result) in tables.items():
+        given = ', '.join(f'{word} {modules.plain(ty)}'.strip() for ty, word in params)
+        found[name] = f'fn {modules.plain(name)}({given})' + ('' if result == UNIT else f' -> {modules.plain(result)}')
+    return found
+
+
+BUILT_IN = _built_in()
+
+
+class Names:
+    """Every name in the first file, with its meaning: a declaration, a binding, the start of a file as a span, or text for what is built in."""
+
+    def __init__(self, tree):
+        self.source, self.uses = tree.source, []
+        self.items = {}
+        for item in modules.declarations(tree):
+            self.items.setdefault(item.name, item)
+        self.numbers = {file.name: number for number, file in enumerate(self.source.files)}
+        # Without recursion, because a chain of statements can be long.
+        left = [node for node in tree.imports + modules.declarations(tree) if self.source.number(node.span.start) == 0]
+        while left:
+            node = left.pop()
+            self.visit(node)
+            for name, value in vars(node).items():
+                if name not in ('ty', 'binding', 'types'):
+                    left += [part for part in (value if isinstance(value, list) else [value]) if isinstance(part, syntax.Node)]
+
+    def add(self, span, meaning):
+        if meaning is not None:
+            self.uses.append((span, meaning))
+
+    def named(self, name):
+        return self.items.get(name) or BUILT_IN.get(name)
+
+    def field(self, struct, name):
+        struct = self.items.get(struct)
+        return next((field for field in struct.fields if field.name == name), None) if isinstance(struct, syntax.Struct) else None
+
+    def visit(self, node):
+        if isinstance(node, syntax.Name):
+            self.add(node.span, node.binding)
+        elif isinstance(node, (syntax.Let, syntax.Assign)):
+            self.add(node.name_span, node.binding)
+        elif isinstance(node, syntax.Param):
+            self.add(_name(node), node.binding or node)
+        elif isinstance(node, syntax.Type):
+            self.add(node.span, self.named(node.name))
+        elif isinstance(node, (syntax.Call, syntax.Function, syntax.Struct, syntax.Extern)):
+            self.add(node.name_span, self.named(node.name))
+        elif isinstance(node, syntax.Make):
+            self.add(node.name_span, self.named(node.name))
+            for init in node.fields:
+                self.add(init.name_span, self.field(node.name, init.name))
+        elif isinstance(node, syntax.Field) and node.ty:
+            part = {'len': 'len: i64', 'bytes': 'bytes: [u8]'}.get(node.name)
+            self.add(node.name_span, self.field(node.base.ty, node.name) or part)
+        elif isinstance(node, syntax.Import):
+            self.imported(node)
+
+    def imported(self, node):
+        number = self.numbers.get(node.path)
+        if number is not None:
+            start = self.source.starts[number]
+            self.add(node.path_span, Span(start, start))
+        for name in node.names:
+            if node.path == SYSTEM:
+                meaning = BUILT_IN.get(modules.SYSTEM_NAMES.get(name.name))
+            else:
+                meaning = None if number is None else self.items.get(modules.unique(name.name, number))
+            for span in (name.name_span, name.alias_span):
+                if span:
+                    self.add(span, meaning)
+
+
+class Server:
+    def __init__(self, output, library):
+        self.output, self.library = output, library
+        self.roots, self.started, self.stopped = [], False, False
+        # By URI: the text of each open file, its version and path, and its program.
+        self.open, self.versions, self.paths, self.programs = {}, {}, {}, {}
+        self.uris = {}              # the URI that the editor uses, by path
+        self.waiting = set()        # open files to check again
+        self.shown = {}             # by open file, the errors its program has in each file
+        self.stale = set()          # files whose errors have to be sent, also if none are left
+
+    def uri(self, path):
+        return self.uris.get(path) or path.as_uri()
+
+    def send(self, message):
+        data = json.dumps({'jsonrpc': '2.0', **message}, ensure_ascii=False).encode('utf8', 'backslashreplace')
+        self.output.write(b'Content-Length: %d\r\n\r\n' % len(data) + data)
+        self.output.flush()
+
+    def refuse(self, number, code, text):
+        self.send({'id': number, 'error': {'code': code, 'message': text}})
+
+    def run(self, inbox):
+        """Handle messages until the end and return the status. While more of them wait, nothing is checked."""
+        while True:
+            message = inbox.get()
+            if message is None or isinstance(message, dict) and message.get('method') == 'exit':
+                return 0 if self.stopped else 1
+            self.handle(message)
+            if inbox.empty():
+                self.refresh()
+
+    def handle(self, message):
+        if isinstance(message, ValueError):
+            return self.refuse(None, PARSE, 'the message is not JSON')
+        if not isinstance(message, dict) or not isinstance(message.get('method'), str):
+            # An answer needs no answer. The server asks nothing.
+            answer = isinstance(message, dict) and ('result' in message or 'error' in message)
+            return None if answer else self.refuse(None, INVALID, 'the message has no method')
+        method, params, request = message['method'], message.get('params'), 'id' in message
+        action = REQUESTS.get(method) if request else NOTIFICATIONS.get(method)
+        try:
+            if request and self.stopped:
+                raise Refused(INVALID, 'the server is shutting down')
+            if not self.started and method != 'initialize':
+                raise Refused(EARLY, 'the first request is initialize')
+            if action is None:
+                raise Refused(NO_METHOD, f'there is no {method} here')
+            result = action(self, params)
+        except Refused as error:
+            if request:
+                self.refuse(message['id'], *error.args)
+        except Exception:
+            traceback.print_exc()
+            if request:
+                self.refuse(message['id'], INTERNAL, 'the server made a mistake')
+        else:
+            if request:
+                self.send({'id': message['id'], 'result': result})
+
+    def initialize(self, params):
+        params = params if isinstance(params, dict) else {}
+        folders = [folder['uri'] for folder in params.get('workspaceFolders') or []] or [params.get('rootUri')]
+        self.roots = [path for path in map(_path, filter(None, folders)) if path]
+        self.started = True
+        return {'capabilities': CAPABILITIES, 'serverInfo': {'name': 'mend'}}
+
+    def shutdown(self, params):
+        self.stopped = True
+
+    def opened(self, params):
+        document = _get(params, 'textDocument', dict)
+        uri = _get(document, 'uri', str)
+        path = self.paths[uri] = _path(uri)
+        if path:
+            self.uris[path] = uri
+        self.update(uri, _get(document, 'text', str), _get(document, 'version', int))
+
+    def changed(self, params):
+        document, changes = _get(params, 'textDocument', dict), _get(params, 'contentChanges', list)
+        uri = _get(document, 'uri', str)
+        if uri in self.open and changes:
+            self.update(uri, _get(changes[-1], 'text', str), _get(document, 'version', int))
+
+    def update(self, uri, text, version):
+        self.open[uri], self.versions[uri] = text, version
+        self.waiting.add(uri)
+        self.depending(self.paths[uri])
+
+    def closed(self, params):
+        uri = _get(_get(params, 'textDocument', dict), 'uri', str)
+        if uri in self.open:
+            for table in (self.open, self.versions, self.programs):
+                table.pop(uri, None)
+            path = self.paths.pop(uri)
+            self.uris.pop(path, None)
+            self.waiting.discard(uri)
+            self.stale |= {uri, *self.shown.pop(uri, ())}
+            self.depending(path)
+
+    def on_disk(self, params):
+        for change in _get(params, 'changes', list):
+            self.depending(_path(_get(change, 'uri', str)))
+
+    def depending(self, path):
+        """Check the programs again that have this file, or that looked for it."""
+        self.waiting |= {uri for uri, program in self.programs.items() if path in program.asked}
+
+    def refresh(self):
+        """Check what changed and send the errors."""
+        for uri in sorted(self.waiting):
+            program = self.programs[uri] = Program(self, uri)
+            before, self.shown[uri] = self.shown.get(uri, {}), program.diagnostics()
+            self.stale |= {uri, *before, *self.shown[uri]}
+        self.waiting.clear()
+        for uri in sorted(self.stale):
+            found = []
+            for program in self.shown.values():
+                found += [error for error in program.get(uri, ()) if error not in found]
+            version = {'version': self.versions[uri]} if uri in self.versions else {}
+            self.send({'method': 'textDocument/publishDiagnostics', 'params': {'uri': uri, **version, 'diagnostics': found}})
+        self.stale.clear()
+
+    def program(self, params):
+        uri = _get(_get(params, 'textDocument', dict), 'uri', str)
+        self.refresh()
+        return self.programs.get(uri)
+
+    def at(self, params):
+        where = _get(params, 'position', dict)
+        return self.program(params), _get(where, 'line', int), _get(where, 'character', int)
+
+    def hover(self, params):
+        program, line, column = self.at(params)
+        return program and program.hover(line, column)
+
+    def definition(self, params):
+        program, line, column = self.at(params)
+        return program and program.definition(line, column)
+
+    def symbols(self, params):
+        program = self.program(params)
+        return program and program.symbols()
+
+
+REQUESTS = {'initialize': Server.initialize, 'shutdown': Server.shutdown, 'textDocument/hover': Server.hover,
+            'textDocument/definition': Server.definition, 'textDocument/documentSymbol': Server.symbols}
+NOTIFICATIONS = {'textDocument/didOpen': Server.opened, 'textDocument/didChange': Server.changed,
+                 'textDocument/didClose': Server.closed, 'workspace/didChangeWatchedFiles': Server.on_disk}
+
+
+def _get(params, name, kind):
+    value = params.get(name) if isinstance(params, dict) else None
+    if not isinstance(value, kind):
+        raise Refused(PARAMS, f'{name} is missing')
+    return value
+
+
+def _path(uri):
+    """The path of a file, or None for text that is not in one."""
+    parts = urlsplit(uri)
+    path = unquote(parts.path)
+    return Path(os.path.normpath(path)) if parts.scheme == 'file' and path.startswith('/') else None
+
+
+def receive(stream, inbox):
+    """Put every message into the inbox, a ValueError for one that is not JSON, and None at the end."""
+    try:
+        while True:
+            size = None
+            while True:
+                line = stream.readline()
+                if not line:
+                    return
+                name, _, value = line.partition(b':')
+                if name.strip().lower() == b'content-length':
+                    size = int(value)
+                if not line.strip():
+                    break
+            data = stream.read(size)
+            if len(data) < size:
+                return
+            try:
+                inbox.put(json.loads(data.decode('utf8')))
+            except ValueError as error:
+                inbox.put(error)
+    except (ValueError, TypeError):
+        # Without its length, nothing says where the next message starts.
+        print('mend: a message without a correct Content-Length', file=sys.stderr)
+    finally:
+        inbox.put(None)
+
+
+def serve(library):
+    """Speak with one editor until it ends the connection. Returns the exit status."""
+    inbox, output = queue.Queue(), sys.stdout.buffer
+    # Anything printed by mistake must not end up between the messages.
+    sys.stdout = sys.stderr
+    # Not sys.stdin: Python wants to close that at the end, while the thread may still be waiting for it.
+    threading.Thread(target=receive, args=(open(0, 'rb', closefd=False), inbox), daemon=True).start()
+    try:
+        return Server(output, library).run(inbox)
+    except BrokenPipeError:
+        return 1

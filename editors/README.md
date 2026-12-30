@@ -1,0 +1,36 @@
+# Mend in editors
+
+[VS Code](vscode) has an extension. Every other editor that speaks the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/) can start the same server:
+
+```sh
+mend serve
+```
+
+It reads messages from standard input and writes answers to standard output, so the editor starts it, not you. For example in Neovim 0.11 or later, with `mend` on your `PATH`. This one is not tested:
+
+```lua
+vim.filetype.add({ extension = { mend = 'mend' } })
+vim.lsp.config('mend', { cmd = { 'mend', 'serve' }, filetypes = { 'mend' }, root_markers = { '.git' } })
+vim.lsp.enable('mend')
+```
+
+## What it can do
+
+| | |
+| --- | --- |
+| Errors | Everything `mend check` finds, after every change. An error in an imported file appears in that file |
+| Hover | The type of a variable or field. For a function: its declaration, the comment above it and its effects |
+| Go to definition | Across files, and into the [library](../lib) |
+| Outline | Functions, tests, and structures with their fields |
+
+It has no completion, no renaming, no list of uses and no formatting. While a file has a syntax error, only the errors work.
+
+## How it works
+
+[`server.py`](server.py) needs only Python 3.9. It uses the compiler as it is, and the compiler reads files through a function that the server gives it. So the text in the editor counts, also if it is not saved.
+
+- **Every open file is a program of its own,** together with its imports. It needs no `main`. The whole program is checked again after a change, and only the newest text if several changes wait. With the 463 lines of [`text.mend`](../lib/text.mend) this takes about 20 ms on an Apple M2 with Python 3.13, the median of ten changes, from the change to the answer.
+- **Paths of imports** start at the folder of the main file, which the server does not know. It takes the folder of the open file, and if a file is missing there, the nearest folder above it, inside the opened project, where all of them exist.
+- **It only reads files.** It runs no program and no C compiler, and opens no network connection.
+
+[`tests/test_server.py`](../tests/test_server.py) speaks to it as an editor does. [`tests/test_extension.py`](../tests/test_extension.py) runs the VS Code extension with it in Node, with a stand-in for VS Code itself.

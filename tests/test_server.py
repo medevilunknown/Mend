@@ -1,0 +1,417 @@
+"""The language server, started as mend serve and spoken to as an editor does."""
+import json
+import queue
+import subprocess
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MEND = ROOT / 'mend'
+# Longer than any answer takes, also on a busy computer.
+PATIENCE = 60
+
+
+def frame(message):
+    data = message if isinstance(message, bytes) else json.dumps(message).encode()
+    return b'Content-Length: %d\r\n\r\n' % len(data) + data
+
+
+def position(text, offset):
+    """Lines from 0, and columns in UTF-16 code units."""
+    before = text[:offset]
+    return {'line': before.count('\n'), 'character': len(before[before.rfind('\n') + 1:].encode('utf-16-le')) // 2}
+
+
+def place(text, words, number=0):
+    """The range of the words, or of a later occurrence of them."""
+    at = -1
+    for _ in range(number + 1):
+        at = text.index(words, at + 1)
+    return {'start': position(text, at), 'end': position(text, at + len(words))}
+
+
+class Editor:
+    """A started server, and what it sent."""
+
+    def __init__(self, test, folder, start=True):
+        self.process = subprocess.Popen([str(MEND), 'serve'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        test.addCleanup(self.close)
+        self.inbox, self.number, self.log = queue.Queue(), 0, []
+        self.reader = threading.Thread(target=self.receive, daemon=True)
+        self.reader.start()
+        if start:
+            self.about = self.ask('initialize', {'processId': None, 'capabilities': {}, 'rootUri': folder.as_uri()})['result']
+            self.tell('initialized', {})
+
+    def close(self):
+        self.process.kill()
+        self.process.wait()
+        self.reader.join()
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                stream.close()
+            except BrokenPipeError:
+                pass
+
+    def receive(self):
+        stream = self.process.stdout
+        while True:
+            line = stream.readline()
+            if not line:
+                return self.inbox.put(None)
+            size = int(line.split(b':')[1])
+            assert stream.readline() == b'\r\n'
+            self.inbox.put(json.loads(stream.read(size)))
+
+    def send(self, data):
+        self.process.stdin.write(data)
+        self.process.stdin.flush()
+
+    def tell(self, method, params):
+        self.send(frame({'jsonrpc': '2.0', 'method': method, 'params': params}))
+
+    def wait(self, wanted):
+        """The first message that is wanted. Those before it stay in the log."""
+        while True:
+            message = self.inbox.get(timeout=PATIENCE)
+            if message is None:
+                raise AssertionError('the server ended')
+            self.log.append(message)
+            if wanted(message):
+                return message
+
+    def ask(self, method, params=None):
+        self.number += 1
+        number = self.number
+        self.send(frame({'jsonrpc': '2.0', 'id': number, 'method': method, **({} if params is None else {'params': params})}))
+        return self.wait(lambda message: message.get('id') == number)
+
+    def open(self, uri, text, version=1):
+        self.tell('textDocument/didOpen', {'textDocument': {'uri': uri, 'languageId': 'mend', 'version': version, 'text': text}})
+
+    def change(self, uri, text, version):
+        self.tell('textDocument/didChange', {'textDocument': {'uri': uri, 'version': version}, 'contentChanges': [{'text': text}]})
+
+    def shut(self, uri):
+        self.tell('textDocument/didClose', {'textDocument': {'uri': uri}})
+
+    def errors(self, uri, version=1):
+        """What is shown in a file. A version of None is for one that is not open."""
+        found = self.wait(lambda message: message.get('method') == 'textDocument/publishDiagnostics'
+                          and message['params']['uri'] == uri and message['params'].get('version') == version)
+        return found['params']['diagnostics']
+
+    def at(self, method, uri, where):
+        return self.ask('textDocument/' + method, {'textDocument': {'uri': uri}, 'position': where['start']})['result']
+
+
+class Server(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name).resolve()
+
+    def write(self, name, text):
+        path = self.folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf8')
+        return path.as_uri()
+
+    def uri(self, name):
+        return (self.folder / name).as_uri()
+
+    def editor(self, **options):
+        return Editor(self, self.folder, **options)
+
+    def codes(self, found):
+        return [error['code'] for error in found]
+
+
+class Protocol(Server):
+    def test_life_of_a_server(self):
+        editor = self.editor()
+        self.assertEqual(editor.about['serverInfo'], {'name': 'mend'})
+        self.assertEqual(editor.about['capabilities']['textDocumentSync'], {'openClose': True, 'change': 1})
+        self.assertEqual(editor.ask('shutdown')['result'], None)
+        self.assertEqual(editor.ask('textDocument/hover', {})['error']['code'], -32600)
+        editor.tell('exit', None)
+        self.assertEqual(editor.process.wait(PATIENCE), 0)
+        self.assertEqual(editor.process.stderr.read(), b'')
+
+    def test_an_end_without_shutdown_is_an_error(self):
+        editor = self.editor()
+        editor.tell('exit', None)
+        self.assertEqual(editor.process.wait(PATIENCE), 1)
+        editor = self.editor()
+        editor.process.stdin.close()
+        self.assertEqual(editor.process.wait(PATIENCE), 1)
+
+    def test_nothing_is_answered_before_initialize(self):
+        editor = self.editor(start=False)
+        self.assertEqual(editor.ask('textDocument/hover', {})['error']['code'], -32002)
+
+    def test_unknown_and_broken_messages(self):
+        editor = self.editor()
+        self.assertEqual(editor.ask('mend/dance', {})['error']['code'], -32601)
+        editor.tell('$/setTrace', {'value': 'off'})
+        editor.send(frame(b'{'))
+        self.assertEqual(editor.wait(lambda message: 'error' in message)['error']['code'], -32700)
+        editor.send(frame(b'[1]'))
+        self.assertEqual(editor.wait(lambda message: 'error' in message)['error']['code'], -32600)
+        self.assertEqual(editor.ask('textDocument/hover', {'position': 7})['error']['code'], -32602)
+        # A notification has no answer, also if it is wrong.
+        editor.tell('textDocument/didOpen', {})
+        # Another header, and letters outside ASCII in a body that is counted in bytes.
+        body = json.dumps({'jsonrpc': '2.0', 'id': 'ü', 'method': 'shutdown'}, ensure_ascii=False).encode()
+        editor.send(b'Content-Type: application/vscode-jsonrpc; charset=utf-8\r\ncontent-length: %d\r\n\r\n' % len(body) + body)
+        self.assertEqual(editor.wait(lambda message: 'id' in message and message['id'] is not None), {'jsonrpc': '2.0', 'id': 'ü', 'result': None})
+
+    def test_a_file_that_is_not_open_has_no_answers(self):
+        editor, uri = self.editor(), self.write('a.mend', 'fn main() { }\n')
+        for method in ('hover', 'definition', 'documentSymbol'):
+            self.assertIsNone(editor.ask('textDocument/' + method, {'textDocument': {'uri': uri}, 'position': {'line': 0, 'character': 3}})['result'])
+
+    def test_serve_takes_no_file(self):
+        done = subprocess.run([str(MEND), 'serve', 'a.mend'], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual((done.returncode, done.stdout), (2, ''))
+        self.assertIn('serve takes nothing after it', done.stderr)
+
+
+class Errors(Server):
+    def test_every_error_while_typing(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        wrong = 'fn main() {\n    let a = 1\n    a = 2\n    print(b)\n}\n'
+        editor.open(uri, wrong)
+        first, second = editor.errors(uri)
+        self.assertEqual((first['severity'], first['source'], first['range']), (1, 'mend', place(wrong, 'a', 2)))
+        self.assertEqual(second['range'], place(wrong, 'b'))
+        # The note shows where a is declared.
+        note, = first['relatedInformation']
+        self.assertEqual(note['location'], {'uri': uri, 'range': place(wrong, 'a', 1)})
+        editor.change(uri, 'fn main() { print(1) }\n', 2)
+        self.assertEqual(editor.errors(uri, 2), [])
+
+    def test_columns_count_as_editors_do(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        for version, text in enumerate(('fn main() { print("é𝄞") print(b) }\n', '// é\r\nfn main() {\r\n    print(b)\r\n}\r\n'), 1):
+            editor.open(uri, text, version) if version == 1 else editor.change(uri, text, version)
+            error, = editor.errors(uri, version)
+            self.assertEqual(error['range'], place(text, 'b'))
+
+    def test_broken_promises_are_errors(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        text = 'fn show() { print(1) }\n@deny(io) fn quiet() { show() }\n'
+        editor.open(uri, text)
+        error, = editor.errors(uri)
+        self.assertEqual(error['code'], 'E0400')
+        self.assertTrue(error['relatedInformation'])
+
+    def test_a_file_needs_no_main(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, 'pub fn half(n: i64) -> i64 { return n / 2 }\n')
+        self.assertEqual(editor.errors(uri), [])
+
+    def test_text_that_is_not_unicode_is_reported(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, 'fn main() { print("\ud800") }\n')
+        self.assertEqual(self.codes(editor.errors(uri)), ['E0004'])
+
+    def test_imports_have_the_text_of_the_editor(self):
+        helper = self.write('half.mend', 'pub fn half(n: i64) -> i64 { return n / 2 }\n')
+        editor, uri = self.editor(), self.uri('a.mend')
+        text = 'import half from "half.mend"\nimport sum from numbers\nfn main() { print(half(4)) print(sum([1.0])) }\n'
+        editor.open(uri, text)
+        self.assertEqual(editor.errors(uri), [])
+        # Not saved, but the other file sees it.
+        editor.open(helper, 'pub fn third(n: i64) -> i64 { return n / 3 }\n')
+        self.assertEqual(self.codes(editor.errors(uri)), ['E0502'])
+        # Without saving, closing it brings back what is on disk.
+        editor.shut(helper)
+        self.assertEqual(editor.errors(uri), [])
+
+    def test_errors_of_an_imported_file_appear_there(self):
+        wrong = 'pub fn half(n: i64) -> i64 { return true }\n'
+        helper = self.write('half.mend', wrong)
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, 'import half from "half.mend"\nfn main() { print(half(4)) }\n')
+        error, = editor.errors(helper, None)
+        self.assertEqual((error['code'], error['range']), ('E0300', place(wrong, 'true')))
+        # Both programs have the error, and it is shown once.
+        editor.open(helper, wrong)
+        self.assertEqual(editor.errors(helper), [error])
+        editor.shut(helper)
+        editor.shut(uri)
+        self.assertEqual(editor.errors(uri, None), [])
+        self.assertEqual(editor.errors(helper, None), [])
+
+    def test_a_changed_file_on_disk_is_read_again(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, 'import half from "half.mend"\nfn main() { print(half(4)) }\n')
+        self.assertEqual(self.codes(editor.errors(uri)), ['E0500'])
+        helper = self.write('half.mend', 'pub fn half(n: i64) -> i64 { return n / 2 }\n')
+        editor.tell('workspace/didChangeWatchedFiles', {'changes': [{'uri': helper, 'type': 1}]})
+        self.assertEqual(editor.errors(uri), [])
+
+    def test_paths_of_an_imported_file_start_at_the_folder_of_the_program(self):
+        self.write('src/tools/two.mend', 'pub fn two() -> i64 { return 2 }\n')
+        editor, uri = self.editor(), self.uri('src/tools/four.mend')
+        text = 'import two from "tools/two.mend"\npub fn four() -> i64 { return two() + two() }\n'
+        editor.open(uri, text)
+        self.assertEqual(editor.errors(uri), [])
+        found = editor.at('definition', uri, place(text, 'two', 2))
+        self.assertEqual(found['uri'], self.uri('src/tools/two.mend'))
+
+    def test_a_file_without_a_path_has_the_library(self):
+        editor = self.editor()
+        editor.open('untitled:Untitled-1', 'import sum from numbers\nimport half from "half.mend"\nfn main() { print(sum([1.0])) print(half(1)) }\n')
+        self.assertEqual(self.codes(editor.errors('untitled:Untitled-1')), ['E0500'])
+
+    def test_names_with_spaces_and_other_letters(self):
+        helper = self.write('mes été/half.mend', 'pub fn half(n: i64) -> i64 { return true }\n')
+        editor, uri = self.editor(), self.uri('mes été/a.mend')
+        editor.open(uri, 'import half from "half.mend"\nfn main() { print(half(4)) }\n')
+        self.assertEqual(self.codes(editor.errors(helper, None)), ['E0300'])
+
+    def test_only_the_newest_text_has_to_be_checked(self):
+        editor, uri = self.editor(), self.uri('a.mend')
+        editor.open(uri, '')
+        for version in range(2, 200):
+            editor.change(uri, 'fn main() { print(' + 'b' * (version % 2) + '1) }\n', version)
+        self.assertEqual(editor.errors(uri, 199)[0]['code'], 'E0200')
+        self.assertLess(len(editor.log), 199)
+
+
+class Answers(Server):
+    TEXT = '''import exp as power, sum from numbers
+import expect from system
+
+struct Point {
+    x: f64,
+    size: [f64]
+}
+
+// The sum of both numbers.
+// It can stop the program.
+@deny(io) fn add(a: i64, b: i64) -> i64 {
+    return a + b
+}
+
+fn main() {
+    let mut total = add(1, 2)
+    total = total + 1
+    let p = Point(x: power(1.0), size: new [2 of 0.5])
+    print(p.x)
+    print(sum(p.size))
+    print(p.size.len)
+    print(sqrt(2.0))
+}
+
+@test fn adds() { expect(add(1, 2) == 3) }
+'''
+
+    def setUp(self):
+        super().setUp()
+        self.name = self.uri('a.mend')
+        self.running = self.editor()
+        self.running.open(self.name, self.TEXT)
+        self.assertEqual(self.running.errors(self.name), [])
+
+    def shown(self, words, number=0):
+        found = self.running.at('hover', self.name, place(self.TEXT, words, number))
+        return found and found['contents']['value']
+
+    def test_hover(self):
+        add = '```mend\n@deny(io) fn add(a: i64, b: i64) -> i64\n```\n\nThe sum of both numbers.\nIt can stop the program.\n\nEffects: arithmetic'
+        for number in range(3):
+            self.assertEqual(self.shown('add(', number), add)
+        cases = {('total', 0): 'let mut total: i64', ('total', 1): 'let mut total: i64', ('total', 2): 'let mut total: i64',
+                 ('a + b', 0): 'a: i64', ('p.x', 0): 'let p: Point', ('x)', 0): 'x: f64', ('x: power', 0): 'x: f64',
+                 ('size)', 0): 'size: [f64]', ('len', 0): 'len: i64', ('Point(', 0): 'struct Point {\n    x: f64,\n    size: [f64]\n}',
+                 ('sqrt', 0): 'fn sqrt(f64) -> f64', ('expect(', 0): 'fn expect(bool)', ('expect from', 0): 'fn expect(bool)'}
+        for (words, number), code in cases.items():
+            with self.subTest(words):
+                self.assertEqual(self.shown(words, number), f'```mend\n{code}\n```')
+        self.assertIn('pub fn exp(x: f64) -> f64', self.shown('power(1.0)'))
+        self.assertEqual(self.shown('power(1.0)'), self.shown('exp as'))
+        self.assertIsNone(self.shown('let p'))
+        self.assertIsNone(self.shown('// The sum'))
+
+    def test_hover_marks_the_name(self):
+        where = place(self.TEXT, 'add', 1)
+        self.assertEqual(self.running.at('hover', self.name, where)['range'], where)
+        # Editors also ask at the end of a name.
+        self.assertEqual(self.running.at('hover', self.name, {'start': where['end']})['range'], where)
+
+    def test_definition(self):
+        def target(words, number=0):
+            return self.running.at('definition', self.name, place(self.TEXT, words, number))
+        here = {('add(', 1): ('add', 0), ('add(', 2): ('add', 0), ('total +', 0): ('total', 0), ('a + b', 0): ('a: i64', 0),
+                ('p.x', 0): ('p =', 0), ('x)', 0): ('x: f64', 0), ('x: power', 0): ('x: f64', 0), ('Point(', 0): ('Point', 0)}
+        for asked, (words, number) in here.items():
+            with self.subTest(asked):
+                name = words.split(':')[0].split(' ')[0]
+                start = place(self.TEXT, words, number)['start']
+                end = {'line': start['line'], 'character': start['character'] + len(name)}
+                self.assertEqual(target(*asked), {'uri': self.name, 'range': {'start': start, 'end': end}})
+        library = (ROOT / 'lib/numbers.mend').read_text(encoding='utf8')
+        found = {'uri': (ROOT / 'lib/numbers.mend').as_uri(), 'range': place(library, 'exp(x: f64)')}
+        found['range']['end'] = place(library, '(x: f64)', library[:library.index('exp(x: f64)')].count('(x: f64)'))['start']
+        for words in ('exp as', 'power,', 'power(1.0)'):
+            self.assertEqual(target(words), found)
+        self.assertEqual(target('numbers')['range']['start'], {'line': 0, 'character': 0})
+        for words in ('sqrt', 'expect(', 'system', 'len', 'f64', 'let p'):
+            self.assertIsNone(target(words))
+
+    def test_symbols(self):
+        found = self.running.ask('textDocument/documentSymbol', {'textDocument': {'uri': self.name}})['result']
+        self.assertEqual([(item['name'], item['kind']) for item in found], [('Point', 23), ('add', 12), ('main', 12), ('adds', 12)])
+        self.assertEqual([(item['name'], item['kind'], item['detail']) for item in found[0]['children']], [('x', 8, 'f64'), ('size', 8, '[f64]')])
+        self.assertEqual(found[1]['selectionRange'], place(self.TEXT, 'add'))
+        self.assertEqual(found[1]['range']['end'], place(self.TEXT, '\n\nfn main')['start'])
+
+    def test_answers_stay_while_a_program_has_type_errors(self):
+        text = self.TEXT.replace('+ 1\n', '+ true\n')
+        self.running.change(self.name, text, 2)
+        self.assertEqual(self.codes(self.running.errors(self.name, 2)), ['E0300'])
+        # Effects are known only for a program without errors.
+        shown = self.running.at('hover', self.name, place(text, 'add', 1))['contents']['value']
+        self.assertIn('fn add', shown)
+        self.assertNotIn('Effects', shown)
+        self.assertIsNotNone(self.running.at('definition', self.name, place(text, 'add', 1)))
+
+    def test_a_program_that_cannot_be_read_has_no_answers(self):
+        self.running.change(self.name, 'fn main( {', 2)
+        self.assertTrue(self.running.errors(self.name, 2))
+        for method in ('hover', 'definition'):
+            self.assertIsNone(self.running.at(method, self.name, place('fn main', 'main')))
+
+    def test_an_answer_belongs_to_the_newest_text(self):
+        text = '\n\n' + self.TEXT
+        self.running.change(self.name, text, 2)
+        where = place(text, 'add', 1)
+        self.assertEqual(self.running.at('hover', self.name, where)['range'], where)
+
+
+class Examples(Server):
+    def test_every_program_of_the_repository(self):
+        """Every place in every file has an answer, and none ends the server."""
+        editor = self.editor()
+        for path in sorted([*ROOT.glob('examples/*.mend'), *ROOT.glob('lib/*.mend'), *ROOT.glob('apps/*/*.mend')]):
+            with self.subTest(path.name):
+                text, uri = path.read_text(encoding='utf8'), path.as_uri()
+                editor.open(uri, text)
+                self.assertEqual(editor.errors(uri), [])
+                self.assertTrue(editor.ask('textDocument/documentSymbol', {'textDocument': {'uri': uri}})['result'])
+                for line, words in list(enumerate(text.split('\n')))[::7]:
+                    for method in ('hover', 'definition'):
+                        answer = editor.ask('textDocument/' + method, {'textDocument': {'uri': uri}, 'position': {'line': line, 'character': len(words) // 2}})
+                        self.assertNotIn('error', answer)
+                editor.shut(uri)
+
+
+if __name__ == '__main__':
+    unittest.main()
