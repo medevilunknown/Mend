@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-28 · Decisions: 2026-12-28
 
-**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length), and `print` allocates nothing since `03d8815`. Nothing else here is implemented, and the other examples have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
+**Parameters of type `[T]` work** since Anvil `e629299`, see the [specification](../SPEC.md#arrays-of-any-length), `print` allocates nothing since `03d8815`, and [`new`, one owner and `move`](../SPEC.md#memory-and-owners) work since `93135b2`. Arrays inside structures and the promise are not implemented, and the examples about them have not been compiled. This proposal covers the heap, who owns memory, and `@deny(alloc)`, the promise from [RFC 0001](0001-resource-contracts.md) that Mend is meant for.
 
 ## Problem
 
@@ -187,13 +187,13 @@ C cannot take an array for good, and cannot return one. Memory that a C library 
 
 | Program | Result |
 | --- | --- |
-| `let b = a`, where `a` owns an array | New code: write `move a` or `new a` |
-| Using `a` after `move a` | New code: `a` was given away here, with the place |
-| `move` of a parameter, a part, or a variable from outside the loop | New code, with the reason |
+| `let b = a`, where `a` owns an array | E0312: write `move a` or `new a` |
+| Using `a` after `move a` | E0313: `a` was given away here, with the place |
+| `move` of a parameter, a part, or a variable from outside the loop | E0314, with the reason |
 | `f(a, move a)`, `text.bytes[0] = f(mut text)` | E0308 |
 | `keep(table)` where the parameter says `move` | E0307: write `move` before it |
-| `let v = [n of 0]` where `n` is not a literal | E0100 today. Better: write `new` before it |
-| `[[i64]]`, or a structure with a `[T]` inside a `[T]` | New code: not supported yet |
+| `let v = [n of 0]` where `n` is not a literal | E0100: write `new` before it |
+| `[[i64]]`, or a structure with a `[T]` inside a `[T]` | E0311: not supported yet |
 
 ## Costs
 
@@ -234,6 +234,6 @@ A mistake here is a memory error, which Mend promises not to have. So the compil
 
 1. Parameters of type `[T]` for arrays that exist today, with and without `mut`. No heap yet. *Finished when* one sort works for two lengths. **Done.**
 2. The fixed output buffer, and the test that counts what `print` allocates. **Done.**
-3. `new`, one owner, `move` and freeing, with the first three checks above.
+3. `new`, one owner, `move` and freeing, with the first three checks above. **Done.** Two rules were added while building it. `move` is also rejected after `&&` and `||`, because that part does not always run. And the C compiler can remove an array that nothing uses, so a program that asks for too much memory does not always stop.
 4. `alloc` and `free` as effects, `@assume` for both, and `--test-claims` for `no alloc`. *Finished when* the compiler rejects `update` above and accepts the fixed version, and a count of real allocations agrees.
 5. Fields of type `[T]`, and one application that reads input of any size.

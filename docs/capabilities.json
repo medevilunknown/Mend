@@ -63,13 +63,12 @@
     "docs/rfcs/0006-memory.md"
    ],
    "limitations": [
-    "Only a parameter can leave the length open"
+    "An array of any length cannot be inside another type"
    ],
    "remaining": [
-    "Passing a part of an array",
-    "Arrays whose length is chosen while the program runs"
+    "Passing a part of an array"
    ],
-   "next_action": "Build the next steps of RFC 0006"
+   "next_action": "Decide on parts of an array, question 4 of RFC 0006"
   },
   {
    "id": "language.structures",
@@ -162,28 +161,34 @@
   },
   {
    "id": "language.memory",
-   "description": "Heap allocation, ownership and borrowing",
+   "description": "Arrays made while the program runs, with one owner and freed by the compiler",
    "category": "language",
    "repository": "ANVIL",
-   "status": "RFC",
+   "status": "TESTED",
    "depends_on": [
     "language.structures"
    ],
-   "specification": "RFC",
-   "implementation": null,
-   "tests": null,
+   "specification": "EXPERIMENTAL",
+   "implementation": "TESTED",
+   "tests": "TESTED",
    "benchmarks": null,
-   "documentation": "RFC",
+   "documentation": "IMPLEMENTED",
    "evidence": [
+    "docs/SPEC.md",
     "docs/rfcs/0006-memory.md",
-    "docs/ROADMAP.md",
-    "docs/BLOOD-STUDY.md"
+    "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_ownership.py",
+    "https://github.com/medevilunknown/ANVIL/blob/main/compiler/ownership.py"
    ],
-   "limitations": [],
+   "limitations": [
+    "Not inside other arrays or structures",
+    "The program stops when there is no memory",
+    "No references that can be kept"
+   ],
    "remaining": [
-    "Everything except parameters for arrays of any length"
+    "Arrays of any length inside structures",
+    "An application that reads input of any size"
    ],
-   "next_action": "Build new, one owner, move and freeing, the third step of RFC 0006"
+   "next_action": "Add the effects alloc and free, the fourth step of RFC 0006"
   },
   {
    "id": "language.modules",
@@ -344,7 +349,7 @@
    "remaining": [
     "Everything in the compiler"
    ],
-   "next_action": "Wait for the heap"
+   "next_action": "Add the effects alloc and free to Anvil"
   },
   {
    "id": "compiler.bootstrap",

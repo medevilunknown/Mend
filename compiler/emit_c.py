@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from . import ranges
 from .ir import FRACTIONS
-from .layout import any_length, element_of, hexadecimal, innermost, is_composite, measure, measure_struct, split_array, target
+from .layout import any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, split_array, target
 
 TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str'}
 INFIX = {'eq': '==', 'ne': '!=', 'lt': '<', 'le': '<=', 'gt': '>', 'ge': '>='}
@@ -255,6 +255,14 @@ static inline int64_t anvil_truncate(double value, int line, int column) {
   if (!(value >= -9223372036854775808.0 && value < 9223372036854775808.0)) anvil_trap("number does not fit in i64", line, column);
   return (int64_t)value;
 }''',
+    'new': '''\
+/* Room for so many elements, and for one byte if there are none. */
+static void *anvil_new(int64_t size, size_t each, int line, int column) {
+  if (size < 0) anvil_trap("negative array length", line, column);
+  void *item = (uint64_t)size > (uint64_t)PTRDIFF_MAX / each ? NULL : malloc(size ? (size_t)size * each : 1);
+  if (!item) anvil_trap("not enough memory", line, column);
+  return item;
+}''',
     'print_i64': '''\
 static void anvil_print_i64(int64_t value) {
   if (printf("%" PRId64 "\\n", value) < 0) exit(1);
@@ -371,6 +379,8 @@ def _helper(function, item):
     """Name of the runtime helper an instruction needs, if any."""
     if item.op == 'print':
         return _print(function[item.args[0]])
+    if item.op in ('new', 'clone'):
+        return 'new'
     return item.op if item.op in HELPERS else None
 
 
@@ -381,9 +391,9 @@ def _print(ty):
 
 def _c_type(ty):
     """The C type of a value, or of a reference to one."""
-    if any_length(target(ty)):
+    if any_length(target(ty) or ty):
         # An address and a length. Other names have a number in this place.
-        name = _c_type(any_length(target(ty)))
+        name = _c_type(any_length(target(ty) or ty))
         return 'anvil_any_' + (name[len('anvil_'):] if name.startswith('anvil_') else name)
     if target(ty):
         return _c_type(target(ty)) + ' *'
@@ -426,7 +436,7 @@ def _definitions(module, structs):
             define(ty)
     for ty in (ty for e in module.externs for ty in e.params):
         define(target(ty) or ty)
-    return ['typedef struct { %s } %s;' % (body, _c_type('&' + ty if any_length(ty) else ty)) for ty, body in found.items()]
+    return ['typedef struct { %s } %s;' % (body, _c_type(ty)) for ty, body in found.items()]
 
 
 def _sizes(structs):
@@ -447,7 +457,7 @@ def _sizes(structs):
 
 def _array_bytes(f, sizes):
     """The stack that the arrays and structures of a function need. Those it is given are in its caller."""
-    values = [slot.ty for slot in f.slots[f.params:] if is_composite(slot.ty)]
+    values = [slot.ty for slot in f.slots[f.params:] if in_place(slot.ty)]
     return sum((measure(ty, sizes)[0] + 15) // 16 * 16 for ty in values)
 
 
@@ -494,7 +504,7 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new'}:
         parts.append(TRAP)
     if checked:
         parts.append(CALL)
@@ -562,8 +572,8 @@ def _report(externs):
 
 def _signature(f, arrays):
     params = [_declare('&' + s.ty if is_composite(s.ty) else s.ty, f's{n}') for n, s in enumerate(f.slots[:f.params])]
-    result = TYPES.get(f.result, 'void')
-    if is_composite(f.result):
+    result = _c_type(f.result) if f.result and not in_place(f.result) else 'void'
+    if in_place(f.result):
         params.append(_declare('&' + f.result, 'result'))
     apart = 'ANVIL_APART ' if arrays[f.name] >= LARGE else ''
     return f'static {apart}{result} mend_{f.name}({", ".join(params) or "void"})'
@@ -571,9 +581,10 @@ def _signature(f, arrays):
 
 def _function(f, types, source, deep, arrays, structs, watched, unneeded):
     lines = [_signature(f, arrays) + ' {']
-    zero = {'i64': '0', 'f64': '0', 'u8': '0', 'bool': 'false', 'str': '{0, 0}'}
+    zero = {'bool': ' = false', 'str': ' = {0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
-        lines.append(f'  {_declare(slot.ty, f"s{n}")}' + ('' if is_composite(slot.ty) else f' = {zero[slot.ty]}') + ';')
+        start = '' if in_place(slot.ty) else ' = {0, 0}' if any_length(slot.ty) else zero.get(slot.ty, ' = 0')
+        lines.append(f'  {_declare(slot.ty, f"s{n}")}{start};')
     lines += [f'  {_declare(ty, f"r{n}")};' for n, ty in types.items()]
     for n, block in enumerate(f.blocks):
         if n:
@@ -607,10 +618,18 @@ def _instruction(item, f, types, source, structs, unneeded):
         return f'for (size_t i = 0; i < {length}; i++) {args[0]}->item[i] = {value}'
     if item.op == 'copy':
         return f'*{args[0]} = *{args[1]}'
+    if item.op == 'free':
+        return f'free(s{item.imm}.item)'
+    if item.op in ('new', 'clone'):
+        element, made = any_length(item.ty), f'r{item.dst}'
+        size, value = (args[0], '*' * is_composite(element) + args[1]) if item.op == 'new' else (args[0] + '.size', args[0] + '.item[i]')
+        line, column = source.position(item.span.start)
+        return (f'{made} = ({_c_type(item.ty)}){{anvil_new({size}, sizeof *{made}.item, {line}, {column}), {size}}}; '
+                f'for (int64_t i = 0; i < {made}.size; i++) {made}.item[i] = {value}')
     if item.op == 'const':
         value = _literal(item.imm)
     elif item.op == 'address':
-        value = f's{item.imm}' if item.imm < f.params else f'&s{item.imm}'
+        value = f's{item.imm}' if item.imm < f.params or any_length(f.slots[item.imm].ty) else f'&s{item.imm}'
     elif item.op == 'index':
         array = split_array(target(types[item.args[0]]))
         items, length = (args[0] + '->item', array[0]) if array else (args[0] + '.item', args[0] + '.size')
@@ -629,7 +648,7 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = '*' + args[0]
     elif item.op == 'result':
         value = 'result'
-    elif item.op == 'load':
+    elif item.op in ('load', 'take'):
         value = f's{item.imm}'
     elif item.op == 'call':
         value = f'mend_{item.imm}({", ".join(args)})'

@@ -20,6 +20,8 @@
 <h1 id="changelog">Changelog</h1>
 <p>Neither project has a release yet. Dates refer to changes on the main branch.</p>
 <h2 id="30-december-2026">30 December 2026</h2>
+<p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/36">pull request 36</a></p>
+<ul><li><a href="/mend/docs/#memory-and-owners">Arrays made while the program runs</a>: <code>new [n of 0]</code>. Each has one owner, <code>move a</code> gives it away, and the compiler frees it. There is no garbage collector. This is the third step of the <a href="/research/memory/">memory proposal</a></li><li>Using an array after giving it away is an error that shows where that happened. A second check inside the compiler follows every path and rejects a missing or repeated free</li><li>Such an array cannot be inside a structure yet, and <code>@deny</code> cannot rule out <code>new</code> yet</li><li><strong>Can break a program:</strong> <code>new</code> and <code>move</code> are now reserved words</li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/35">pull request 35</a></p>
 <ul><li><code>print</code> allocates no memory, on macOS and Linux. This is the second step of the <a href="/research/memory/">memory proposal</a></li><li>Printing fractions is 4.6 times faster: 0.73 s instead of 3.36 s for a million, on an Apple M2. <strong>Fixed:</strong> the smallest fraction now prints as <code>5.0e-324</code>, not <code>4.9e-324</code></li></ul>
 <p><strong>Anvil</strong> · <a href="https://github.com/medevilunknown/ANVIL/pull/34">pull request 34</a></p>

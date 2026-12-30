@@ -21,6 +21,12 @@ class Binding:
     mutable: bool
     span: Span
     param: bool = False
+    taken: bool = False
+
+    @property
+    def owner(self):
+        """Whether it owns its array, which can then be given away and is freed at the end."""
+        return any_length(self.ty) is not None and (self.taken or not self.param)
 
 
 def check(program):
@@ -47,6 +53,9 @@ class Checker:
         # Reported once: unknown functions and structures in the program, unknown bindings in a function.
         self.not_declared, self.no_binding = set(), set()
         self.value_returned = False
+        # The arrays that were given away on some path to this point, by the span that declares the variable:
+        # its name and where that happened.
+        self.gone = {}
 
     def fail(self, code, span, message, *notes):
         self.errors.append(Diagnostic(self.program.source, code, span, message, notes))
@@ -75,7 +84,7 @@ class Checker:
             self.extern(function)
         for function in self.program.functions:
             for param in function.params:
-                self.parameter(param.type)
+                self.annotation(param.type)
                 self.lendable(param)
             if function.result:
                 self.annotation(function.result)
@@ -96,13 +105,18 @@ class Checker:
         if param.mutable and param.type.ty and not is_composite(param.type.ty):
             self.fail('E0307', _name_span(param),
                       f'mut lends an array or a structure, found {param.type.ty}. Return the new value instead')
+        if param.taken and param.type.ty and not any_length(param.type.ty):
+            self.fail('E0307', _name_span(param), f'move takes an array of any length, found {param.type.ty}. Remove move')
 
     def extern(self, function):
         """Check the declaration of a C function. The C compiler compares it with the header."""
         self.effects(function.assume, 'assumed')
         names = {}
         for param in function.params:
-            ty = self.parameter(param.type)
+            ty = self.annotation(param.type)
+            if param.taken:
+                self.fail('E0309', _name_span(param), 'C cannot take an array for good, remove move')
+                param.taken = False
             if ty not in (*CONVERSIONS, 'bool', None) and element_of(ty) not in CONVERSIONS:
                 self.fail('E0309', param.type.span,
                           f'only numbers, bool and arrays of numbers can be passed to C so far, found {ty}')
@@ -174,7 +188,7 @@ class Checker:
         if isinstance(node, ast.ArrayType):
             if node.length is None:
                 self.named(node.element)
-                self.fail('E0311', node.span, 'only a parameter can be an array without a length so far')
+                self.fail('E0311', node.span, 'an array without a length cannot be inside another array or a structure yet')
                 return None
             return array_of(node.length, self.named(node.element))
         if node.name in SCALARS or isinstance(self.names.get(node.name), ast.Struct):
@@ -184,17 +198,17 @@ class Checker:
         return None
 
     def annotation(self, node):
-        node.ty = self.fits(self.named(node), node.span)
+        """The type of a variable, a parameter or a result, which can be an array of any length."""
+        if isinstance(node, ast.ArrayType) and node.length is None:
+            node.ty = self.unsized(self.named(node.element), node.span)
+        else:
+            node.ty = self.fits(self.named(node), node.span)
         return node.ty
 
-    def parameter(self, node):
-        """The type of a parameter, which can be an array of any length."""
-        if not isinstance(node, ast.ArrayType) or node.length is not None:
-            return self.annotation(node)
-        element = self.named(node.element)
-        one = array_of(1, element)
-        node.ty = f'[{element}]' if one and self.within_limits(f'[{element}]', measure(one, self.sizes), node.span) else None
-        return node.ty
+    def unsized(self, element, span):
+        """The type of an array of any length, or None after reporting that its elements are too large."""
+        fits = element and self.within_limits(f'[{element}]', measure(array_of(1, element), self.sizes), span)
+        return f'[{element}]' if fits else None
 
     def result(self, function):
         return function.result.ty if function.result else UNIT
@@ -202,9 +216,9 @@ class Checker:
     def check_function(self, function):
         self.function = function
         self.scopes = [{}]
-        self.no_binding, self.value_returned = set(), False
+        self.no_binding, self.value_returned, self.gone = set(), False, {}
         for param in function.params:
-            param.binding = self.declare(param.name, param.type.ty, param.mutable, _name_span(param), True)
+            param.binding = self.declare(param.name, param.type.ty, param.mutable, _name_span(param), True, param.taken)
         result = self.result(function)
         if not self.block(function.body) and result not in (UNIT, None):
             self.fail('E0303', function.name_span, f'{function.name} can finish without returning {result}')
@@ -212,14 +226,14 @@ class Checker:
     def lookup(self, name):
         return next((scope[name] for scope in reversed(self.scopes) if name in scope), None)
 
-    def declare(self, name, ty, mutable, span, param=False):
+    def declare(self, name, ty, mutable, span, param=False, taken=False):
         earlier = self.lookup(name)
         if earlier:
             self.fail('E0201', span, f'duplicate binding {name}', (earlier.span, 'first bound here'))
             # Later uses may mean either one, so complain about neither.
             ty = ty if ty == earlier.ty else None
-            mutable, span, param = mutable or earlier.mutable, earlier.span, earlier.param
-        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span, param)
+            mutable, span, param, taken = mutable or earlier.mutable, earlier.span, earlier.param, earlier.taken
+        binding = self.scopes[-1][name] = Binding(name, ty, mutable, span, param, taken)
         return binding
 
     def resolve(self, name, span):
@@ -229,19 +243,22 @@ class Checker:
             self.fail('E0200', span, f'unknown binding {name}')
         return binding
 
-    def require(self, node, expected, also=None):
+    def require(self, node, expected, also=None, looks=False):
         """Check an expression against the type its place needs, if that is known.
 
-        A value of type also is wrong too, but was reported with its neighbour.
+        A value of type also is wrong too, but was reported with its neighbour. A parameter that only looks at an
+        array of any length also takes one with a fixed length.
         """
         found = self.expression(node)
-        fits = found and any_length(expected) and element_of(found) == any_length(expected)
+        fits = looks and found and any_length(expected) and element_of(found) == any_length(expected)
         if None not in (found, expected) and found not in (expected, also) and not fits:
             self.mismatch(node, expected, found)
         return found
 
     def mismatch(self, node, expected, found):
         hint = f', convert it with {expected}(...)' if found in CONVERSIONS.get(expected, ()) else ''
+        if split_array(found) and split_array(found)[1] == any_length(expected):
+            hint = ', write new before it'
         self.fail('E0300', node.span, f'expected {expected}, found {found}{hint}')
 
     def value(self, node):
@@ -256,9 +273,52 @@ class Checker:
         """Check an expression whose value gets a place of its own."""
         ty = self.value(node)
         if any_length(ty):
-            self.fail('E0311', node.span, 'an array of any length can only be used during the call, not kept')
+            self.fail('E0311', node.span, 'an array without a length cannot be inside another array or a structure yet')
             return None
         return ty
+
+    def owned(self, node, ty, returned=False):
+        """Check that a value gets a new owner only if nothing else owns it. A return gives a variable away by itself."""
+        if node.ty != ty or not any_length(ty) or not isinstance(node, ast.Name):
+            return
+        if not node.binding.owner:
+            self.fail('E0311', node.span, f'{node.name} belongs to the caller, write new {node.name} to copy it')
+        elif returned:
+            self.gone[node.binding.span] = node.name, node.span
+        else:
+            self.fail('E0312', node.span, f'{node.name} owns its array, write move {node.name} to give it away '
+                      f'or new {node.name} to copy it')
+
+    def used(self, node):
+        """Report the use of a variable whose array was given away, once."""
+        if node.binding and node.binding.span in self.gone:
+            _, where = self.gone.pop(node.binding.span)
+            self.fail('E0313', node.span, f'{node.name} was given away', (where, 'given away here'))
+
+    def give(self, node):
+        """Check move and remember that the variable has no array any more."""
+        ty, name = self.expression(node.place), ast.root(node)
+        binding = name.binding
+        if not ty or not binding:
+            return None
+        if not any_length(ty):
+            what = f'a part of {name.name}' if node.place is not name else name.name
+            self.fail('E0314', node.span, f'move is only for an array without a length, but {what} has the type {ty}')
+        elif not binding.owner:
+            self.fail('E0314', node.span, f'{name.name} belongs to the caller, so it cannot be given away',
+                      (binding.span, 'write move before it to take the array for good'))
+        else:
+            self.gone[binding.span] = name.name, node.span
+        return ty
+
+    def in_use(self, place, node):
+        """Check that an expression does not give away the array that a place in use before it is in."""
+        name = ast.root(place)
+        for given in _marked(node) if name and name.binding else ():
+            if isinstance(given, ast.Move) and ast.root(given).binding is name.binding:
+                self.fail('E0308', given.span, f'{name.name} is given away here while a part of it is used',
+                          (name.span, 'used here'))
+                return
 
     def indexed(self, ty, span, index):
         """Check an index into a value of some type and return the type of the element."""
@@ -278,6 +338,8 @@ class Checker:
             binding.mutable = True  # One missing mut is one error.
             if not binding.param:
                 hint = 'declare it with let mut to allow assignment'
+            elif binding.taken:
+                hint = 'a parameter cannot change, move it to a let mut binding'
             elif is_composite(binding.ty):
                 hint = 'write mut before it to change the variable of the caller'
             else:
@@ -302,7 +364,8 @@ class Checker:
                 reported = True
                 self.fail('E0304', statement.span, 'unreachable statement')
             returned = self.statement(statement) or returned
-        self.scopes.pop()
+        for binding in self.scopes.pop().values():
+            self.gone.pop(binding.span, None)
         return returned
 
     def statement(self, node):
@@ -311,19 +374,24 @@ class Checker:
                 ty = self.annotation(node.type)
                 self.require(node.value, ty)
             else:
-                ty = self.kept(node.value)
+                ty = self.value(node.value)
+            self.owned(node.value, ty)
             node.binding = self.declare(node.name, ty, node.mutable, node.name_span)
         elif isinstance(node, ast.Assign):
             binding = node.binding = self.resolve(node.name, node.name_span)
-            if binding and any_length(binding.ty):
-                self.fail('E0311', node.name_span, f'{node.name} can have any length, so only its elements can be assigned')
+            if binding and any_length(binding.ty) and not binding.owner:
+                self.fail('E0311', node.name_span, f'{node.name} belongs to the caller, so only its elements can be assigned')
                 self.expression(node.value)
             else:
                 self.assign(binding, node.name_span)
                 self.require(node.value, binding and binding.ty)
+                if binding:
+                    self.owned(node.value, binding.ty)
+                    self.gone.pop(binding.span, None)
         elif isinstance(node, ast.AssignPlace):
             ty = self.place(node.place)
             self.require(node.value, ty)
+            self.in_use(node.place, node.value)
         elif isinstance(node, ast.Print):
             ty = self.value(node.value)
             if is_composite(ty):
@@ -332,11 +400,23 @@ class Checker:
             self.expression(node.call)
         elif isinstance(node, ast.If):
             self.require(node.condition, 'bool')
+            before = dict(self.gone)
             then = self.block(node.then)
-            return node.otherwise is not None and self.block(node.otherwise) and then
+            gone, self.gone = {} if then else self.gone, before
+            other = node.otherwise is not None and self.block(node.otherwise)
+            # What one branch gives away is freed at the end of the other, so it is gone after both.
+            self.gone = {**gone, **({} if other else self.gone)}
+            return then and other
         elif isinstance(node, ast.While):
+            before = set(self.gone)
             self.require(node.condition, 'bool')
-            self.block(node.body)
+            after = dict(self.gone)
+            if not self.block(node.body):
+                for declared, (name, where) in self.gone.items():
+                    if declared not in before:
+                        self.fail('E0314', where, f'{name} is given away in a loop, so the next round would not have it',
+                                  (declared, 'declared outside the loop'))
+            self.gone = after
         elif isinstance(node, ast.Return):
             result = self.result(self.function)
             if node.value is None:
@@ -344,6 +424,7 @@ class Checker:
                     self.fail('E0300', node.span, f'expected a {result} return value')
             elif result != UNIT:
                 self.require(node.value, result)
+                self.owned(node.value, result, returned=True)
             else:
                 if not self.value_returned:
                     self.value_returned = True
@@ -367,6 +448,7 @@ class Checker:
             return 'str'
         if isinstance(node, ast.Name):
             node.binding = self.resolve(node.name, node.span)
+            self.used(node)
             return node.binding and node.binding.ty
         if isinstance(node, ast.Unary):
             if node.op == '!':
@@ -377,6 +459,10 @@ class Checker:
             return self.call(node)
         if isinstance(node, ast.Lend):
             return self.place(node.place, 'lend')
+        if isinstance(node, ast.Move):
+            return self.give(node)
+        if isinstance(node, ast.New):
+            return self.new(node)
         if isinstance(node, ast.Make):
             return self.make(node)
         if isinstance(node, ast.Array):
@@ -391,7 +477,9 @@ class Checker:
         if isinstance(node, ast.Fill):
             return self.fits(array_of(node.length, self.kept(node.value)), node.span)
         if isinstance(node, ast.Index):
-            return self.indexed(self.expression(node.base), node.base.span, node.index)
+            ty = self.indexed(self.expression(node.base), node.base.span, node.index)
+            self.in_use(node.base, node.index)
+            return ty
         if isinstance(node, ast.Field):
             ty = self.expression(node.base)
             if ty and not is_composite(ty):
@@ -416,8 +504,23 @@ class Checker:
             operand = left
         if left not in (operand, None):
             self.mismatch(node.left, operand, left)
+        before = dict(self.gone)
         self.require(node.right, operand, left)
+        if node.op in ('&&', '||'):
+            for declared, (name, where) in self.gone.items():
+                if declared not in before.keys():
+                    self.fail('E0314', where, f'{name} cannot be given away after {node.op}, because that part does not always run')
+            self.gone = {declared: gone for declared, gone in self.gone.items() if declared in before}
         return operand if node.op in ('+', '-', '*', '/', '%') else 'bool'
+
+    def new(self, node):
+        if node.length is not None:
+            self.require(node.length, 'i64')
+            return self.unsized(self.kept(node.value), node.span)
+        ty = self.expression(node.value)
+        if ty and not element_of(ty):
+            self.fail('E0300', node.value.span, f'new makes an array, found {ty}')
+        return self.unsized(element_of(ty), node.span)
 
     def convert(self, node):
         """Check u8(n), f64(n), i64(b) or i64(x)."""
@@ -438,7 +541,7 @@ class Checker:
             return self.convert(node)
         function = self.declared(node, 'function')
         found = len(node.args)
-        params, lent = [None] * found, []
+        params, modes = [None] * found, []
         if isinstance(function, ast.Struct):
             self.fail('E0301', node.name_span, f'{node.name} is a structure, write {_example(function)}',
                       (function.name_span, 'defined here'))
@@ -448,38 +551,55 @@ class Checker:
             self.fail('E0301', node.name_span, f'{node.name} takes {len(function.params)} arguments, found {found}',
                       (function.name_span, 'defined here'))
         else:
-            params, lent = [param.type.ty for param in function.params], [param.mutable for param in function.params]
-        for arg, ty in zip(node.args, params):
-            self.require(arg, ty)
-        for arg, wanted in zip(node.args, lent):
-            if isinstance(arg, ast.Lend) and not wanted:
-                self.fail('E0307', arg.span, f'{node.name} does not change this argument, remove mut')
-            elif wanted and not isinstance(arg, ast.Lend):
+            params = [param.type.ty for param in function.params]
+            modes = ['move' if param.taken else 'mut' if param.mutable else '' for param in function.params]
+        for at, (arg, ty) in enumerate(zip(node.args, params)):
+            self.require(arg, ty, looks=bool(modes) and modes[at] != 'move')
+        for arg, wanted in zip(node.args, modes):
+            written = 'mut' if isinstance(arg, ast.Lend) else 'move' if isinstance(arg, ast.Move) else ''
+            if written == wanted:
+                continue
+            if written == 'move':
+                # Nothing was given away, so later uses are fine.
+                name = ast.root(arg)
+                self.gone.pop(name.binding and name.binding.span, None)
+            if wanted == 'move':
+                if written or isinstance(arg, ast.Name) and arg.binding and arg.binding.owner:
+                    self.fail('E0307', arg.span, f'{node.name} takes this argument for good, write move '
+                              + ('instead of mut' if written else 'before it'))
+                else:
+                    self.owned(arg, arg.ty)
+            elif wanted:
                 self.fail('E0307', arg.span, f'{node.name} changes this argument, ' + (
-                    'write mut before it' if ast.root(arg) else 'so it needs a variable'))
-        if lent:
+                    'write mut instead of move' if written else 'write mut before it' if ast.root(arg) else 'so it needs a variable'))
+            else:
+                does = 'change this argument' if written == 'mut' else 'take this argument for good'
+                self.fail('E0307', arg.span, f'{node.name} does not {does}, remove {written}')
+        if modes:
             self.alone(node.args)
         return self.outcome(function)
 
     def alone(self, args):
-        """Check that nothing else in a call refers to a variable that an argument lends.
+        """Check that nothing else in a call refers to a variable that an argument lends or gives away.
 
-        Then a function never has two names for something it can change.
+        Then a function never has two names for something it can change, and none for something that is freed.
         """
-        lent = [(at, node) for at, arg in enumerate(args) for node in _lent(arg)]
+        lent = [(at, node) for at, arg in enumerate(args) for node in _marked(arg)]
         if not lent:
             return
         used = {}
         for at, arg in enumerate(args):
             name = ast.root(arg)
             if name and name.binding and (isinstance(arg, ast.Lend) or is_composite(arg.ty)):
-                used.setdefault(name.binding, []).append((at, name))
+                used.setdefault(name.binding, []).append((at, name, isinstance(arg, ast.Move)))
         for at, node in lent:
-            name = ast.root(node)
-            other = next((other for n, other in used.get(name.binding, ()) if n != at), None)
+            name, given = ast.root(node), isinstance(node, ast.Move)
+            # A use after the array was given away has its own error.
+            other = next((other for n, other, gives in used.get(name.binding, ())
+                          if n != at and not (given if at < n else gives)), None)
             if other:
                 # One error for a call, because each use conflicts with the others.
-                self.fail('E0308', node.span, f'{name.name} is lent here and used by another argument',
+                self.fail('E0308', node.span, f'{name.name} is {"given away" if given else "lent"} here and used by another argument',
                           (other.span, 'also used here'))
                 return
 
@@ -525,11 +645,11 @@ class Checker:
         return struct.name
 
 
-def _lent(node):
-    """All that an expression lends, from left to right."""
-    found = [node] if isinstance(node, ast.Lend) else []
+def _marked(node):
+    """All that an expression lends or gives away, from left to right."""
+    found = [node] if isinstance(node, (ast.Lend, ast.Move)) else []
     for part in ast.children(node):
-        found += _lent(part)
+        found += _marked(part)
     return found
 
 

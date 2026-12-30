@@ -137,10 +137,11 @@ class Parser:
         found = []
         while self.token.kind != end:
             mutable = end == ')' and self.accept('mut') is not None
+            taken = end == ')' and not mutable and self.accept('move') is not None
             name = self.expect('name')
             self.expect(':')
             ty = self.type()
-            found.append(ast.Param(_span(name, ty), name.value, mutable, ty))
+            found.append(ast.Param(_span(name, ty), name.value, mutable, taken, ty))
             if not self.accept(','):
                 break
         return found
@@ -212,7 +213,7 @@ class Parser:
             name = self.expect('name')
             ty = self.type() if self.accept(':') else None
             self.expect('=')
-            value = self.expression()
+            value = self.given()
             return ast.Let(_span(start, value), name.value, name.span, mutable, ty, value)
         if self.accept('print'):
             self.expect('(')
@@ -227,7 +228,7 @@ class Parser:
         if self.accept('return'):
             if self.token.kind == '}':
                 return ast.Return(start.span, None)
-            value = self.expression()
+            value = self.given()
             return ast.Return(_span(start, value), value)
         if self.accept('name'):
             if self.token.kind == '(':
@@ -238,11 +239,11 @@ class Parser:
             if self.token.kind in ('[', '.'):
                 place, _ = self.postfix(ast.Name(start.span, start.value), 1)
                 self.expect('=')
-                value = self.expression()
+                value = self.given()
                 return ast.AssignPlace(_span(start, value), place, value)
             if not self.accept('='):
                 self.fail('expected =, [, . or ( after identifier')
-            value = self.expression()
+            value = self.given()
             return ast.Assign(_span(start, value), start.value, start.span, value)
         self.fail('expected a statement or }')
 
@@ -267,6 +268,10 @@ class Parser:
     def expression(self):
         return self.binary(0)[0]
 
+    def given(self):
+        """An expression, or a variable that is given away."""
+        return self.marked()[0] if self.token.kind == 'move' else self.expression()
+
     def binary(self, level):
         if level == len(LEVELS):
             return self.unary()
@@ -290,6 +295,8 @@ class Parser:
             self.advance()
             number = self.advance()
             return (ast.Int if number.kind == 'int' else ast.Float)(_span(start, number), -number.value), 1
+        if start.kind == 'new':
+            return self.new()
         if start.kind not in ('-', '!'):
             return self.postfix(*self.primary())
         self.advance()
@@ -299,6 +306,16 @@ class Parser:
         if depth >= MAX_DEPTH:
             self.too_deep(start.span)
         return ast.Unary(_span(start, operand), start.kind, operand), depth + 1
+
+    def new(self):
+        start = self.advance()
+        node, depth = self.array(start) if self.token.kind == '[' else self.primary()
+        if isinstance(node, ast.New):
+            return node, depth
+        node, depth = self.postfix(node, depth)
+        if depth >= MAX_DEPTH:
+            self.too_deep(start.span)
+        return ast.New(_span(start, node), None, node), depth + 1
 
     def postfix(self, node, depth):
         while self.token.kind in ('[', '.'):
@@ -348,41 +365,48 @@ class Parser:
             return self.array()
         self.fail('expected an expression')
 
-    def array(self):
+    def array(self, new=None):
+        """An array. After the word new, its length can be any expression."""
         self.enter()
         start = self.expect('[')
         if self.token.kind == ']':
             self.fail('an array needs at least one element')
         after = self.tokens[self.at + 1]
-        if self.token.kind == 'int' and after.kind == 'name' and after.value == 'of':
+        if not new and self.token.kind == 'int' and after.kind == 'name' and after.value == 'of':
             length = self.length()
             value, depth = self.binary(0)
             node = ast.Fill(_span(start, self.expect(']')), length, value)
         else:
-            items, depth = [], 0
+            items, depth, node = [], 0, None
             while self.token.kind != ']':
                 item, item_depth = self.binary(0)
-                if self.at_of():
-                    self.fail('the length of an array must be an integer literal', item.span)
-                items.append(item)
                 depth = max(depth, item_depth)
+                if self.at_of() and new and not items:
+                    self.advance()
+                    value, value_depth = self.binary(0)
+                    node, depth = ast.New(_span(new, self.expect(']')), item, value), max(depth, value_depth)
+                    break
+                if self.at_of():
+                    self.fail('the length of an array must be an integer literal, or write new before the array', item.span)
+                items.append(item)
                 if not self.accept(','):
                     break
-            node = ast.Array(_span(start, self.expect(']')), items)
+            node = node or ast.Array(_span(start, self.expect(']')), items)
         self.leave()
         if depth >= MAX_DEPTH:
             self.too_deep(start.span)
         return node, depth + 1
 
-    def lend(self):
-        start = self.expect('mut')
+    def marked(self):
+        """A variable or a part of one after mut or move."""
+        start = self.advance()
         if self.token.kind != 'name':
-            self.fail('expected the variable to change after mut')
+            self.fail(f'expected the variable to {"change" if start.kind == "mut" else "give away"} after {start.kind}')
         name = self.advance()
         place, depth = self.postfix(ast.Name(name.span, name.value), 1)
         if depth >= MAX_DEPTH:
             self.too_deep(start.span)
-        return ast.Lend(_span(start, place), place), depth + 1
+        return (ast.Lend if start.kind == 'mut' else ast.Move)(_span(start, place), place), depth + 1
 
     def call(self, name):
         self.enter()
@@ -393,7 +417,7 @@ class Parser:
             if named:
                 field = self.expect('name')
                 self.expect(':')
-            value, value_depth = self.binary(0) if named or self.token.kind != 'mut' else self.lend()
+            value, value_depth = self.binary(0) if named or self.token.kind not in ('mut', 'move') else self.marked()
             args.append(ast.Init(_span(field, value), field.value, field.span, value) if named else value)
             depth = max(depth, value_depth)
             if not self.accept(','):

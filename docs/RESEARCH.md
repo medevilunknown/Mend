@@ -25,7 +25,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0003 · Changing in place](rfcs/0003-changing-in-place.md), implemented
 - [0004 · Calling C](rfcs/0004-calling-c.md), implemented
 - [0005 · Bytes](rfcs/0005-bytes.md), implemented
-- [0006 · Memory that is asked for](rfcs/0006-memory.md), two steps implemented
+- [0006 · Memory that is asked for](rfcs/0006-memory.md), three steps implemented
 - [0007 · Fractions](rfcs/0007-fractions.md), implemented
 
 ## Open questions

@@ -15,7 +15,13 @@ copy     writes the array or structure of the second reference to the first
 view     adds the length to a reference to an array, for a parameter that takes any length
 length   is what a view added
 
-A call that gives an array or structure takes the place for it as an extra last argument.
+An array made with new has one owner: a register, or a slot of a type without a length. ownership.py checks that.
+new      makes an array of so many elements with one value. An array or structure is given by reference
+clone    makes a copy of the array of any length that a register refers to
+store    gives an array to an empty slot, and take gives the array of a slot to a register
+free     frees the array of a slot
+
+A call that gives a structure or an array with a fixed length takes the place for it as an extra last argument.
 narrow makes a u8 from an i64, after checking that it fits, and widen an i64 from a u8.
 round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
 fadd, fsub, fmul, fdiv and fneg work on f64 and never stop the program.
@@ -27,8 +33,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, List, Optional
 
+from . import ownership
 from .source import Source, Span
-from .layout import SCALARS, any_length, element_of, hexadecimal, is_composite, split_array, target
+from .layout import SCALARS, any_length, element_of, hexadecimal, in_place, is_composite, split_array, target
 
 # The name of a slot for a value that has none in the source.
 UNNAMED = '[]'
@@ -38,7 +45,7 @@ ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
 EFFECTS = {'print': ('io',), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
-           'truncate': ('trap',),
+           'truncate': ('trap',), 'new': ('trap',), 'clone': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
 
@@ -76,6 +83,7 @@ class Slot:
 class Function:
     name: str
     params: int             # the first slots hold the arguments
+    takes: List[bool]       # for each parameter, whether the function owns the array it is given
     result: Optional[str]
     slots: List[Slot]
     blocks: List[Block]
@@ -120,6 +128,9 @@ def validate(module):
     structs = {s.name: s.fields for s in module.structs}
     for function in module.functions:
         _Validator(function, functions, externs, structs).run()
+        problem = ownership.problem(function)
+        if problem:
+            raise InvalidIR(f'{function.name} {problem}')
 
 
 class _Validator:
@@ -147,9 +158,8 @@ class _Validator:
             for target in block.terminator.targets:
                 if not 0 <= target < len(f.blocks):
                     self.fail(n, f'unknown block b{target}')
-        for slot in f.slots[f.params:]:
-            if any_length(slot.ty):
-                raise InvalidIR(f'{f.name}: only a parameter can have the type {slot.ty}')
+        if len(f.takes) != f.params or any(taken and not any_length(s.ty) for taken, s in zip(f.takes, f.slots)):
+            raise InvalidIR(f'{f.name}: takes something other than an array of any length')
         available = self.available()
         for n, block in enumerate(f.blocks):
             defined = set(available[n])
@@ -200,6 +210,12 @@ class _Validator:
             self.fail(n, f'{item.op} of a slot that holds {ty}')
         return ty
 
+    def owner(self, n, item):
+        ty = self.slot(n, item.imm)
+        if not ownership.owns(self.function, item.imm):
+            self.fail(n, f'{item.op} of ${item.imm}, which owns nothing')
+        return ty
+
     def referred(self, n, op, args):
         """The type that the first argument refers to."""
         if not args or not target(args[0]):
@@ -221,14 +237,28 @@ class _Validator:
         elif op == 'load':
             wanted, result = [], self.scalar_slot(n, item)
         elif op == 'store':
-            wanted, result = [self.scalar_slot(n, item)], None
+            owner = any_length(self.slot(n, item.imm))
+            wanted, result = [self.owner(n, item) if owner else self.scalar_slot(n, item)], None
+        elif op == 'take':
+            wanted, result = [], self.owner(n, item)
+        elif op == 'free':
+            self.owner(n, item)
+            wanted, result = [], None
+        elif op == 'new':
+            if not any_length(item.ty):
+                self.fail(n, f'new of {item.ty}')
+            wanted, result = ['i64', passed(any_length(item.ty))], item.ty
+        elif op == 'clone':
+            if not any_length(self.referred(n, op, args)):
+                self.fail(n, f'clone of {args[0]}')
+            wanted, result = args[:1], target(args[0])
         elif op == 'address':
             ty = self.slot(n, item.imm)
             if not is_composite(ty):
                 self.fail(n, f'address of a slot that holds {ty}')
             wanted, result = [], '&' + ty
         elif op == 'result':
-            if not is_composite(self.function.result):
+            if not in_place(self.function.result):
                 self.fail(n, f'result place in a function that returns {self.function.result}')
             wanted, result = [], '&' + self.function.result
         elif op in ('index', 'fill', 'view'):
@@ -251,7 +281,7 @@ class _Validator:
             wanted, result = ([args[0]], ty) if op == 'read' else ([args[0], ty], None)
         elif op == 'copy':
             ty = self.referred(n, op, args)
-            if not is_composite(ty) or any_length(ty):
+            if not in_place(ty):
                 self.fail(n, f'copy of {target(args[0])}')
             wanted, result = [args[0]] * 2, None
         elif op in ARITHMETIC:
@@ -276,13 +306,14 @@ class _Validator:
         elif op == 'not':
             wanted, result = ['bool'], 'bool'
         elif op == 'print':
-            wanted, result = args[:1] if args and not target(args[0]) else ['value'], None
+            wanted, result = args[:1] if args and not target(args[0]) and not is_composite(args[0]) else ['value'], None
         elif op == 'call':
             callee = self.functions.get(item.imm)
             if callee is None:
                 self.fail(n, f'unknown function {item.imm}')
-            wanted, result = [passed(s.ty) for s in callee.slots[:callee.params]], callee.result
-            if is_composite(result):
+            wanted = [s.ty if taken else passed(s.ty) for s, taken in zip(callee.slots, callee.takes)]
+            result = callee.result
+            if in_place(result):
                 wanted, result = wanted + [passed(result)], None
         elif op == 'foreign':
             if item.imm not in self.externs:
@@ -297,7 +328,7 @@ class _Validator:
         args = [self.types[a] for a in item.args]
         result = self.function.result
         shape = {'jump': ([], 1), 'branch': (['bool'], 2),
-                 'return': ([result] if result and not is_composite(result) else [], 0)}
+                 'return': ([result] if result and not in_place(result) else [], 0)}
         if item.kind not in shape:
             self.fail(n, f'unknown terminator {item.kind}')
         wanted, targets = shape[item.kind]
@@ -320,7 +351,7 @@ def to_text(module):
         lines.append(f'    {text:<36} ; {where}{suffix}')
 
     def immediate(item):
-        if item.op in ('load', 'store', 'address'):
+        if item.op in ('load', 'store', 'address', 'take', 'free'):
             return f'${item.imm}'
         if item.op == 'const':
             return hexadecimal(item.imm) if isinstance(item.imm, float) else json.dumps(item.imm)
@@ -333,7 +364,7 @@ def to_text(module):
     for s in module.structs:
         lines.append(f'struct {s.name} {{ ' + ', '.join(f'{f.name}: {f.ty}' for f in s.fields) + ' }')
     for f in module.functions:
-        params = ', '.join(f'${n} {s.name}: {s.ty}' for n, s in enumerate(f.slots[:f.params]))
+        params = ', '.join('move ' * taken + f'${n} {s.name}: {s.ty}' for n, (s, taken) in enumerate(zip(f.slots, f.takes)))
         lines.append(f'fn {f.name}({params}) -> {f.result or "unit"} {{')
         for n, slot in enumerate(f.slots[f.params:], f.params):
             lines.append(f'  slot ${n} {slot.name}: {slot.ty}')
@@ -361,7 +392,7 @@ def to_json(module):
                 for e in module.externs],
             'structs': [{'name': s.name, 'fields': named(s.fields)} for s in module.structs],
             'functions': [{
-        'name': f.name, 'params': f.params, 'result': f.result, 'span': span(f.span),
+        'name': f.name, 'params': f.params, 'takes': f.takes, 'result': f.result, 'span': span(f.span),
         'slots': named(f.slots),
         'blocks': [{
             'instructions': [{

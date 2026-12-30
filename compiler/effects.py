@@ -7,8 +7,8 @@ io          prints
 arithmetic  uses an operator that is checked and may trap
 recursion   can reach a function that leads back to itself, so the depth of
             its calls has no limit known here
-copy        copies an array or a structure that exists already. Making a value,
-            passing it to a function and reading a part of it are not copies
+copy        copies an array or a structure that exists already, also with new. Making a
+            value, passing it to a function, giving it away and reading a part are not copies
 
 unknown     calls C, which can do anything, and the program does not claim that it
             has none of the effects above. This cannot be denied
@@ -37,7 +37,8 @@ class Step:
     function: str
     item: ir.Instruction
     next: Optional['Step'] = None
-    bytes: Optional[int] = None     # the size of a copy
+    copies: bool = False
+    bytes: Optional[int] = None     # the size of a copy, unless it is known only while the program runs
     rebuilt: bool = False           # a copy only because the new value uses the one it replaces
 
 
@@ -114,16 +115,23 @@ class _Calls:
 
 
 def _copies(function, sizes):
-    """The instructions that copy a value, by id, each with the size and whether that value was made only for this."""
-    types, unnamed, found = {}, set(), {}
+    """The instructions that copy a value, by id, each with what a Step says about it."""
+    types, unnamed, viewed, found = {}, set(), {}, {}
     for item in (i for b in function.blocks for i in b.instructions):
         if item.dst is not None:
             types[item.dst] = item.ty
             if item.op == 'address' and function.slots[item.imm].name == ir.UNNAMED:
                 unnamed.add(item.dst)
+            if item.op == 'view':
+                viewed[item.dst] = item.args[0]
         # Filling an array with a new value makes the elements. With an old one it copies.
         if item.op == 'copy' or item.op == 'fill' and target(types[item.args[1]]) and item.args[1] not in unnamed:
-            found[id(item)] = measure(target(types[item.args[0]]), sizes)[0], item.args[1] in unnamed
+            found[id(item)] = True, measure(target(types[item.args[0]]), sizes)[0], item.args[1] in unnamed
+        elif item.op == 'new' and target(types[item.args[1]]) and item.args[1] not in unnamed:
+            found[id(item)] = True, None
+        elif item.op == 'clone' and viewed.get(item.args[0]) not in unnamed:
+            fixed = viewed.get(item.args[0])
+            found[id(item)] = True, None if fixed is None else measure(target(types[fixed]), sizes)[0]
     return found
 
 
@@ -158,7 +166,9 @@ def _reason(step):
     item = step.item
     if item.op == 'print':
         return f'{step.function} prints'
-    if step.bytes is not None:
+    if step.copies and step.bytes is None:
+        return f'{step.function} copies into an array of any length'
+    if step.copies:
         why = ', because the new value uses the old one' if step.rebuilt else ''
         return f'{step.function} copies {step.bytes} bytes{why}'
     if item.op == 'foreign':
@@ -200,8 +210,8 @@ def to_text(module):
     def describe(step):
         item = step.item
         what = item.imm if item.op in ('call', 'foreign') else SIGNS.get(item.op, item.op)
-        if step.bytes is not None:
-            what = f'copy of {step.bytes} bytes'
+        if step.copies:
+            what = 'copy of any length' if step.bytes is None else f'copy of {step.bytes} bytes'
         text = '%s at %d:%d' % (what, *module.source.position(item.span.start))
         return text if item.op != 'call' or step.next else f'{text}, which leads back to {step.function}'
 

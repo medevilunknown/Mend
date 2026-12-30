@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from . import ir, syntax as ast
 from .layout import CONVERSIONS, any_length, is_composite, split_array
+from .source import Span
 
 OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '!=': 'ne',
        '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge'}
@@ -17,7 +18,7 @@ def lower(program):
                          [effect.name for effect in e.assume], e.name_span)
                for e in program.externs]
     foreign = {e.name for e in externs}
-    params = {f.name: [p.type.ty for p in f.params] for f in program.externs + program.functions}
+    params = {f.name: [(p.type.ty, p.taken) for p in f.params] for f in program.externs + program.functions}
     return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params).run() for f in program.functions], program.source)
 
 
@@ -27,16 +28,21 @@ class _Lowerer:
         self.slots, self.blocks, self.index = [], [], {}
         self.registers = 0
         self.block = None
+        # The slots that hold an array which has to be freed.
+        self.full = set()
 
     def run(self):
         f = self.function
         for param in f.params:
-            self.bind(param.binding)
+            slot = self.bind(param.binding)
+            if param.taken:
+                self.full.add(slot)
         self.start(self.new_block())
         self.statements(f.body)
         if self.block:
+            self.free(self.full, _end(f.body))
             self.end('return', f.body.span)
-        return ir.Function(f.name, len(f.params), f.result.ty if f.result else None,
+        return ir.Function(f.name, len(f.params), [p.taken for p in f.params], f.result.ty if f.result else None,
                            self.slots, self.blocks, f.span)
 
     def new_slot(self, name, ty):
@@ -65,12 +71,46 @@ class _Lowerer:
         self.block.instructions.append(ir.Instruction(op, ty, dst, tuple(args), imm, span))
         return dst
 
+    def free(self, slots, span):
+        """Free the arrays in these slots, the last one first."""
+        for slot in sorted(slots, reverse=True):
+            self.emit('free', span, imm=slot)
+            self.full.remove(slot)
+
+    def free_unnamed(self, first, span):
+        """Free the arrays without a name in the slots from the first one on."""
+        self.free({n for n in self.full if n >= first and self.slots[n].name == ir.UNNAMED}, span)
+
     def statements(self, block):
+        first = len(self.slots)
         for node in block.statements:
+            before = len(self.slots)
             self.statement(node)
+            if self.block:
+                self.free_unnamed(before, node.span)
+        if self.block:
+            self.free({n for n in self.full if n >= first}, _end(block))
+
+    def condition(self, node):
+        """A bool, after freeing what was made only for it."""
+        first = len(self.slots)
+        value = self.value(node)
+        self.free_unnamed(first, node.span)
+        return value
+
+    def finish(self, span, value=()):
+        """Return, after freeing every array that is left."""
+        self.free(self.full, span)
+        self.end('return', span, value)
 
     def statement(self, node):
-        if isinstance(node, (ast.Let, ast.Assign)) and is_composite(node.value.ty):
+        if isinstance(node, (ast.Let, ast.Assign)) and any_length(node.value.ty):
+            value = self.owned(node.value)
+            slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
+            self.free({slot} & self.full, node.span)
+            self.emit('store', node.span, args=[value], imm=slot)
+            self.full.add(slot)
+        elif isinstance(node, (ast.Let, ast.Assign)) and is_composite(node.value.ty):
             slot = self.bind(node.binding) if isinstance(node, ast.Let) else self.index[node.binding]
             place = self.address(slot, node.name_span)
             if isinstance(node, ast.Let):
@@ -94,47 +134,63 @@ class _Lowerer:
         elif isinstance(node, ast.If):
             self.conditional(node)
         elif isinstance(node, ast.While):
-            head = self.new_block()
+            head, before = self.new_block(), set(self.full)
             self.end('jump', node.span, targets=[head])
             self.start(head)
-            condition = self.value(node.condition)
+            condition = self.condition(node.condition)
             body, after = self.new_block(), self.new_block()
             self.end('branch', node.condition.span, [condition], [body, after])
             self.start(body)
+            leaving = set(self.full)
             self.statements(node.body)
             if self.block:
+                # A variable that was empty before the loop is empty before every round.
+                self.free(self.full - before, _end(node.body))
                 self.end('jump', node.span, targets=[head])
+            self.full = leaving
             self.start(after)
-        elif node.value is not None and is_composite(node.value.ty):
+        elif node.value is None:
+            self.finish(node.span)
+        elif any_length(node.value.ty):
+            self.finish(node.span, [self.owned(node.value)])
+        elif is_composite(node.value.ty):
             # The caller gives the place for the result.
             self.construct(node.value, self.emit('result', node.span, '&' + node.value.ty))
-            self.end('return', node.span)
+            self.finish(node.span)
         else:
-            self.end('return', node.span, [] if node.value is None else [self.value(node.value)])
+            self.finish(node.span, [self.value(node.value)])
 
     def conditional(self, node):
-        condition = self.value(node.condition)
+        condition = self.condition(node.condition)
         origin, then = self.block, self.new_block()
         self.end('branch', node.condition.span, [condition], [then])
-        exits = []
+        # The blocks that continue after the statement, each with the slots that are full there.
+        exits, before = [], set(self.full)
         self.start(then)
         self.statements(node.then)
         if self.block:
-            exits.append(self.block)
-        if node.otherwise:
-            other = self.new_block()
+            exits.append((self.block, self.full, _end(node.then)))
+        # Without an else, what the first branch gives away still needs a block where it is freed.
+        if node.otherwise or exits and before - self.full:
+            other, self.full = self.new_block(), before
             origin.terminator.targets.append(other)
             self.start(other)
-            self.statements(node.otherwise)
+            if node.otherwise:
+                self.statements(node.otherwise)
             if self.block:
-                exits.append(self.block)
+                exits.append((self.block, self.full, _end(node)))
         else:
-            exits.append(None)
+            exits.append((None, before, None))
         # The join block exists only when some path reaches it.
         self.block = None
         if exits:
-            after = self.new_block()
-            for block in exits:
+            both = set.intersection(*(full for _, full, _ in exits))
+            for block, full, span in exits:
+                if block:
+                    self.block, self.full = block, full
+                    self.free(full - both, span)
+            self.full, after = both, self.new_block()
+            for block, _, _ in exits:
                 if block is None:
                     origin.terminator.targets.append(after)
                 else:
@@ -160,11 +216,27 @@ class _Lowerer:
 
     def arguments(self, call):
         args = []
-        for arg, ty in zip(call.args, self.params[call.name]):
-            args.append(self.operand(arg))
+        for arg, (ty, taken) in zip(call.args, self.params[call.name]):
+            args.append(self.owned(arg) if taken else self.operand(arg))
             if any_length(ty) and split_array(arg.ty):
                 args[-1] = self.emit('view', arg.span, '&' + ty, [args[-1]])
         return args
+
+    def owned(self, node):
+        """A register that owns an array of any length: a new one, the result of a call or that of a variable."""
+        if isinstance(node, (ast.Move, ast.Name)):
+            slot = self.index[ast.root(node).binding]
+            self.full.remove(slot)
+            return self.emit('take', node.span, node.ty, imm=slot)
+        if isinstance(node, ast.Call):
+            return self.emit('call', node.span, node.ty, self.arguments(node), node.name)
+        if node.length is not None:
+            length = self.value(node.length)
+            return self.emit('new', node.span, node.ty, [length, self.operand(node.value)])
+        old = self.reference(node.value)
+        if split_array(node.value.ty):
+            old = self.emit('view', node.value.span, '&' + node.ty, [old])
+        return self.emit('clone', node.span, node.ty, [old])
 
     def reference(self, node):
         """Where an array, a structure or a part of one is. A new value gets a slot."""
@@ -177,6 +249,11 @@ class _Lowerer:
             return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
         if isinstance(node, ast.Field):
             return self.part(self.reference(node.base), self.fields[node.base.ty][node.name], node.span)
+        if any_length(node.ty):
+            value, slot = self.owned(node), self.new_slot(ir.UNNAMED, node.ty)
+            self.emit('store', node.span, args=[value], imm=slot)
+            self.full.add(slot)
+            return self.address(slot, node.span)
         place = self.address(self.new_slot(ir.UNNAMED, node.ty), node.span)
         self.construct(node, place)
         return place
@@ -243,12 +320,17 @@ class _Lowerer:
         origin, right = self.block, self.new_block()
         self.end('branch', node.left.span, [left])
         self.start(right)
-        self.emit('store', node.span, args=[self.value(node.right)], imm=result)
+        self.emit('store', node.span, args=[self.condition(node.right)], imm=result)
         after = self.new_block()
         self.end('jump', node.span, targets=[after])
         origin.terminator.targets += [right, after] if node.op == '&&' else [after, right]
         self.start(after)
         return self.emit('load', node.span, 'bool', imm=result)
+
+
+def _end(node):
+    """The closing brace of a block or a statement."""
+    return Span(node.span.end - 1, node.span.end)
 
 
 def _uses(node, binding):
