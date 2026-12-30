@@ -3,10 +3,7 @@
 Reads a table and prints one line about each column: how many cells hold a number, are empty or hold something else, and the sum, average, smallest and largest number.
 
 ```sh
-mkdir -p build
-cp apps/summary/input.c apps/summary/input.h build/
-cat lib/numbers.mend lib/text.mend apps/summary/summary.mend > build/summary.mend
-python3 compiler/anvil.py build build/summary.mend --with build/input.c
+python3 compiler/anvil.py build apps/summary/summary.mend --with apps/summary/input.c
 ./build/summary < my-table.csv
 ```
 

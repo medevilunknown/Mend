@@ -23,7 +23,6 @@ ROOT = HERE.parent.parent
 ANVIL = ROOT / 'compiler/anvil.py'
 RUNS = 11
 LINES = 500_000
-PARTS = ('lib/numbers.mend', 'lib/text.mend', 'apps/summary/summary.mend')
 
 
 def text():
@@ -38,9 +37,7 @@ def text():
 def build(tmp):
     """The programs that can be built here, as (name, compiler version, command)."""
     cc = os.environ.get('CC', 'cc')
-    source = tmp / 'summary.mend'
-    source.write_text(''.join((ROOT / part).read_text() for part in PARTS))
-    shutil.copy(HERE / 'input.h', tmp)
+    source = HERE / 'summary.mend'
     subprocess.run([sys.executable, str(ANVIL), 'build', str(source), '--with', str(HERE / 'input.c'),
                     '--cc', cc], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
     version = subprocess.check_output([cc, '--version'], text=True).splitlines()[0]

@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-The first two of the [four steps](#order-of-work) are done: `import` with a path in quotes, `pub`, and positions that name their file. The [specification](../SPEC.md#modules) has the rules. The library cannot be imported by its name yet. The [first three questions](#open-questions) are decided.
+The first three of the [four steps](#order-of-work) are done: `import`, `pub`, the library, and positions that name their file. The [specification](../SPEC.md#modules) has the rules. Functions that nobody calls are still in the generated C. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -59,7 +59,7 @@ fn skip_blanks(line: Text, start: i64) -> i64 { ... }
 - **In quotes:** a file of the program. The path starts at the folder of the file given to the compiler, ends in `.mend`, uses `/`, and has no `..`. C headers are already found from that folder. One file therefore has one path, wherever it is imported.
 - **Without quotes:** a file of the library that comes with the compiler. `text` is `lib/text.mend`. Nothing is downloaded and no other folder is searched. `--library FOLDER` names another folder, which Anvil's own tests need.
 
-A file is read once, however often it is imported. Files cannot import each other in a circle.
+A file is read once, however often it is imported. Files cannot import each other in a circle. A file of the library imports only from the library.
 
 ### What other files can see
 
@@ -79,7 +79,7 @@ Names in the generated C get the number of their file, as in `mend_1_size`. The 
 
 ### Messages
 
-Every position names its file. The example above becomes `summary.mend:74`. In JSON, an error or a note in another file than the first has a `file` of its own, because one run can find errors in several files, and an error can point to a declaration in another. A trap in an imported file prints `at text.mend:12:5`. In the first file it stays `at 12:5`.
+Every position names its file. The example above becomes `summary.mend:74`. In JSON, an error or a note in another file than the first has a `file` of its own, because one run can find errors in several files, and an error can point to a declaration in another. A trap in `rows.mend` prints `at rows.mend:12:5`, and one in the library `at text:12:5`, without `.mend`, because a program can have a `text.mend` too. In the first file it stays `at 12:5`.
 
 ### Effects at the boundary
 
@@ -92,7 +92,7 @@ The [roadmap](../ROADMAP.md) wants the effects of public functions written down.
 | E0100 | An import after a declaration | Move it to the top |
 | E0203 | An imported name is already used in this file | Write `as` and another name |
 | E0204 | An imported file has a `main` | Only the first file has one |
-| E0500 | The file does not exist, cannot be read, or its path is not allowed | The folder that was searched |
+| E0500 | The file does not exist, cannot be read, or its path is not allowed, also in the library | The folder that was searched |
 | E0501 | Files import each other in a circle | The whole circle, file by file |
 | E0502 | The file does not have this name | The nearest public name |
 | E0503 | The name is private to its file | Where it is declared, and `pub` |
@@ -131,5 +131,5 @@ Each step goes to Anvil first, in Python and Rust, with programs that must run a
 
 1. **Positions know their file.** *Done:* errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.
 2. **`import` with a path, and `pub`.** *Done:* programs of up to 1,500 files run, each error above has a test, and both compilers agree on them.
-3. **The library.** *Finished when* `apps/summary` and `apps/classify` build without `cat`, and their results are the same.
+3. **The library.** *Done:* `apps/summary` and `apps/classify` build without `cat`, and their tests expect the same results as before.
 4. **Functions that nobody calls are left out of the C.** *Finished when* importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.

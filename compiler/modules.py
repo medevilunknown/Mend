@@ -85,7 +85,7 @@ class _Resolver:
             places = {}
             for item in imports:
                 if item.path not in self.numbers:
-                    self.fail('E0500', item.path_span, f'cannot read {item.path} in the folder of {self.source.files[0].name}')
+                    self.fail('E0500', item.path_span, self.source.missing(item.path))
                 for name in item.names:
                     self.take(number, item.path, name, places)
         for item in self.program.structs + self.program.functions:

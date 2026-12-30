@@ -1,7 +1,7 @@
 // Functions for fractions, and small tools for lists and tables of them.
 //
-// Everything here is Mend, so every computer prints the same digits. There are no modules yet:
-// copy the functions that you need, together with those that they call.
+// Everything here is Mend, so every computer prints the same digits. A program takes what it
+// needs with an import, such as: import exp, sum from numbers
 
 // Stops the program if something that has to hold does not. Mend has no better way to say so yet.
 fn require(holds: bool) {
@@ -11,17 +11,17 @@ fn require(holds: bool) {
     let stop = one[index]
 }
 
-fn size(x: f64) -> f64 {
+pub fn size(x: f64) -> f64 {
     if x < 0.0 { return -x }
     return x
 }
 
-fn infinity() -> f64 { return 1.0 / 0.0 }
+pub fn infinity() -> f64 { return 1.0 / 0.0 }
 
-fn not_a_number() -> f64 { return 0.0 / 0.0 }
+pub fn not_a_number() -> f64 { return 0.0 / 0.0 }
 
 // 2 to the power of n, for n from -1022 to 1023, where it is exact.
-fn power_of_two(n: i64) -> f64 {
+pub fn power_of_two(n: i64) -> f64 {
     let mut left = n
     let mut factor = 2.0
     if n < 0 {
@@ -51,7 +51,7 @@ fn exp_near_zero(x: f64, rest: f64) -> f64 {
 }
 
 // e to the power of x.
-fn exp(x: f64) -> f64 {
+pub fn exp(x: f64) -> f64 {
     if x != x { return x }
     if x > 709.782712893384 { return infinity() }
     if x < -745.1332191019412 { return 0.0 }
@@ -68,7 +68,7 @@ fn exp(x: f64) -> f64 {
 }
 
 // The logarithm to the base e.
-fn ln(x: f64) -> f64 {
+pub fn ln(x: f64) -> f64 {
     if x < 0.0 { return not_a_number() }
     if x == 0.0 { return -infinity() }
     if x != x || x == infinity() { return x }
@@ -112,7 +112,7 @@ fn ln(x: f64) -> f64 {
 }
 
 // From -1 to 1, steepest at 0.
-fn tanh(x: f64) -> f64 {
+pub fn tanh(x: f64) -> f64 {
     if size(x) < 0.35 {
         // Near 0, 1 - 2 / (...) would lose digits. This is e^(2 * x) - 1, from e^x - 1.
         let t = exp_near_zero(x, 0.0)
@@ -125,7 +125,7 @@ fn tanh(x: f64) -> f64 {
 
 // The sum. What each step rounds away is kept and added at the end (Neumaier's method).
 @deny(alloc, copy)
-fn sum(list: [f64]) -> f64 {
+pub fn sum(list: [f64]) -> f64 {
     let mut total = 0.0
     let mut lost = 0.0
     let mut i = 0
@@ -145,7 +145,7 @@ fn sum(list: [f64]) -> f64 {
 }
 
 @deny(alloc, copy)
-fn dot(a: [f64], b: [f64]) -> f64 {
+pub fn dot(a: [f64], b: [f64]) -> f64 {
     require(a.len == b.len)
     let mut total = 0.0
     let mut i = 0
@@ -157,7 +157,7 @@ fn dot(a: [f64], b: [f64]) -> f64 {
 }
 
 @deny(alloc, copy)
-fn largest(list: [f64]) -> f64 {
+pub fn largest(list: [f64]) -> f64 {
     let mut found = list[0]
     let mut i = 1
     while i < list.len {
@@ -169,7 +169,7 @@ fn largest(list: [f64]) -> f64 {
 
 // Turns scores into chances that add up to 1. Large scores are fine, because only differences count.
 @deny(alloc, copy)
-fn softmax(mut scores: [f64]) {
+pub fn softmax(mut scores: [f64]) {
     let most = largest(scores)
     let mut i = 0
     while i < scores.len {
@@ -187,7 +187,7 @@ fn softmax(mut scores: [f64]) {
 // How surprising it is that the right answer is number wanted: -ln of its chance after softmax.
 // It is found from the scores, so it is right even if the chance is too small for an f64.
 @deny(alloc, copy)
-fn loss(scores: [f64], wanted: i64) -> f64 {
+pub fn loss(scores: [f64], wanted: i64) -> f64 {
     let most = largest(scores)
     let mut total = 0.0
     let mut i = 0
@@ -199,14 +199,14 @@ fn loss(scores: [f64], wanted: i64) -> f64 {
 }
 
 // A table of numbers. The value in a row and a column is values[row * columns + column].
-struct Matrix { values: [f64], rows: i64, columns: i64 }
+pub struct Matrix { values: [f64], rows: i64, columns: i64 }
 
-fn matrix(rows: i64, columns: i64) -> Matrix {
+pub fn matrix(rows: i64, columns: i64) -> Matrix {
     require(rows >= 0 && columns >= 0)
     return Matrix(values: new [rows * columns of 0.0], rows: rows, columns: columns)
 }
 
-fn transposed(a: Matrix) -> Matrix {
+pub fn transposed(a: Matrix) -> Matrix {
     let mut out = matrix(a.columns, a.rows)
     let mut row = 0
     while row < a.rows {
@@ -222,7 +222,7 @@ fn transposed(a: Matrix) -> Matrix {
 
 // Writes a * b to out, which must have the right size. Allocates nothing.
 @deny(alloc, copy)
-fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
+pub fn multiply(a: Matrix, b: Matrix, mut out: Matrix) {
     require(a.columns == b.rows && out.rows == a.rows && out.columns == b.columns)
     let mut i = 0
     while i < out.values.len {

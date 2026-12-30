@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 44](https://github.com/medevilunknown/ANVIL/pull/44)
+
+- `import exp, sum from numbers` takes functions from [the library](https://github.com/medevilunknown/Mend/tree/main/lib) that comes with Mend. It works in the [playground](/playground/) too
+
 **Anvil** · [pull request 43](https://github.com/medevilunknown/ANVIL/pull/43)
 
 - A program can have [several files](/mend/docs/#modules). `import read_row from "rows.mend"` takes a function or structure that the other file marks with `pub`. Everything else stays private to its file. `import` and `pub` can no longer be used as names

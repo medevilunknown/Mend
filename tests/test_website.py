@@ -143,13 +143,28 @@ class Website(unittest.TestCase):
 
     def test_playground_says_that_it_has_one_file(self):
         execute = self.playground()
-        note = 'The playground has only one file, so it cannot import others. Use anvil run'
+        note = 'The playground has only one file, so it can import only the library. Use anvil run'
         for view in ('output', 'map', 'c'):
             shown, failed, said, _ = execute('import half from "lib/half.mend"\nfn main() { print(half(9)) }', view)
             self.assertEqual((failed, said), (True, note))
             self.assertIn('playground.mend:1:18: error[E0500]', shown)
         # A path that is wrong everywhere is an ordinary error.
         self.assertEqual(execute('import half from "../half.mend" fn main() { }', 'output')[2], 'Rejected by the compiler')
+
+    def test_playground_has_the_library(self):
+        execute = self.playground()
+        data = json.loads((BLOG / 'assets/anvil.json').read_text(encoding='utf8'))
+        self.assertEqual(data['library'], {p.name: p.read_text(encoding='utf8') for p in (ROOT / 'lib').glob('*.mend')})
+        text = 'import sum from numbers\n@deny(arithmetic)\nfn total(a: [f64]) -> f64 { return sum(a) }\nfn main() { print(total([1.5, 2.0])) print(sum([7.0 / 2.0])) }\n'
+        shown, failed, note, _ = execute(text.replace('@deny(arithmetic)', '@deny(alloc)'), 'output')
+        self.assertEqual((shown, failed), ('3.5\n3.5\n', False), note)
+        # The map leaves out what the program does not reach, and points to the import for the rest.
+        graph = json.loads(execute(text, 'map')[3])
+        self.assertEqual([f['name'] for f in graph['functions']], ['total', 'main', 'size of numbers', 'sum of numbers'])
+        self.assertEqual([call['callee'] for call in graph['functions'][0]['calls']], ['sum of numbers'])
+        self.assertEqual([(f['line'], f['column']) for f in graph['functions']], [(3, 4), (4, 4), (1, 1), (1, 1)])
+        self.assertNotIn('@1', json.dumps(graph))
+        self.assertEqual(execute('import a from gone fn main() { }', 'output')[2], 'Rejected by the compiler')
 
     def test_playground_rejects_a_broken_promise_until_it_is_fixed(self):
         execute = self.playground()

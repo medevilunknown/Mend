@@ -64,9 +64,9 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 | Functions, recursion, `if`, `while`, `return` | Enumerations |
 | `let` for fixed values, `let mut` for changing ones | Lists, trees, and references that can be kept |
 | [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
-| `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | Packages, a standard library |
+| `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | A complete standard library |
 | Overflow, division by zero, an index outside an array and endless recursion stop the program and say where | Calls to languages other than C |
-| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub` | Importing the library by its name |
+| [Programs of several files](docs/SPEC.md#modules) with `import` and `pub`, and a [small library](lib) | Packages |
 | `@deny` for printing, checked arithmetic, recursion, hidden copies and allocation | Contracts about waiting |
 | [Calls to C](docs/SPEC.md#calling-c) with numbers and arrays of numbers, compared with the header. Experimental | Text and structures as arguments of C functions |
 | Native executables on macOS and Linux | Windows support, a language server |
@@ -99,7 +99,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/8b678f9c14bdd9abed5603a2634805465375772407477b0769612616e093a8be) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/32a7e21f6ba030325cdc55e2747e41914a452a5e060fe54e80d7d27a158fd173) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

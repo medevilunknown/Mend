@@ -57,7 +57,7 @@ function start() {
     fail(loaded ? 'The compiler crashed. Try a smaller program, or run it on your computer.'
       : 'The compiler could not be loaded. Check your connection and press Run again.');
   };
-  worker.postMessage({ compiler: data.compiler, driver: data.driver });
+  worker.postMessage({ compiler: data.compiler, library: data.library, driver: data.driver });
 }
 
 function stop() {

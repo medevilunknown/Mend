@@ -59,7 +59,7 @@ class Diagnostic(ValueError):
 
 
 class File(NamedTuple):
-    name: str    # from the folder of the first file, as in an import
+    name: str    # as in an import: a path from the folder of the first file, or a name in the library
     path: str    # for the terminal and for tools, which can open it
     start: int   # offset of its first character
     before: int  # lines in the files before it
@@ -71,22 +71,35 @@ class Source:
     Offsets count through all files, so a span is enough to know the file. The first file has the main function.
     """
 
-    def __init__(self, name, data, read=None):
-        """read gives the bytes of a file that is imported, or None. Without it, only files that were added can be."""
-        self.name, self.read = name, read
+    def __init__(self, name, data, read=None, library=None):
+        """read gives the bytes of a file, from its folder and its path there, or None. library is a folder.
+
+        Without read, only files that were added can be imported.
+        """
+        self.name, self.read, self.library = name, read, library
         self.text, self.files, self.lines, self.starts = '', [], [], []
         self.add(Path(name).name, data, name)
 
     @classmethod
-    def open(cls, path):
-        """A program on disk. Other files are found from the folder of the first one."""
-        return cls(str(path), path.read_bytes(), lambda name: _read(path.parent, name))
+    def open(cls, path, library=None):
+        """A program on disk. Its other files are found from the folder of the first one."""
+        return cls(str(path), path.read_bytes(), _read, library)
 
     def request(self, name):
         """Add an imported file, unless it is here already or cannot be read."""
-        data = self.read(name) if self.read and all(file.name != name for file in self.files) else None
-        if data is not None:
-            self.add(name, data, str(Path(self.name).parent / name))
+        folder, path = (self.library, name + '.mend') if in_library(name) else (Path(self.name).parent, name)
+        if self.read and folder is not None and all(file.name != name for file in self.files):
+            data = self.read(folder, path)
+            if data is not None:
+                self.add(name, data, str(Path(folder) / path))
+
+    def missing(self, name):
+        """Why an imported file is not here."""
+        if not in_library(name):
+            return f'cannot read {name} in the folder of {self.files[0].name}'
+        if self.library is None:
+            return f'cannot import {name}, because there is no library'
+        return f'cannot read {name}.mend in the library folder {self.library}, choose another one with --library'
 
     def add(self, name, data, path=None):
         """Put a file behind the others."""
@@ -174,8 +187,14 @@ class Source:
                 f'{" " * (len(gutter) - 2)}| {pad}{"^" * width}')
 
 
+def in_library(name):
+    """Whether an import means a file of the library. The paths of all others end in .mend."""
+    return not name.endswith('.mend')
+
+
 def _read(folder, name):
     """The bytes of a file, or None. Letters have to match exactly, also on systems that ignore their case."""
+    folder = Path(folder)
     try:
         for part in name.split('/'):
             if part not in os.listdir(folder):

@@ -3,9 +3,7 @@
 A small neural network learns in which of three rings around the centre a point lies. It has 12 units with `tanh`, 75 weights, and uses `softmax` and the tables from [`lib/numbers.mend`](../../lib).
 
 ```sh
-mkdir -p build
-cat lib/numbers.mend apps/classify/classify.mend > build/classify.mend
-python3 compiler/anvil.py run build/classify.mend
+python3 compiler/anvil.py run apps/classify/classify.mend
 ```
 
 Run this from the main folder of the repository. It takes about half a second after compiling.
