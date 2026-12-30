@@ -19,16 +19,16 @@
 <main id="content" class="document">
 <h1 id="rfc-0008-modules">RFC 0008 · Modules</h1>
 <p>Status: Draft · Date: 2026-12-30</p>
-<p>The first of the <a href="#order-of-work">four steps</a> is done: positions can name their file. There is no <code>import</code> yet. The <a href="#open-questions">first three questions</a> are decided.</p>
+<p>The first two of the <a href="#order-of-work">four steps</a> are done: <code>import</code> with a path in quotes, <code>pub</code>, and positions that name their file. The <a href="/mend/docs/#modules">specification</a> has the rules. The library cannot be imported by its name yet. The <a href="#open-questions">first three questions</a> are decided.</p>
 <h2 id="problem">Problem</h2>
-<p>A Mend program is one file. The library exists, but a program can only use it by being glued to it:</p>
+<p>When this was written, a Mend program was one file. The library exists, but a program can only use it by being glued to it:</p>
 <pre tabindex="0" data-language="sh"><code>cat lib/numbers.mend lib/text.mend apps/summary/summary.mend &gt; build/summary.mend</code></pre>
 <p>This has four costs, all seen in <a href="https://github.com/medevilunknown/Mend/blob/main/apps/summary"><code>apps/summary</code></a>:</p>
 <ul><li><strong>Errors point at the wrong place.</strong> A misspelled field in line 74 of <code>summary.mend</code> is reported as <code>glued.mend:793</code>, because 719 lines of library come first.</li><li><strong>Order and dependencies are kept by hand.</strong> <code>text.mend</code> uses three functions of <code>numbers.mend</code>. Only its README says so.</li><li><strong>Names collide.</strong> The two library files take 45 names, among them <code>size</code>, <code>sum</code>, <code>loss</code> and <code>Text</code>. <a href="https://github.com/medevilunknown/Mend/blob/main/apps/sort"><code>apps/sort</code></a> has its own <code>Text</code> and <code>smaller</code>, so it cannot use the library as it is.</li><li><strong>Nothing is internal.</strong> <code>summary.mend</code> uses 10 of the 45. The others include helpers such as <code>drop_zeros</code> and <code>exp_near_zero</code>, and any program can start to depend on them.</li></ul>
 <h2 id="proposal">Proposal</h2>
 <p>Each file is a module. A file says which names it takes from other files, and which of its own names others may take.</p>
-<pre tabindex="0" data-language="mend"><code>import Text, empty_text, add_byte from text
-import read_row from <i class="text">"rows.mend"</i>
+<pre tabindex="0" data-language="mend"><code><i class="key">import</i> Text, empty_text, add_byte from text
+<i class="key">import</i> read_row from <i class="text">"rows.mend"</i>
 
 <i class="key">fn</i> main() {
     <i class="key">let</i> <i class="key">mut</i> line = empty_text()
@@ -37,11 +37,11 @@ import read_row from <i class="text">"rows.mend"</i>
     <i class="key">print</i>(row.amount)
 }</code></pre>
 <p>In <code>rows.mend</code>:</p>
-<pre tabindex="0" data-language="mend"><code>import Text from text
+<pre tabindex="0" data-language="mend"><code><i class="key">import</i> Text from text
 
-pub <i class="key">struct</i> Row { name: Text, amount: <i class="type">f64</i> }
+<i class="key">pub</i> <i class="key">struct</i> Row { name: Text, amount: <i class="type">f64</i> }
 
-pub <i class="key">fn</i> read_row(line: Text) -&gt; Row { ... }
+<i class="key">pub</i> <i class="key">fn</i> read_row(line: Text) -&gt; Row { ... }
 
 <i class="key">fn</i> skip_blanks(line: Text, start: <i class="type">i64</i>) -&gt; <i class="type">i64</i> { ... }</code></pre>
 <h3 id="imports">Imports</h3>
@@ -70,7 +70,7 @@ pub <i class="key">fn</i> read_row(line: Text) -&gt; Row { ... }
 <ol><li><strong>How is an imported function called?</strong> Suggested: by its own name, <code>add_byte(...)</code>, with the names listed at the top. The other choice is <code>text.add_byte(...)</code>.</li><li><strong>What can other files see?</strong> Suggested: only what is marked <code>pub</code>. The other choice is everything.</li><li><strong>How is the library told apart from the program's own files?</strong> Suggested: a library name has no quotes, a path has them.</li><li><strong>Can a public structure hide its fields?</strong> Suggested: not yet. A <code>Text</code> whose <code>used</code> is changed from outside can end up wrong, but it cannot touch memory that is not its own, because every index is checked. Hiding needs functions for reading, and a second real library should show which.</li><li><strong>Is an unused import an error?</strong> Suggested: no. Mend has no warnings, and an error would stop a program while it is being changed.</li></ol>
 <h2 id="order-of-work">Order of work</h2>
 <p>Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.</p>
-<ol><li><strong>Positions know their file.</strong> <em>Done:</em> errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.</li><li><strong><code>import</code> with a path, and <code>pub</code>.</strong> <em>Finished when</em> a program of three files runs, each error above has a test, and both compilers agree.</li><li><strong>The library.</strong> <em>Finished when</em> <code>apps/summary</code> and <code>apps/classify</code> build without <code>cat</code>, and their results are the same.</li><li><strong>Functions that nobody calls are left out of the C.</strong> <em>Finished when</em> importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.</li></ol>
+<ol><li><strong>Positions know their file.</strong> <em>Done:</em> errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.</li><li><strong><code>import</code> with a path, and <code>pub</code>.</strong> <em>Done:</em> programs of up to 1,500 files run, each error above has a test, and both compilers agree on them.</li><li><strong>The library.</strong> <em>Finished when</em> <code>apps/summary</code> and <code>apps/classify</code> build without <code>cat</code>, and their results are the same.</li><li><strong>Functions that nobody calls are left out of the C.</strong> <em>Finished when</em> importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.</li></ol>
 <p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0008-modules.md">Edit this page on GitHub</a></p>
 </main>
 <footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>

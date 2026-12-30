@@ -20,6 +20,17 @@
         {"name": "comment.line.double-slash.mend", "match": "//.*$"}
       ]
     },
+    {
+      "begin": "\\bimport\\b", "end": "\\bfrom\\b(?=\\s*\")|(?=\"|@|\\b(?:fn|struct|pub|import|let)\\b)",
+      "beginCaptures": {"0": {"name": "keyword.control.import.mend"}},
+      "endCaptures": {"0": {"name": "keyword.control.from.mend"}},
+      "patterns": [
+        {"name": "keyword.control.as.mend", "match": "\\bas\\b(?=\\s+[A-Za-z_])"},
+        {"name": "entity.name.type.mend", "match": "\\b[A-Z][A-Za-z_0-9]*\\b"},
+        {"name": "entity.name.function.mend", "match": "\\b[A-Za-z_][A-Za-z_0-9]*\\b"},
+        {"name": "comment.line.double-slash.mend", "match": "//.*$"}
+      ]
+    },
     {"name": "keyword.declaration.extern.mend", "match": "\\bextern\\b(?=\\s*\")"},
     {
       "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z_0-9]*)",
@@ -49,7 +60,7 @@
     {"name": "keyword.control.mend", "match": "\\b(if|else|while|return)\\b"},
     {"name": "keyword.other.of.mend", "match": "\\bof\\b(?=\\s+[\\w\"\\[(!-])"},
     {"name": "keyword.operator.new.mend", "match": "\\b(new|move)\\b"},
-    {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct)\\b"},
+    {"name": "keyword.declaration.mend", "match": "\\b(fn|let|mut|struct|pub|import)\\b"},
     {"name": "support.type.mend", "match": "\\b(i64|f64|u8)(?=\\()"},
     {"name": "support.function.builtin.mend", "match": "\\b(print|sqrt(?=\\())\\b"},
     {"name": "constant.language.boolean.mend", "match": "\\b(true|false)\\b"},

@@ -102,7 +102,7 @@ def execute(args):
     if args.file.suffix != '.mend':
         raise ValueError(f'{args.file}: expected a .mend file')
     check_options(args)
-    tree = parsing.parse(Source(str(args.file), args.file.read_bytes()))
+    tree = parsing.parse(Source.open(args.file))
     if args.action == 'emit-ast':
         print(json.dumps(syntax.to_json(tree)))
         return 0

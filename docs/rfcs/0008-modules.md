@@ -2,11 +2,11 @@
 
 Status: Draft · Date: 2026-12-30
 
-The first of the [four steps](#order-of-work) is done: positions can name their file. There is no `import` yet. The [first three questions](#open-questions) are decided.
+The first two of the [four steps](#order-of-work) are done: `import` with a path in quotes, `pub`, and positions that name their file. The [specification](../SPEC.md#modules) has the rules. The library cannot be imported by its name yet. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
-A Mend program is one file. The library exists, but a program can only use it by being glued to it:
+When this was written, a Mend program was one file. The library exists, but a program can only use it by being glued to it:
 
 ```sh
 cat lib/numbers.mend lib/text.mend apps/summary/summary.mend > build/summary.mend
@@ -130,6 +130,6 @@ The first three decide how every program looks. They were decided on 30 December
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
 1. **Positions know their file.** *Done:* errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.
-2. **`import` with a path, and `pub`.** *Finished when* a program of three files runs, each error above has a test, and both compilers agree.
+2. **`import` with a path, and `pub`.** *Done:* programs of up to 1,500 files run, each error above has a test, and both compilers agree on them.
 3. **The library.** *Finished when* `apps/summary` and `apps/classify` build without `cat`, and their results are the same.
 4. **Functions that nobody calls are left out of the C.** *Finished when* importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.

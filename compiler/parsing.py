@@ -24,9 +24,16 @@ _HEADER = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_+.-]*(/[A-Za-z0-9_][A-Za-z0-9_+.-]
 
 
 def parse(source):
-    """The declarations of all files, as one program."""
-    program, *others = [Parser(source, number).program() for number in range(len(source.files))]
+    """The declarations of all files, as one program. Files that are imported are added to the source."""
+    programs = []
+    while len(programs) < len(source.files):
+        programs.append(Parser(source, len(programs)).program())
+        for item in programs[-1].imports:
+            source.request(item.path)
+    program, *others = programs
     for other in others:
+        program.imports += other.imports
+        program.references += other.references
         program.externs += other.externs
         program.structs += other.structs
         program.functions += other.functions
@@ -49,6 +56,12 @@ class Parser:
         self.at = 0
         self.token = self.tokens[0]
         self.nesting = 0
+        self.references = []
+
+    def refer(self, node):
+        """Remember a node with the name of a type, a function or a structure."""
+        self.references.append(node)
+        return node
 
     def fail(self, message, span=None, code='E0100'):
         raise Diagnostic(self.source, code, span or self.token.span, message)
@@ -80,12 +93,22 @@ class Parser:
         self.fail(f'nesting exceeds {MAX_DEPTH} levels', span, 'E0101')
 
     def program(self):
-        externs, structs, functions = [], [], []
+        imports, externs, structs, functions = [], [], [], []
         while self.token.kind != 'end':
-            if self.token.kind == 'struct':
-                structs.append(self.struct())
+            if self.token.kind == 'import':
+                if externs or structs or functions:
+                    self.fail('imports stand at the top of a file')
+                imports.append(self.imported())
+            elif self.token.kind == 'struct':
+                structs.append(self.struct(self.token, False))
             elif self.token.kind == 'fn':
                 functions.append(self.function(self.token, []))
+            elif self.token.kind == 'pub':
+                start = self.token
+                if self.tokens[self.at + 1].kind == 'struct':
+                    structs.append(self.struct(start, True))
+                else:
+                    functions.append(self.function(start, []))
             elif self.at_word('extern'):
                 externs.append(self.extern(self.token, []))
             elif self.token.kind == '@':
@@ -99,6 +122,8 @@ class Parser:
                     assume = self.effects(claims=True)
                     if self.token.kind == 'fn':
                         self.fail('a Mend function is checked, so it takes @deny instead of @assume')
+                    if self.token.kind == 'pub':
+                        self.fail('a C function is private to its file, write a pub fn that calls it')
                     if not self.at_word('extern'):
                         self.fail('expected extern')
                     externs.append(self.extern(start, assume))
@@ -106,7 +131,23 @@ class Parser:
                     self.fail('expected deny or assume after @')
             else:
                 self.fail('expected fn, struct or extern')
-        return ast.Program(Span(self.start, self.token.span.end), externs, structs, functions, self.source)
+        return ast.Program(Span(self.start, self.token.span.end), imports, externs, structs, functions, self.source, self.references)
+
+    def imported(self):
+        start, names = self.advance(), []
+        while not names or self.accept(','):
+            name = self.expect('name')
+            alias = self.expect('name') if self.at_word('as') and self.advance() else None
+            names.append(ast.Imported(_span(name, alias or name), name.value, name.span, alias and alias.value, alias and alias.span))
+        if not self.at_word('from'):
+            self.fail('expected from and the path of a file')
+        self.advance()
+        if self.token.kind != 'string':
+            self.fail('expected the path of a file in quotes')
+        path = self.advance()
+        if not _HEADER.fullmatch(path.value) or not path.value.endswith('.mend'):
+            self.fail('a file to import is a relative path such as rows.mend, without ..', path.span, 'E0500')
+        return ast.Import(_span(start, path), names, path.value, path.span)
 
     def at_word(self, word):
         """Whether a word follows that is special only here, and a name everywhere else."""
@@ -130,14 +171,16 @@ class Parser:
         end = self.expect(')')
         return name, params, end, self.type() if self.accept('->') else None
 
-    def struct(self):
-        start = self.expect('struct')
+    def struct(self, start, public):
+        if public:
+            self.expect('pub')
+        self.expect('struct')
         name = self.expect('name')
         self.expect('{')
         if self.token.kind == '}':
             self.fail('a structure needs at least one field')
         fields = self.declarations('}')
-        return ast.Struct(_span(start, self.expect('}')), name.value, name.span, fields)
+        return ast.Struct(_span(start, self.expect('}')), public, name.value, name.span, fields)
 
     def declarations(self, end):
         """Names with their types, up to a closing token."""
@@ -154,10 +197,15 @@ class Parser:
         return found
 
     def function(self, start, deny):
+        public = self.accept('pub') is not None
+        if public and self.token.kind == '@':
+            self.fail('write pub after the contract, right before fn')
+        if public and self.at_word('extern'):
+            self.fail('a C function is private to its file, write a pub fn that calls it')
         self.expect('fn')
         name, params, _, result = self.signature()
         body = self.block()
-        return ast.Function(_span(start, body), deny, name.value, name.span, params, result, body)
+        return ast.Function(_span(start, body), deny, public, name.value, name.span, params, result, body)
 
     def effects(self, claims=False):
         """The effects after deny, or after assume, where each has a no in front."""
@@ -180,7 +228,7 @@ class Parser:
         start = self.token
         if not self.accept('['):
             token = self.expect('name')
-            return ast.Type(token.span, token.value)
+            return self.refer(ast.Type(token.span, token.value))
         self.enter()
         after = self.tokens[self.at + 1] if self.token.kind == 'name' else self.token
         if self.token.kind not in ('int', 'name', '[') or 'of' in (self.token.value, after.value):
@@ -434,4 +482,4 @@ class Parser:
         if depth >= MAX_DEPTH:
             self.too_deep(name.span)
         self.call_depth = depth + 1
-        return (ast.Make if named else ast.Call)(_span(name, end), name.value, name.span, args)
+        return self.refer((ast.Make if named else ast.Call)(_span(name, end), name.value, name.span, args))

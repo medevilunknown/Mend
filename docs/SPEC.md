@@ -11,18 +11,20 @@ A source file is UTF-8 and ends in `.mend`. Spaces, tabs, carriage returns and l
 An identifier starts with an ASCII letter or underscore and continues with ASCII letters, digits and underscores. These words are reserved:
 
 ```text
-fn let mut print if else while return true false struct new move
+fn let mut print if else while return true false struct new move import pub
 ```
 
-`i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. The same goes for `sqrt`, the [square root](#fractions). `deny` and the names of effects are special only in a [contract](#contracts), and `of` only after the length of an [array](#arrays).
+`i64`, `f64`, `u8`, `bool` and `str` are type names where a type is expected. They can also name bindings. `u8(...)`, `f64(...)` and `i64(...)` are conversions of [bytes](#bytes) and [fractions](#fractions), so no function can have these names. The same goes for `sqrt`, the [square root](#fractions). `deny` and the names of effects are special only in a [contract](#contracts), `of` only after the length of an [array](#arrays), and `from` and `as` only in an [import](#modules).
 
 ## Grammar
 
 ```text
-program    = ( foreign | structure | function )*
+program    = { import } ( foreign | structure | function )*
+import     = "import" imported { "," imported } "from" string
+imported   = name [ "as" name ]
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
-structure  = "struct" name "{" param { "," param } [ "," ] "}"
-function   = [ contract ] signature block
+structure  = [ "pub" ] "struct" name "{" param { "," param } [ "," ] "}"
+function   = [ contract ] [ "pub" ] signature block
 signature  = "fn" name "(" [ marked { "," marked } [ "," ] ] ")" [ "->" type ]
 marked     = [ "mut" | "move" ] param
 contract   = "@" "deny" "(" name { "," name } [ "," ] ")"
@@ -331,7 +333,7 @@ A binding is visible from the end of its `let` to the end of its block. A name c
 
 ## Functions
 
-A program has one `main`, with no parameters and no result. Functions can be called before they are defined and can be recursive. Names are unique.
+A program has one `main`, with no parameters and no result. Functions can be called before they are defined and can be recursive. In one [file](#modules), no two functions or structures have the same name.
 
 A function with a result type must return on every path. The check looks at structure: a block returns if its last statement is a `return`, or an `if` whose two branches both return. A `while` never counts. A statement after one that always returns is an error.
 
@@ -362,6 +364,47 @@ If a call lends a variable or gives it away with [`move`](#memory-and-owners), n
 Arguments are still evaluated from left to right. A number that was read before a change keeps its value: `a[0] + bump(mut a)` uses the old `a[0]`.
 
 Lending has no effect of its own in a [contract](#contracts).
+
+## Modules
+
+A program can have several files. Each one lists the functions and structures that it takes from others:
+
+```rust
+import read_row, Row as Line from "lib/rows.mend"
+
+fn show(line: Line) {
+    print(line.amount)
+}
+
+fn main() {
+    show(read_row(3))
+}
+```
+
+`lib/rows.mend` marks what others may use with `pub`:
+
+```rust
+pub struct Row { amount: i64 }
+
+pub fn read_row(n: i64) -> Row {
+    return Row(amount: twice(n))
+}
+
+fn twice(n: i64) -> i64 {
+    return 2 * n
+}
+```
+
+- Imports stand before everything else in a file. An imported name is used like one that the file declares. `as` gives it another name in this file, and is needed if the name is already used there. An import that nothing uses is allowed.
+- The path is in quotes and ends in `.mend`. It starts at the folder of the file given to the compiler, in every file of the program, uses `/` and has no `..`. Upper and lower case count, also on systems that ignore them.
+- Without `pub`, a function or structure is private to its file. The fields of a public structure are visible wherever a value of it is. A public function or structure cannot mention a private structure of its file. C functions are always private, so a `pub fn` has to call them for others.
+- An import is not passed on: another file cannot take from this one what this one imported.
+- A file is read once, however many files import it. Files cannot import each other in a circle.
+- `main` belongs to the file given to the compiler, and no other file has a function with that name.
+
+Two files can use one name for different things. All files are compiled together as one program, so [contracts](#contracts) hold across files. In a function with a contract, `pub` follows the contract: `@deny(io) pub fn`.
+
+There is no import without quotes yet, so the [library](../lib) needs a path like any other file.
 
 ## Contracts
 
@@ -423,7 +466,7 @@ fn main() {
 }
 ```
 
-This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures. The header is a relative path without `..`. Parameters are `i64`, `f64`, `u8`, `bool` or arrays of numbers, and results are `i64`, `f64`, `u8` or `bool`. `main` cannot be a C function.
+This prints `7`. The function is then called like any other, and its name must differ from all other functions and structures in the file. It is private to that file. The header is a relative path without `..`, from the folder of the file given to the compiler. Parameters are `i64`, `f64`, `u8`, `bool` or arrays of numbers, and results are `i64`, `f64`, `u8` or `bool`. `main` cannot be a C function.
 
 A program is rejected when it is built if the header does not have the function, or if the types do not fit:
 
@@ -475,7 +518,7 @@ These stop the program with a **trap**:
 | A call when too little stack is left | `too many nested calls` |
 | A call, or the start of `main`, when too little stack is left for the arrays and structures | `arrays do not fit on the stack` |
 
-A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. Arithmetic, index and conversion traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
+A trap keeps output already printed, writes `trap: REASON at LINE:COLUMN` to standard error and exits with status 101. In an [imported file](#modules) the position starts with its path, as in `at lib/rows.mend:3:5`. Arithmetic, index and conversion traps are the same in every build. How deep calls can nest and how large arrays and structures can be depends on the system, the C compiler and its settings.
 
 `print` writes a value and a line feed to standard output. If writing fails, the program exits with status 1. Otherwise the program exits with status 0 when `main` returns.
 
@@ -502,8 +545,8 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0200 | Unknown binding |
 | E0201 | Duplicate binding or field |
 | E0202 | Unknown function or structure |
-| E0203 | Duplicate function or structure, or a name that belongs to a built-in type or function |
-| E0204 | Missing or invalid `main` |
+| E0203 | Duplicate function or structure, an imported name that is already used, or a name that belongs to a built-in type or function |
+| E0204 | Missing or invalid `main`, or one in an imported file |
 | E0205 | Unknown type |
 | E0206 | Unknown or repeated effect in `@deny` or `@assume` |
 | E0207 | Unknown field |
@@ -525,9 +568,14 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0314 | Something is given away that cannot be |
 | E0400 | A function can reach an effect it denies |
 | E0401 | A function denies an effect and can reach a C function without a claim about it |
+| E0500 | A file to import cannot be read, or its path is not allowed |
+| E0501 | Files import each other in a circle |
+| E0502 | The file does not declare the imported name |
+| E0503 | The imported name is private to its file |
+| E0504 | A public function or structure mentions a private structure |
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, modules, imports, visibility, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, enumerations, pattern matching, methods, slices, comparing, joining and building strings, closures, generics, traits, imports of a library by its name, packages, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

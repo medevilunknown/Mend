@@ -2,7 +2,7 @@
 
 [`numbers.mend`](numbers.mend) has the functions that a program with fractions usually needs. They are written in Mend and use only `+`, `-`, `*` and `/`, which, like `sqrt(x)` in the language itself, give the same result on every computer. So these functions do too.
 
-Mend has no modules yet. Put the file in front of your program:
+The functions cannot be imported yet, because nothing here is marked `pub`. That is the next step of [RFC 0008](../docs/rfcs/0008-modules.md). Until then, put the file in front of your program:
 
 ```sh
 mkdir -p build
