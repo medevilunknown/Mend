@@ -16,7 +16,8 @@ from .parsing import MAX_DEPTH
 # Functions of the compiler with one value: its type, and that of the result.
 BUILT_IN = {SQUARE_ROOT: ('f64', 'f64'), modules.STOP: ('u8', UNIT)}
 # Those with other parameters: the type of each and what is written before it, and the type of the result.
-SYSTEM = {**{name: ((), FILE) for name in modules.STANDARD},
+SYSTEM = {**{name: ((), FILE) for name in modules.STANDARD}, **{name: ((('[u8]', ''),), FILE) for name in modules.OPENING},
+          modules.IS_OPEN: (((FILE, ''),), 'bool'), modules.PROBLEM: (((FILE, ''),), 'str'),
           modules.READ: (((FILE, 'mut'), ('[u8]', 'mut'), ('i64', '')), 'i64'),
           modules.WRITE: (((FILE, 'mut'), ('[u8]', ''), ('i64', ''), ('i64', '')), UNIT)}
 
@@ -671,7 +672,7 @@ class Checker:
 
     def made(self, node):
         """Report that a program makes a File itself."""
-        self.fail('E0301', node.name_span, f'a File comes from {", ".join(map(modules.plain, modules.STANDARD[:-1]))} or {modules.plain(modules.STANDARD[-1])}')
+        self.fail('E0301', node.name_span, 'a File comes from open, create, input, output or errors')
         return FILE
 
     def alone(self, args):

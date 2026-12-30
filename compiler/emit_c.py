@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from . import modules, ranges
 from .ir import FRACTIONS
-from .layout import FILE, MOST_READ, any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
+from .layout import FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, UNKNOWN_PROBLEM, any_length, element_of, hexadecimal, in_place, innermost, is_composite, measure, measure_struct, owned_by, owned_parts, split_array, target
 
 TYPES = {'i64': 'int64_t', 'f64': 'double', 'u8': 'uint8_t', 'bool': 'bool', 'str': 'anvil_str', FILE: 'anvil_stream'}
 # What standard input, output and error are open for, by number: 1 to read, 2 to write.
@@ -97,7 +97,7 @@ GIVEN = {('i64', True): 'i64_given_to_a_C_bool', ('u8', True): 'u8_given_to_a_C_
          ('f64', False): 'fractions_given_to_a_C_bool', ('bool', True): 'bool_given'}
 # The claims that --test-claims can test, in the order of the parameters of anvil_enter.
 TESTED = ('io', 'alloc')
-# For --test-claims. glibc shows the functions of POSIX only if asked.
+# For --test-claims, and for programs that open files. glibc shows the functions of POSIX only if asked.
 POSIX = '''\
 #ifndef _DEFAULT_SOURCE
 #define _DEFAULT_SOURCE
@@ -234,6 +234,9 @@ static _Noreturn void anvil_trap(const char *reason, int line, int column) {
   fprintf(stderr, "trap: %s at %d:%d\\n", reason, line, column);
   exit(101);
 }'''
+
+# What errno means for opening a file.
+CASES = '\n'.join(f'      case {name}: return (anvil_stream){{{number}, 0}};' for name, number in REASONS.items())
 
 # If the program reads or writes files.
 SYSTEM = '''\
@@ -514,11 +517,59 @@ static void anvil_print_bool(bool value) {
 static void anvil_print_str(anvil_str value) {
   if (fwrite(value.data, 1, value.size, stdout) != value.size || putchar('\\n') < 0) exit(1);
 }''',
+    'open_file': f'''\
+#include <fcntl.h>
+#include <sys/stat.h>
+/* If it fails, the number says why. The first three numbers stay free, because they are the standard files. */
+static anvil_stream anvil_open_file(anvil_any_uint8_t path, bool create) {{
+  char name[{LONGEST_PATH}];
+  if (path.size >= {LONGEST_PATH} || memchr(path.item, 0, (size_t)path.size)) return (anvil_stream){{{NO_NAME}, 0}};
+  memcpy(name, path.item, (size_t)path.size);
+  name[path.size] = 0;
+  int number;
+  do number = open(name, (create ? O_WRONLY | O_CREAT | O_TRUNC : O_RDONLY) | O_CLOEXEC | O_NOCTTY, 0666);
+  while (number < 0 && errno == EINTR);
+  if (number >= 0 && number < 3) {{
+    int low = number;
+    number = fcntl(low, F_DUPFD_CLOEXEC, 3);
+    int error = errno;
+    close(low);
+    errno = error;
+  }}
+  if (number < 0) {{
+    switch (errno) {{
+{CASES}
+      default: return (anvil_stream){{{UNKNOWN_PROBLEM}, 0}};
+    }}
+  }}
+  struct stat about;
+  if (!create && fstat(number, &about) == 0 && S_ISDIR(about.st_mode)) {{
+    close(number);
+    return (anvil_stream){{{IS_FOLDER}, 0}};
+  }}
+  return (anvil_stream){{number, create ? 2 : 1}};
+}}''',
+    'close_file': '''\
+/* Standard input, output and errors stay open. Some systems report only now that writing failed. */
+static void anvil_close_file(const anvil_stream *file) {
+  if (file->open == 0 || file->number < 3) return;
+  if (close(file->number) == 0 || file->open == 1 || errno == EINTR) return;
+  int error = errno;
+  fflush(stdout);
+  fprintf(stderr, "cannot write: %s\\n", strerror(error));
+  exit(1);
+}''',
+    'problem': f'''\
+static anvil_str anvil_problem(const anvil_stream *file) {{
+  static const char *const problems[] = {{{", ".join(f'"{problem}"' for problem in PROBLEMS)}}};
+  const char *text = problems[file->open ? 0 : file->number];
+  return (anvil_str){{text, strlen(text)}};
+}}''',
     'read_file': f'''\
 /* Gives 0 only at the end of the file, because there is always room for a byte. */
 static int64_t anvil_read_file(const anvil_stream *file, anvil_any_uint8_t bytes, int64_t from, int line, int column) {{
   if (from < 0 || from >= bytes.size) anvil_trap("index out of range", line, column);
-  if (file->open != 1) anvil_trap("file is not open for reading", line, column);
+  if (file->open != 1) anvil_trap(file->open ? "file is not open for reading" : "file is not open", line, column);
   int64_t room = bytes.size - from;
   ssize_t count;
   do count = read(file->number, bytes.item + from, (size_t)(room < {MOST_READ} ? room : {MOST_READ}));
@@ -530,7 +581,7 @@ static int64_t anvil_read_file(const anvil_stream *file, anvil_any_uint8_t bytes
 /* What was printed before comes first. */
 static void anvil_write_file(const anvil_stream *file, anvil_any_uint8_t bytes, int64_t from, int64_t to, int line, int column) {{
   if (from < 0 || to < from || to > bytes.size) anvil_trap("index out of range", line, column);
-  if (file->open != 2) anvil_trap("file is not open for writing", line, column);
+  if (file->open != 2) anvil_trap(file->open ? "file is not open for writing" : "file is not open", line, column);
   if (file->number == 1 && fflush(stdout) != 0) anvil_failed("write", line, column);
   while (from < to) {{
     int64_t left = to - from;
@@ -610,7 +661,7 @@ def _definitions(module, structs):
             define(ty)
     for ty in (ty for e in module.externs for ty in e.params):
         define(target(ty) or ty)
-    if any(i.op in ('bytes', 'read_file', 'write_file') for f in module.functions for b in f.blocks for i in b.instructions):
+    if any(i.op in ('bytes', 'open_file', 'read_file', 'write_file') for f in module.functions for b in f.blocks for i in b.instructions):
         define('[u8]')
     return ['typedef struct { %s } %s;' % (body, _c_type(ty)) for ty, body in found.items()]
 
@@ -637,10 +688,10 @@ def _array_bytes(f, sizes):
     return sum((measure(ty, sizes)[0] + 15) // 16 * 16 for ty in values)
 
 
-def _free(value, ty, structs):
+def _free(value, ty, structs, opens):
     """Free all that a value owns. It is an array of any length, or the address of a structure or a File.
 
-    Every file is open from the start so far, and stays open when its owner ends.
+    If the program opens no files, there are only the standard ones, and they stay open when their owner ends.
     """
     if any_length(ty):
         return f'free({value}.item)'
@@ -653,6 +704,8 @@ def _free(value, ty, structs):
             inner = field.ty
         if inner != FILE:
             calls.append(f'free({value}->{".".join(names)}.item)')
+        elif opens:
+            calls.append(f'anvil_close_file(&{value}->{".".join(names)})' if names else f'anvil_close_file({value})')
     return ';\n  '.join(calls)
 
 
@@ -704,6 +757,8 @@ def emit(module, test_claims=False, keep_checks=False):
     unneeded = {f.name: set() if keep_checks else ranges.unneeded(f) for f in module.functions}
     needed = {_helper(types[f.name], i) for f in module.functions for b in f.blocks for i in b.instructions
               if i.dst is None or i.dst not in unneeded[f.name]}
+    opens = 'open_file' in needed
+    needed |= {'close_file'} if opens else set()
     # Functions that call others. A leaf uses the space that stays free, so calls to it are not checked.
     # A leaf with large arrays is checked.
     structs = {s.name: s.fields for s in module.structs}
@@ -716,8 +771,10 @@ def emit(module, test_claims=False, keep_checks=False):
     prints = any(i.op == 'print' for f in module.functions for b in f.blocks for i in b.instructions)
     parts = [HEADER] + [LIMITS] * checked + [OUTPUT] * prints + [STRING]
     several = [_files(module.source)] if len(module.source.files) > 1 else []
+    if watched or opens:
+        parts = [POSIX, *parts]
     if watched:
-        parts = [POSIX, *parts] + several + [_named(WATCH, module.source)] + [COUNT] * counts
+        parts += several + [_named(WATCH, module.source)] + [COUNT] * counts
     if any('f64' in made.values() for made in types.values()):
         parts.append(FLOATS)
     if needs_math(module):
@@ -729,10 +786,10 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(_foreign(module.externs, module.source, watched))
     if watched:
         parts.append(_report(module.externs))
-    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new', 'read_file', 'write_file'}:
+    if checked or needed & {'add', 'sub', 'mul', 'div', 'rem', 'neg', 'index', 'narrow', 'truncate', 'new', 'open_file', 'read_file', 'write_file'}:
         parts += [] if watched else several
         parts.append(_named(TRAP, module.source))
-    if needed & {'read_file', 'write_file'}:
+    if needed & {'open_file', 'read_file', 'write_file'}:
         parts.append(_named(SYSTEM, module.source))
     if checked:
         parts.append(CALL)
@@ -740,7 +797,7 @@ def emit(module, test_claims=False, keep_checks=False):
         parts.append(APART)
     parts += [text for name, text in HELPERS.items() if name in needed]
     parts += ['\n'.join(_signature(f, arrays) + ';' for f in module.functions)]
-    parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched, unneeded[f.name])
+    parts += [_function(f, types[f.name], module.source, deep, arrays, structs, watched, unneeded[f.name], opens)
               for f in module.functions]
     start = '  anvil_output();\n' if prints else ''
     start += '  anvil_watch();\n' if watched else ''
@@ -818,7 +875,7 @@ def _signature(f, arrays):
     return f'static {apart}{result} mend_{modules.in_c(f.name)}({", ".join(params) or "void"})'
 
 
-def _function(f, types, source, deep, arrays, structs, watched, unneeded):
+def _function(f, types, source, deep, arrays, structs, watched, unneeded, opens):
     lines = [_signature(f, arrays) + ' {']
     zero = {'bool': ' = false', 'str': ' = {0, 0}'}
     for n, slot in enumerate(f.slots[f.params:], f.params):
@@ -834,7 +891,7 @@ def _function(f, types, source, deep, arrays, structs, watched, unneeded):
                 lines.append('  anvil_call(%d, %d, %d);' % (size, *source.flat(item.span.start)))
             if item.op == 'foreign' and item.imm in watched:
                 lines.append('  anvil_at(%d, %d);' % source.flat(item.span.start))
-            code = _instruction(item, f, types, source, structs, unneeded)
+            code = _instruction(item, f, types, source, structs, unneeded, opens)
             if code:
                 lines.append(f'  {code};')
         end = block.terminator
@@ -847,7 +904,7 @@ def _function(f, types, source, deep, arrays, structs, watched, unneeded):
     return '\n'.join(lines + ['}'])
 
 
-def _instruction(item, f, types, source, structs, unneeded):
+def _instruction(item, f, types, source, structs, unneeded, opens):
     args = [f'r{a}' for a in item.args]
     if item.op == 'store':
         return f's{item.imm} = {args[0]}'
@@ -861,11 +918,13 @@ def _instruction(item, f, types, source, structs, unneeded):
         return f'*{args[0]} = *{args[1]}'
     if item.op == 'free':
         value = f's{item.imm}'
-        return _free(value if any_length(f.slots[item.imm].ty) else f'(&{value})' if item.imm >= f.params else value, f.slots[item.imm].ty, structs)
+        return _free(value if any_length(f.slots[item.imm].ty) else f'(&{value})' if item.imm >= f.params else value, f.slots[item.imm].ty, structs, opens)
     if item.op == 'drop':
-        return _free(args[0], target(types[item.args[0]]), structs)
+        return _free(args[0], target(types[item.args[0]]), structs, opens)
     if item.op == 'standard':
         return f'*{args[0]} = (anvil_stream){{{item.imm}, {OPEN[item.imm]}}}'
+    if item.op == 'open_file':
+        return f'*{args[0]} = anvil_open_file({args[1]}, {_literal(item.imm == 1)})'
     if item.op == 'put':
         return f'{args[0]}->mend_{structs[target(types[item.args[0]])][item.imm].name} = {args[1]}'
     if item.op in ('new', 'clone'):
@@ -917,6 +976,10 @@ def _instruction(item, f, types, source, structs, unneeded):
         value = args[0]
     elif item.op == 'narrow' and item.dst in unneeded:
         value = f'(uint8_t){args[0]}'
+    elif item.op == 'is_open':
+        value = f'{args[0]}->open != 0'
+    elif item.op == 'problem':
+        value = f'anvil_problem({args[0]})'
     elif item.op == 'not':
         value = f'!{args[0]}'
     elif item.op in INFIX:

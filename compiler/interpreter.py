@@ -5,15 +5,17 @@ emission, so differential tests can compare the two.
 """
 from __future__ import annotations
 
+import errno
 import functools
 import math
 import os
+import stat
 import sys
 import threading
 
 from . import syntax as ast
-from .modules import READ, STANDARD, STOP, WRITE, plain
-from .layout import CONVERSIONS, FILE, MOST_READ, SQUARE_ROOT, any_length, owned_by
+from .modules import IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE, plain
+from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, owned_by
 
 MAX_CALLS = 1000
 MAX_LENGTH = 2 ** 27
@@ -41,19 +43,23 @@ class Array(list):
 
 
 class File:
-    """A file by its number. Standard input is for reading, and the other two are for writing."""
+    """A file by its number, and what it is open for: 1 to read, 2 to write. If it is not open, the number is that of the problem."""
     freed = False
 
-    def __init__(self, number):
-        self.number = number
+    def __init__(self, number, open):
+        self.number, self.open = number, open
 
     def update(self, other):
         """Become another file, which nothing else refers to."""
-        self.number, self.freed = other.number, False
+        self.number, self.open, self.freed = other.number, other.open, False
 
 
 class Streams:
-    """What a program finds outside. Here its input is empty."""
+    """What a program finds outside. Here its input is empty, and it cannot open files."""
+
+    def open(self, path, create):
+        """The number that the system gives to a file, at least 3."""
+        raise PermissionError(errno.EACCES, 'not allowed')
 
     def read(self, size):
         return b''
@@ -210,6 +216,12 @@ class Interpreter:
         """Standard input, output and error stay open."""
         self.alive(file).freed = True
         self.arrays -= 1
+        if file.open and file.number > 2:
+            try:
+                os.close(file.number)
+            except OSError as error:
+                if file.open == 2:
+                    raise Failed(f'cannot write: {os.strerror(error.errno)}') from None
 
     def alive(self, value):
         if isinstance(value, (Array, File)) and value.freed:
@@ -307,26 +319,51 @@ class Interpreter:
             self.alive(arg)
         if node.name in STANDARD:
             self.arrays += 1
-            return File(STANDARD.index(node.name))
+            return File(STANDARD.index(node.name), 1 if node.name == STANDARD[0] else 2)
+        if node.name in OPENING:
+            self.arrays += 1
+            return self.open(bytes(args[0]), node.name == OPENING[1])
+        if node.name == IS_OPEN:
+            return args[0].open != 0
+        if node.name == PROBLEM:
+            return PROBLEMS[0 if args[0].open else args[0].number]
         if node.name in (READ, WRITE):
             return (self.read if node.name == READ else self.send)(node, *args)
         return self.call(node.name, args)
 
+    def open(self, path, create):
+        if len(path) >= LONGEST_PATH or 0 in path:
+            return File(NO_NAME, 0)
+        try:
+            number = self.streams.open(path, create)
+            if not create and stat.S_ISDIR(os.fstat(number).st_mode):
+                os.close(number)
+                return File(IS_FOLDER, 0)
+        except OSError as error:
+            return File(REASONS.get(errno.errorcode.get(error.errno), UNKNOWN_PROBLEM), 0)
+        return File(number, 2 if create else 1)
+
     def read(self, node, file, array, start):
         if not 0 <= start < len(array):
             self.trap('index out of range', node)
-        if file.number != 0:
-            self.trap('file is not open for reading', node)
-        data = self.outside(node, 'read', self.streams.read, min(len(array) - start, MOST_READ))
+        if file.open != 1:
+            self.trap('file is not open for reading' if file.open else 'file is not open', node)
+        size = min(len(array) - start, MOST_READ)
+        data = self.outside(node, 'read', *((os.read, file.number, size) if file.number else (self.streams.read, size)))
         array[start:start + len(data)] = data
         return len(data)
 
     def send(self, node, file, array, start, end):
         if not 0 <= start <= end <= len(array):
             self.trap('index out of range', node)
-        if file.number == 0:
-            self.trap('file is not open for writing', node)
-        self.outside(node, 'write', self.write if file.number == 1 else self.streams.error, bytes(array[start:end]))
+        if file.open != 2:
+            self.trap('file is not open for writing' if file.open else 'file is not open', node)
+        data = memoryview(bytes(array[start:end]))
+        if file.number > 2:
+            while data:
+                data = data[self.outside(node, 'write', os.write, file.number, data):]
+            return
+        self.outside(node, 'write', self.write if file.number == 1 else self.streams.error, data)
         if file.number == 1:
             self.outside(node, 'write', self.streams.flush)
 

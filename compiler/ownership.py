@@ -159,6 +159,9 @@ class _Checker:
             self.put({(root, (*way, item.imm))}, op)
         elif op == 'standard':
             self.put(self.inside(args[0]), op)
+        elif op == 'open_file':
+            self.read(args[1], op)
+            self.put(self.inside(args[0]), op)
         elif op == 'drop':
             self.empty(self.inside(args[0]), op)
         elif op == 'move':
@@ -168,7 +171,7 @@ class _Checker:
             self.call(item)
         elif op in ('copy', 'fill'):
             self.read(args[1], op)
-        elif op in ('read', 'index', 'new', 'clone', 'foreign', 'read_file', 'write_file'):
+        elif op in ('read', 'index', 'new', 'clone', 'foreign', 'read_file', 'write_file', 'is_open', 'problem'):
             for arg in args:
                 self.read(arg, op)
 

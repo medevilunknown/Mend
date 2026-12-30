@@ -191,6 +191,27 @@ class Summary(unittest.TestCase):
                         done = subprocess.run(command, input=data, capture_output=True)
                         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, b'', b'summary: ' + message + b'\n'))
 
+    def test_takes_the_name_of_a_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            table = b'a,b\n1,x\n2.5,\n'
+            (folder / 'my table.csv').write_bytes(table)
+            (folder / 'broken.csv').write_bytes(b'a\n1,2\n')
+            (folder / 'empty.csv').write_bytes(b'')
+
+            def run(*names, data=b'z\n9\n'):
+                done = subprocess.run([*self.mend, *names], cwd=tmp, input=data, capture_output=True)
+                return done.returncode, done.stdout, done.stderr
+            self.assertEqual(run('my table.csv'), (0, self.summary(table), b''))
+            self.assertEqual(run('empty.csv'), (0, self.summary(b''), b''))
+            self.assertEqual(run('gone.csv'), (1, b'', b'summary: gone.csv: does not exist\n'))
+            self.assertEqual(run('.'), (1, b'', b'summary: .: is a folder\n'))
+            self.assertEqual(run('broken.csv'), (1, b'', b'summary: line 2: more cells than the first line has\n'))
+            self.assertEqual(run('a', 'b'), (1, b'', b'summary: give the name of one file, or none to read standard input\n'))
+            interpreted = subprocess.run([sys.executable, str(ANVIL), 'interpret', str(self.folder / 'summary.mend'), '--', 'my table.csv'],
+                                         cwd=tmp, capture_output=True)
+            self.assertEqual((interpreted.returncode, interpreted.stdout, interpreted.stderr), (0, self.summary(table), b''))
+
     def test_printing_a_cell_is_refused(self):
         source = (self.folder / 'summary.mend').read_text()
         changed = source.replace('    let x = number.value\n', '    let x = number.value\n    print(x)\n')

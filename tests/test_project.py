@@ -212,6 +212,24 @@ class ArgumentsAndStatus(unittest.TestCase):
                                               capture_output=True, text=True)
                         self.assertEqual((done.returncode, done.stdout), expected)
 
+    def test_the_example_with_files(self):
+        section = (ROOT / 'docs/SPEC.md').read_text(encoding='utf8').split('### Files\n')[1]
+        data = bytes(range(256)) * 300
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'copy.mend').write_text(section.split('```rust\n')[1].split('```')[0])
+            (folder / 'from').write_bytes(data)
+            for action in 'run', 'interpret':
+                for given, expected in ((['from', 'to'], (0, '')), (['gone', 'x'], (1, 'does not exist\n')),
+                                        (['from', '.'], (1, 'is a folder\n')), ([], (1, 'give the name of a file and one for the copy\n'))):
+                    with self.subTest(action, given=given):
+                        done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), action, 'copy.mend', '--', *given],
+                                              cwd=tmp, capture_output=True, text=True)
+                        self.assertEqual((done.returncode, done.stdout), expected)
+                self.assertEqual((folder / 'to').read_bytes(), data)
+                (folder / 'to').unlink()
+            self.assertFalse((folder / 'x').exists())
+
 
 class Missing(unittest.TestCase):
     """What the documents call missing has to be missing. Otherwise they are out of date."""

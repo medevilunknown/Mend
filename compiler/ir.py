@@ -32,6 +32,9 @@ narrow makes a u8 from an i64, after checking that it fits, and widen an i64 fro
 round makes the nearest f64 from an i64, and truncate an i64 from an f64, after checking that it fits.
 fadd, fsub, fmul, fdiv, fneg and fsqrt work on f64 and never stop the program.
 standard writes a file that is open from the start to an empty place: input, output or errors by its number, 0, 1 or 2
+open_file opens the file with the name in an array of bytes, for reading (0) or for writing (1), and writes it to an empty
+         place. If that fails, the file knows why
+is_open says whether a file is open, and problem why it is not
 read_file reads from a file into an array of bytes from an index on, and gives how many there were. 0 is the end
 write_file writes the bytes of an array from an index up to another one, after what was printed
 A File is owned like an array. For it, and for a structure with one, free and drop also close the file.
@@ -56,7 +59,7 @@ ORDERED = ('lt', 'le', 'gt', 'ge')
 EQUALITY = ('eq', 'ne')
 # Effects of the instruction itself. A call traps if the stack is used up. What its callee does is not included.
 # Closing a file is not included either, because it depends on the type.
-EFFECTS = {'print': ('io',), 'stop': ('io',), 'standard': ('io',), 'read_file': ('io', 'trap'), 'write_file': ('io', 'trap'), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
+EFFECTS = {'print': ('io',), 'stop': ('io',), 'standard': ('io',), 'open_file': ('io',), 'read_file': ('io', 'trap'), 'write_file': ('io', 'trap'), 'neg': ('trap',), 'call': ('trap',), 'foreign': ('unknown',), 'index': ('trap',), 'narrow': ('trap',),
            'truncate': ('trap',), 'new': ('trap',), 'clone': ('trap',),
            **{op: ('trap',) for op in ARITHMETIC}}
 
@@ -349,6 +352,12 @@ class _Validator:
             if item.imm not in (0, 1, 2):
                 self.fail(n, f'standard file {item.imm}')
             wanted, result = ['&' + FILE], None
+        elif op == 'open_file':
+            if item.imm not in (0, 1):
+                self.fail(n, f'open_file {item.imm}')
+            wanted, result = ['&' + FILE, '&[u8]'], None
+        elif op in ('is_open', 'problem'):
+            wanted, result = ['&' + FILE], 'bool' if op == 'is_open' else 'str'
         elif op == 'read_file':
             wanted, result = ['&' + FILE, '&[u8]', 'i64'], 'i64'
         elif op == 'write_file':

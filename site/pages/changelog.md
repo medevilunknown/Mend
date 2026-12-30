@@ -10,6 +10,14 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 49](https://github.com/medevilunknown/ANVIL/pull/49)
+
+- Programs [open and create files by name](/mend/docs/#files), with `import create, is_open, open, problem from system`. If that fails, `problem` says why, in the same words on every system. The compiler closes a file where its owner ends. With this, all of the [proposal for files](/research/files-and-arguments/) is built
+
+**Mend**
+
+- [`summary my-table.csv`](https://github.com/medevilunknown/Mend/tree/main/apps/summary) takes the name of a file
+
 **Anvil** · [pull request 48](https://github.com/medevilunknown/ANVIL/pull/48)
 
 - Programs [read standard input and write standard output](/mend/docs/#standard-input-and-output) without C code, with `import input, output, read, write from system`. The range is checked every time, and a file has one owner, like an array. `@deny(io)` now also rejects functions that read
