@@ -29,7 +29,7 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0007 · Fractions](rfcs/0007-fractions.md), implemented
 - [0008 · Modules](rfcs/0008-modules.md), implemented
 - [0009 · Files and arguments](rfcs/0009-files-and-arguments.md), implemented
-- [0010 · The mend command and tests](rfcs/0010-command-and-tests.md), proposed
+- [0010 · The mend command and tests](rfcs/0010-command-and-tests.md), one of three steps implemented
 
 ## Open questions
 

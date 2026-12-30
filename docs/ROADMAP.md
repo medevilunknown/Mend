@@ -8,7 +8,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Next**
 
-2. **A `mend` command** with `check`, `run` and `test`. Tests take seeds, shrink a failing input and can repeat it, as proposed in [RFC 0010](rfcs/0010-command-and-tests.md).
+2. **A `mend` command.** Started: `check`, `run` and `build` work. Next is `test`. Tests take seeds, shrink a failing input and can repeat it, as proposed in [RFC 0010](rfcs/0010-command-and-tests.md).
 3. **A language server** using Anvil's JSON diagnostics.
 
 **Later**

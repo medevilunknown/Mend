@@ -31,7 +31,7 @@ On other systems, install the same three with your package manager. Nobody has r
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-python3 compiler/anvil.py run examples/main.mend
+./mend run examples/main.mend
 ```
 
 ```text
@@ -59,10 +59,23 @@ fn main() {
 Run it, or build a program that works without Mend:
 
 ```sh
-python3 compiler/anvil.py run first.mend
-python3 compiler/anvil.py build first.mend
+./mend run first.mend
+./mend build first.mend
 build/first
 ```
+
+`./mend check first.mend` reports mistakes without running anything. Options stand before the name of the file, and everything after it goes to your program. `./mend --help` lists them.
+
+### Use it from any folder
+
+This is optional. It makes one link to the folder you cloned, and deleting the link undoes it:
+
+```sh
+mkdir -p ~/.local/bin
+ln -s "$PWD/mend" ~/.local/bin/mend
+```
+
+Then `mend run first.mend` works everywhere, if your `PATH` has `~/.local/bin`. The security scanner of Mend.io, which has nothing to do with this language, has a command with the same name. If you use it, choose another name for the link, such as `~/.local/bin/mend-lang`.
 
 ## 4. Colours in VS Code
 

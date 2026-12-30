@@ -17,6 +17,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 **Mend**
 
 - [`summary my-table.csv`](https://github.com/medevilunknown/Mend/tree/main/apps/summary) takes the name of a file
+- A [`mend` command](/mend/install/#use-it-from-any-folder) with `check`, `run` and `build`, instead of `python3 compiler/anvil.py`. `check` also accepts a file without `main`. This is the first step of the [proposal for the command and tests](/research/command-and-tests/)
 
 **Anvil** · [pull request 48](https://github.com/medevilunknown/ANVIL/pull/48)
 

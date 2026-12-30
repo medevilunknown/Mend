@@ -3,7 +3,7 @@
 Counts the lines, words and bytes of its input, like the `wc` that comes with macOS and Linux. It is the first program in Mend that does something useful with data from outside.
 
 ```sh
-python3 compiler/anvil.py build apps/wc/wc.mend
+./mend build apps/wc/wc.mend
 ./build/wc < README.md
 ```
 

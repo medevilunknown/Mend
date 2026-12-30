@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Check, run and build Mend programs."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+# The compiler next to this file, also when it is started through a link.
+ROOT = Path(__file__).resolve().parent
+sys.path[0] = str(ROOT)
+
+from compiler import anvil, checker, parsing
+from compiler.source import Diagnostic, Source
+
+ACTIONS = {
+    'check': 'report errors without running anything. The file needs no main',
+    'run': 'compile and run. Everything after the file goes to the program',
+    'build': 'write an executable to build/',
+}
+
+
+def split(words):
+    """The words up to and including the file, and those after it. Each option before the file has one value."""
+    at = 1
+    while at < len(words) and words[at].startswith('-'):
+        at += 1 if '=' in words[at] else 2
+    return words[:at + 1], words[at + 1:]
+
+
+def execute(args):
+    if args.action != 'check':
+        return anvil.execute(args)
+    if args.file.suffix != '.mend':
+        raise ValueError(f'{args.file}: expected a .mend file')
+    anvil.check_options(args)
+    anvil.to_module(checker.check(parsing.parse(Source.open(args.file, args.library)), library=True))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog='mend', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False,
+        usage='%(prog)s action [options] file [arguments of the program]',
+        epilog='actions:\n' + '\n'.join(f'  {name:<6} {text}' for name, text in ACTIONS.items())
+               + f'\n\nFor everything else, such as the generated C: python3 {ROOT / "compiler/anvil.py"} --help')
+    parser.add_argument('action', choices=ACTIONS, metavar='action')
+    parser.add_argument('file', type=Path)
+    parser.add_argument('--cc', default=os.environ.get('CC', 'cc'), help='C11 compiler executable, defaults to CC or cc')
+    parser.add_argument('--with', type=Path, action='append', default=[], dest='sources', metavar='FILE.c',
+                        help='compile this C file into the program. Can be repeated')
+    parser.add_argument('--lib', action='append', default=[], dest='libs', metavar='NAME',
+                        help='link this library, such as m. Can be repeated')
+    front, arguments = split(sys.argv[1:])
+    args = parser.parse_args(front)
+    if arguments and args.action != 'run':
+        print('mend: only run takes something after the file. Options stand before it', file=sys.stderr)
+        return 2
+    # What only anvil can change.
+    vars(args).update(arguments=arguments, library=ROOT / 'lib', json=False, public=False, keep_checks=False, test_claims=False)
+    try:
+        return execute(args)
+    except Diagnostic as error:
+        print(error.render(), file=sys.stderr)
+    except OSError as error:
+        print(f'mend: {error.filename}: {error.strerror}' if error.filename else f'mend: {error}', file=sys.stderr)
+    except (ValueError, subprocess.CalledProcessError) as error:
+        print(f'mend: {error}', file=sys.stderr)
+    except KeyboardInterrupt:
+        return 130
+    return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

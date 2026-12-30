@@ -29,7 +29,7 @@
 <h2 id="2-get-mend">2. Get Mend</h2>
 <pre tabindex="0" data-language="sh"><code>git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-python3 compiler/anvil.py run examples/main.mend</code></pre>
+./mend run examples/main.mend</code></pre>
 <pre tabindex="0" data-language="text"><code>Hello, Mend!</code></pre>
 <h2 id="3-write-a-program">3. Write a program</h2>
 <p>Save this as <code>first.mend</code> in the same folder:</p>
@@ -42,9 +42,15 @@ python3 compiler/anvil.py run examples/main.mend</code></pre>
 }</code></pre>
 <pre tabindex="0" data-language="output"><code>144</code></pre>
 <p>Run it, or build a program that works without Mend:</p>
-<pre tabindex="0" data-language="sh"><code>python3 compiler/anvil.py run first.mend
-python3 compiler/anvil.py build first.mend
+<pre tabindex="0" data-language="sh"><code>./mend run first.mend
+./mend build first.mend
 build/first</code></pre>
+<p><code>./mend check first.mend</code> reports mistakes without running anything. Options stand before the name of the file, and everything after it goes to your program. <code>./mend --help</code> lists them.</p>
+<h3 id="use-it-from-any-folder">Use it from any folder</h3>
+<p>This is optional. It makes one link to the folder you cloned, and deleting the link undoes it:</p>
+<pre tabindex="0" data-language="sh"><code>mkdir -p ~/.local/bin
+ln -s "$PWD/mend" ~/.local/bin/mend</code></pre>
+<p>Then <code>mend run first.mend</code> works everywhere, if your <code>PATH</code> has <code>~/.local/bin</code>. The security scanner of Mend.io, which has nothing to do with this language, has a command with the same name. If you use it, choose another name for the link, such as <code>~/.local/bin/mend-lang</code>.</p>
 <h2 id="4-colours-in-vs-code">4. Colours in VS Code</h2>
 <p>The extension is not on the Marketplace yet. Build it from the same folder:</p>
 <pre tabindex="0" data-language="sh"><code>python3 editors/vscode/package.py</code></pre>

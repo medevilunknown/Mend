@@ -18,4 +18,4 @@ Use an RFC for a change to syntax, semantics or a compatibility promise. Bug fix
 | [0007 · Fractions](0007-fractions.md) | Draft, implemented |
 | [0008 · Modules](0008-modules.md) | Draft, implemented |
 | [0009 · Files and arguments](0009-files-and-arguments.md) | Draft, implemented |
-| [0010 · The mend command and tests](0010-command-and-tests.md) | Draft, not started |
+| [0010 · The mend command and tests](0010-command-and-tests.md) | Draft, first step implemented |

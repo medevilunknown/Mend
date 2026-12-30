@@ -434,7 +434,7 @@ fn main(arguments: [str]) {
 
 - The parameter can have any name. Its type is `[str]`, without `mut` or `move`. A program whose `main` has no parameter ignores all arguments.
 - A `str` is always UTF-8. If an argument is not, the program writes that to standard error and exits with status 1 before `main` starts.
-- With Anvil, the arguments follow `--`, as in `anvil run hello.mend -- Asha "Rao Vikram"`.
+- With the `mend` command, the arguments follow the file, as in `mend run hello.mend Asha "Rao Vikram"`. With `anvil`, they follow `--`.
 
 `system` is a module of the compiler and not a file. `import ... from system` never reads one, also if the library has a `system.mend`. It has the function `stop`, and what is needed for [standard input and output](#standard-input-and-output) and for [files](#files). `stop` takes a `u8` and ends the program with it as the exit status, after everything that was printed. If the output cannot be written, the status is 1. Like a trap, it frees nothing. The compiler does not use that `stop` never returns: a function with a result still needs a `return` on every path.
 

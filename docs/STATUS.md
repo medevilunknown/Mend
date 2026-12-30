@@ -14,6 +14,7 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 | VS Code support | [Highlighting, brackets, comments and file icon](../editors/vscode), with a script that builds the `.vsix`. Not on the Marketplace. No language server |
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
-| `mend` command, packages, formatter, linter, debugger | Not started |
+| `mend` command | `check`, `run` and `build`. `test` is [proposed](rfcs/0010-command-and-tests.md) |
+| Packages, formatter, linter, debugger | Not started |
 
 Mend and Anvil are under the [MIT License](../LICENSE-MIT) or the [Apache License 2.0](../LICENSE) with the [LLVM exception](../EXCEPTION.txt).

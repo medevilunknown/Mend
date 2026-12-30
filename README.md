@@ -24,7 +24,7 @@ You need Python 3.9 or newer and a C11 compiler, on macOS or Linux. A copy of th
 ```sh
 git clone https://github.com/medevilunknown/Mend.git
 cd Mend
-python3 compiler/anvil.py run examples/main.mend
+./mend run examples/main.mend
 ```
 
 ```text
@@ -46,7 +46,7 @@ fn main() {
 }
 ```
 
-This prints `21`. Save it as `gcd.mend` and use `run gcd.mend`, or `build gcd.mend` for an executable. For colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
+This prints `21`. Save it as `gcd.mend` and use `./mend run gcd.mend`, or `./mend build gcd.mend` for an executable. [One link](site/pages/install.md#use-it-from-any-folder) makes `mend` work in every folder. For colours in VS Code, run `python3 editors/vscode/package.py` and install the file it names ([details](editors/vscode)).
 
 A function can also promise what it will never do, and the compiler checks everything it calls:
 

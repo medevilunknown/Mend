@@ -3,7 +3,7 @@
 Sorts the lines of its input by their bytes, like `LC_ALL=C sort`. The input can have any size that fits in memory. It is the first Mend program that does not have to guess how much data will come.
 
 ```sh
-python3 compiler/anvil.py build apps/sort/sort.mend
+./mend build apps/sort/sort.mend
 ./build/sort < README.md
 ```
 
