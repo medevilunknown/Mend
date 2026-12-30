@@ -11,7 +11,7 @@ description: What comes next for the Mend language and the Anvil compiler.
 
 1. Leaving out overflow and index checks that are proven unnecessary
 2. A `mend` command and a language server
-3. Leaving functions that nobody calls out of the program, then packages
+3. Packages
 
 ## Anvil
 

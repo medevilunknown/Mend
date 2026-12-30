@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-The first three of the [four steps](#order-of-work) are done: `import`, `pub`, the library, and positions that name their file. The [specification](../SPEC.md#modules) has the rules. Functions that nobody calls are still in the generated C. The [first three questions](#open-questions) are decided.
+All [four steps](#order-of-work) are done. The [specification](../SPEC.md#modules) has the rules. Not built yet: a list of the [effects of public functions](#effects-at-the-boundary) that a test can compare. `anvil effects` shows every function and does not say which are public. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -102,7 +102,7 @@ The [roadmap](../ROADMAP.md) wants the effects of public functions written down.
 
 - **To learn:** `import` and `pub`, and the difference between a path in quotes and a library name.
 - **To write:** a list of names at the top of each file. `summary.mend` needs 10, `classify.mend` needs 10.
-- **To compile:** more text. For a program that only prints a number, both library files in front of it raise checking from 59 to 77 ms and building from 109 to 280 ms, without using any of it. That is the median of nine runs of the Python compiler on one Apple M2, a first look and not a benchmark. Most of the difference is C for functions that nobody calls, so the last step leaves those out.
+- **To compile:** more text. For a program that only prints a number, both library files in front of it raise checking from 59 to 77 ms and building from 109 to 280 ms, without using any of it. That is the median of nine runs of the Python compiler on one Apple M2, a first look and not a benchmark. Most of the difference is C for functions that nobody calls, so the last step leaves those out. [What came of it](#what-an-unused-import-costs) is below.
 - **At run time:** nothing. The program is the same as the one made with `cat`.
 - **In the compiler:** positions are offsets into a single text in both compilers, and facts in the Rust compiler are found by position. Both must learn about files first. The interpreter follows from that. The playground keeps one file and can import the library.
 
@@ -132,4 +132,14 @@ Each step goes to Anvil first, in Python and Rust, with programs that must run a
 1. **Positions know their file.** *Done:* errors, notes, JSON and traps can name any file. All output of both compilers for the 216 test programs and examples in Anvil is the same as before, byte for byte.
 2. **`import` with a path, and `pub`.** *Done:* programs of up to 1,500 files run, each error above has a test, and both compilers agree on them.
 3. **The library.** *Done:* `apps/summary` and `apps/classify` build without `cat`, and their tests expect the same results as before.
-4. **Functions that nobody calls are left out of the C.** *Finished when* importing the whole library costs a small program less than 20 ms more to build than today, or the measurement shows why not.
+4. **Functions that nobody calls are left out of the C.** *Done:* they are checked first and then left out. The goal was that importing the whole library costs a small program less than 20 ms more to build. The Rust compiler reaches it, and the Python one misses it by 3 ms.
+
+### What an unused import costs
+
+| Building a program that prints one number | Python, before | Python, after | Rust, before | Rust, after |
+| --- | ---: | ---: | ---: | ---: |
+| Without an import | 115 ms | 116 ms | 58 ms | 58 ms |
+| Both files imported, nothing used | 288 ms | 139 ms | 113 ms | 60 ms |
+| `sum` imported and used | 219 ms | 167 ms | 122 ms | 107 ms |
+
+Medians of 15 runs on one Apple M2 with clang, the compilers taking turns ([all medians](../../lib/results-m2-clang-build-time.csv), [script](../../lib/build_time.py)). Of the 23 ms that are left in Python, 22 are for reading and checking both files. Skipping that would hide mistakes in functions that nobody calls yet.

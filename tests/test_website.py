@@ -158,6 +158,7 @@ class Website(unittest.TestCase):
         text = 'import sum from numbers\n@deny(arithmetic)\nfn total(a: [f64]) -> f64 { return sum(a) }\nfn main() { print(total([1.5, 2.0])) print(sum([7.0 / 2.0])) }\n'
         shown, failed, note, _ = execute(text.replace('@deny(arithmetic)', '@deny(alloc)'), 'output')
         self.assertEqual((shown, failed), ('3.5\n3.5\n', False), note)
+        self.assertNotIn('softmax', execute(text.replace('@deny(arithmetic)', ''), 'c')[0])
         # The map leaves out what the program does not reach, and points to the import for the rest.
         graph = json.loads(execute(text, 'map')[3])
         self.assertEqual([f['name'] for f in graph['functions']], ['total', 'main', 'size of numbers', 'sum of numbers'])

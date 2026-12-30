@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 45](https://github.com/medevilunknown/ANVIL/pull/45)
+
+- Functions that nobody calls are checked and then left out of the program. So an import costs little when most of the file is not used
+
 **Anvil** · [pull request 44](https://github.com/medevilunknown/ANVIL/pull/44)
 
 - `import exp, sum from numbers` takes functions from [the library](https://github.com/medevilunknown/Mend/tree/main/lib) that comes with Mend. It works in the [playground](/playground/) too

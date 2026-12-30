@@ -36,7 +36,7 @@ foreign calls a C function. Nothing is known about what that does.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, List, Optional
 
 from . import ownership
@@ -121,6 +121,17 @@ class Module:
     structs: List[Struct]
     functions: List[Function]
     source: Source
+
+
+def used(module):
+    """The module with only the functions that main can reach, for the C. Others are checked before that."""
+    functions = {f.name: f for f in module.functions}
+    reached, waiting = {'main'}, ['main']
+    while waiting:
+        called = {i.imm for b in functions[waiting.pop()].blocks for i in b.instructions if i.op == 'call'} - reached
+        reached |= called
+        waiting += called
+    return replace(module, functions=[f for f in module.functions if f.name in reached])
 
 
 class InvalidIR(Exception):
