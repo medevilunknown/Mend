@@ -433,7 +433,29 @@ packages/csv/bytes.mend
 - A package cannot declare [C functions](#calling-c), and has no `main`.
 - A file of a package can also be the one given to the compiler, to check it alone. The packages it imports are then those around it, unless it has a folder `packages` of its own.
 
-Messages and traps name the file from the folder of the program, as in `at packages/csv/bytes.mend:3:5`. Copying a package with a command, and a record of where it came from, are [planned](rfcs/0011-packages.md).
+Messages and traps name the file from the folder of the program, as in `at packages/csv/bytes.mend:3:5`. This describes the compiler. The command copies packages, so that nobody has to do it by hand:
+
+```sh
+mendlang add csv ../shared/csv
+```
+
+It is started in the folder of the program. It copies the `.mend` files of the folder and of those inside it, and a licence or README at the top, but not hidden files or a folder `packages`. It writes to `packages.json` where the copy came from, a checksum, and the [effects](#contracts) of every public function. Both belong in the repository of the program. Nothing in a package runs, and nothing is downloaded.
+
+The same command later is an update. It changes nothing and says why if
+
+- a function can do more than before. An added `print` changes no type, so the program would build as if nothing had happened:
+
+  ```text
+  rows: 1 function can do more than before
+    cells: io, in rows.mend:6: print(n)
+  Nothing was changed. To accept this: mendlang add --accept rows ../shared/rows
+  ```
+
+- a public function or structure is gone or has another type
+- another package in the program does more because of it, or does not build with it
+- somebody changed the copy
+
+`mendlang packages` compares every copy with the record, for example in the tests of a program, and ends with status 1 if something differs. Effects say what code can do, not that it is right, and the checksum does not say who wrote it.
 
 ## Arguments and exit status
 

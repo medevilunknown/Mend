@@ -217,7 +217,7 @@
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_files.py"
    ],
    "limitations": [
-    "Packages have to be copied by hand"
+    "Packages come only from folders on the same computer"
    ],
    "remaining": [
     "Fields that are private to a file"

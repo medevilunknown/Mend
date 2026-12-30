@@ -13,12 +13,15 @@ sys.path[0] = str(ROOT)
 from compiler import anvil, checker, parsing, testing
 from compiler.source import Diagnostic, Source
 from editors import server
+import packages
 
 ACTIONS = {
     'check': 'report errors without running anything. The file needs no main',
     'run': 'compile and run. Everything after the file goes to the program',
     'test': 'run every function marked with @test, in one or more files',
     'build': 'write an executable to build/',
+    'add': 'copy a package into the program, or update it: add NAME FOLDER',
+    'packages': 'check that the packages are as they were added. Takes no file',
     'serve': 'answer an editor, which starts this itself. Takes no file',
 }
 
@@ -45,7 +48,7 @@ def main():
     parser = argparse.ArgumentParser(
         prog='mendlang', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False,
         usage='%(prog)s action [options] file [arguments of the program, or more files for test]',
-        epilog='actions:\n' + '\n'.join(f'  {name:<6} {text}' for name, text in ACTIONS.items())
+        epilog='actions:\n' + '\n'.join(f'  {name:<8} {text}' for name, text in ACTIONS.items())
                + f'\n\nFor everything else, such as the generated C: python3 {ROOT / "compiler/anvil.py"} --help')
     parser.add_argument('action', choices=ACTIONS, metavar='action')
     parser.add_argument('file', type=Path)
@@ -66,6 +69,8 @@ def main():
             return server.serve(ROOT / 'lib')
         except KeyboardInterrupt:
             return 130
+    if sys.argv[1:2] in (['add'], ['packages']):
+        return packages.main(sys.argv[1:], ROOT / 'lib')
     front, arguments = split(sys.argv[1:])
     args = parser.parse_args(front)
     if arguments and args.action not in ('run', 'test'):
