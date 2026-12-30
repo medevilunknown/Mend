@@ -4,7 +4,7 @@ This follows the control flow graph of one function at a time. A state has two p
 and largest value of each i64 slot. The bounds say how far one number can be above another: bounds[x, y] = c means
 that x - y is at most c. So i < list.len is the bound -1 between i and the length of list.
 
-The numbers are the i64 slots, given by their index, and the lengths of arrays, given by the slot and the fields that
+The numbers are the i64 slots, given by their index, and the lengths of arrays and str, given by the slot and the fields that
 lead to the array. A number that is missing can have any value, and so can parameters, results of calls and what is
 read from arrays and structures. Only a store changes an i64 slot, because nothing can refer to one. A length changes
 when the array is replaced, and maybe when its structure is lent to a call.
@@ -201,7 +201,7 @@ class _Block:
         self.ranges = {}        # of i64 registers, and of u8 registers made from one
         self.changes = {}       # how often each number was changed
         self.equals = {}        # a number, how often it was changed, and how far above it an i64 register is
-        self.sizes = {}         # the same for the length of the array that a register is or refers to
+        self.sizes = {}         # the same for the length of the array or str that a register is or refers to
         self.places = {}        # the slot and fields that a reference leads to, and None after an index
         self.conditions = {}    # the comparison that a bool register is the result of
         self.origins = {}       # the register that a bool register was made from, and whether it is equal
@@ -327,6 +327,13 @@ class _Block:
             self.ranges[dst] = item.imm, item.imm
         elif op == 'const' and item.ty == 'bool':
             self.known[dst] = item.imm
+        elif op == 'const' and item.ty == 'str':
+            size = len(item.imm.encode('utf8'))
+            self.sizes[dst], self.ranges[dst] = None, (size, size)
+        elif op == 'load' and item.ty == 'str':
+            self.sizes[dst], self.ranges[dst] = self.same((item.imm,)), self.state.range((item.imm,))
+        elif op == 'bytes':
+            self.sizes[dst], self.ranges[dst] = self.size(item.args[0])
         elif op == 'load' and item.ty == 'i64':
             self.ranges[dst] = self.state.range(item.imm)
             self.equals[dst] = self.same(item.imm)
@@ -334,7 +341,7 @@ class _Block:
             self.store(item.args[0], item.imm)
         elif op == 'store' and self.types[item.args[0]] == 'bool':
             self.bools[item.imm] = self.origins.get(item.args[0], (item.args[0], True))
-        elif op in ('take', 'free') or op == 'store' and any_length(self.types[item.args[0]]):
+        elif op in ('take', 'free') or op == 'store' and (any_length(self.types[item.args[0]]) or self.types[item.args[0]] == 'str'):
             # Before the slot changes, the number that the length of the new array equals.
             size, length = self.size(item.args[0]) if op == 'store' else (None, ANY)
             self.lengths_change(item.imm)

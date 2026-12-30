@@ -10,6 +10,10 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 ## 30 December 2026
 
+**Anvil** · [pull request 41](https://github.com/medevilunknown/ANVIL/pull/41)
+
+- [`text.bytes`](/mend/docs/#the-bytes-of-a-string) looks at the bytes of a string, without a copy. They have a length, can be read one by one and can be passed to functions in Mend and C, but cannot change
+
 **Mend**
 
 - [`summary`](https://github.com/medevilunknown/Mend/tree/main/apps/summary) reads a CSV file of any size and prints the count, sum, average, smallest and largest number of each column, compared with C, Rust and Python

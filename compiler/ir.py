@@ -14,6 +14,7 @@ fill     writes one value to every element. An array or structure is given by re
 copy     writes the array or structure of the second reference to the first
 view     adds the length to a reference to an array, for a parameter that takes any length
 length   is what a view added
+bytes    refers to the bytes of a str, which never change and are never freed
 
 An array made with new has one owner: a register, or a slot of a type without a length. ownership.py checks that.
 new      makes an array of so many elements with one value. An array or structure is given by reference
@@ -292,6 +293,8 @@ class _Validator:
             if not any_length(self.referred(n, op, args)):
                 self.fail(n, f'length of {args[0]}')
             wanted, result = args[:1], 'i64'
+        elif op == 'bytes':
+            wanted, result = ['str'], '&[u8]'
         elif op == 'part':
             wanted, result = args[:1], '&' + self.part(n, self.referred(n, op, args), item.imm)
         elif op in ('read', 'write'):

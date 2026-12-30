@@ -34,13 +34,13 @@
    ],
    "limitations": [
     "One integer type for arithmetic",
-    "Strings can only be passed and printed"
+    "Strings can only be passed, printed and read byte by byte"
    ],
    "remaining": [
     "Other sizes of integers",
-    "Operations on strings"
+    "Comparing, joining and building strings"
    ],
-   "next_action": "Decide on operations for strings, question 3 of RFC 0005"
+   "next_action": "Decide whether lib/text.mend is enough for building text"
   },
   {
    "id": "language.arrays",

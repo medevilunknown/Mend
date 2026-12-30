@@ -5,6 +5,7 @@ emission, so differential tests can compare the two.
 """
 from __future__ import annotations
 
+import functools
 import math
 import sys
 import threading
@@ -273,6 +274,8 @@ class Interpreter:
             return self.value(node.place, env)
         if isinstance(node, ast.Field):
             base = self.value(node.base, env)
+            if isinstance(base, str):
+                return _encoded(base)
             return base[node.name] if isinstance(base, dict) else len(base)
         if isinstance(node, ast.Unary):
             value = self.value(node.operand, env)
@@ -337,6 +340,12 @@ def decimal(value):
         return '%.*f' % (max(digits - power, 1), value)
     text = '%.*e' % (digits, value)
     return text if digits else text.replace('e', '.0e')
+
+
+@functools.lru_cache(maxsize=64)
+def _encoded(text):
+    """The bytes of a str. A loop asks for them again and again."""
+    return text.encode('utf8')
 
 
 def _square_root(x):

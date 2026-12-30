@@ -81,7 +81,7 @@ We changed the C code of `wc` by hand to use bytes, and counted 64 MB of text. A
 
 1. **Should a literal become a byte by itself?** `if block[i] == 10` reads better than `if i64(block[i]) == 10`. It also means that `10` has no type of its own. *Decided for now:* no, everything is written out. Allowing it later breaks no program, and taking it back would. A [usability session](../../usability) could show what people expect.
 2. **Is a failed conversion an effect?** A wrong index is not, and stops the program too. *Decided:* no. The same rule applies, so `@deny(arithmetic)` allows `u8(n)`.
-3. **Text.** A `str` is made of bytes already. `s.len` and `s[i]` as `u8` would be small steps after this one.
+3. **Text.** A `str` is made of bytes already. `s.len` and `s[i]` as `u8` would be small steps after this one. *Answered in December 2026:* it is `s.bytes`, a `[u8]` that cannot change, so that nobody takes a byte for a character.
 4. **Bits.** File formats and checksums need shifts and masks. Should they work on `i64` only?
 
 ## Order of work

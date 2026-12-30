@@ -293,6 +293,8 @@ class Checker:
         hint = f', convert it with {expected}(...)' if found in CONVERSIONS.get(expected, ()) else ''
         if split_array(found) and split_array(found)[1] == any_length(expected):
             hint = ', write new before it'
+        elif found == 'str' and expected == '[u8]':
+            hint = ', write .bytes after it'
         self.fail('E0300', node.span, f'expected {expected}, found {found}{hint}')
 
     def value(self, node):
@@ -338,7 +340,9 @@ class Checker:
         binding = name.binding
         if not ty or not binding:
             return None
-        if not self.owns(ty):
+        if _in_text(node.place):
+            self.fail('E0314', node.span, 'the bytes of a str cannot be given away, write new instead of move to copy them')
+        elif not self.owns(ty):
             what = f'a part of {name.name}' if node.place is not name else name.name
             self.fail('E0314', node.span, 'move is only for an array without a length or a structure that owns one, '
                       f'but {what} has the type {ty}')
@@ -396,6 +400,10 @@ class Checker:
         ty, root = self.expression(node), ast.root(node)
         if ty and isinstance(node, ast.Field) and element_of(node.base.ty):
             self.fail('E0302', node.name_span, 'the length of an array cannot change')
+            return None
+        text = _in_text(node)
+        if text:
+            self.fail('E0302', text.name_span, 'the bytes of a str cannot change, write new before it to make a copy that can')
             return None
         self.assign(root.binding, root.span, what)
         return ty
@@ -528,7 +536,11 @@ class Checker:
             return ty
         if isinstance(node, ast.Field):
             ty = self.expression(node.base)
-            if ty and not is_composite(ty):
+            if ty == 'str':
+                if node.name == 'bytes':
+                    return '[u8]'
+                self.fail('E0207', node.name_span, f'a str has no field {node.name}, only bytes')
+            elif ty and not is_composite(ty):
                 self.fail('E0300', node.base.span, f'expected an array or a structure, found {ty}')
             elif element_of(ty):
                 if node.name == 'len':
@@ -706,6 +718,15 @@ def _in_array(node):
             return True
         node = node.base
     return False
+
+
+def _in_text(node):
+    """The Field that names the bytes of a str, if a place is that or a part of it."""
+    while isinstance(node, (ast.Index, ast.Field)):
+        if isinstance(node, ast.Field) and node.base.ty == 'str':
+            return node
+        node = node.base
+    return None
 
 
 def _marked(node):
