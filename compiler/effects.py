@@ -27,7 +27,7 @@ from typing import Optional
 
 from . import ir
 from .layout import measure, measure_all, target
-from .modules import declarations, reader
+from .modules import declarations, plain, reader
 from .source import Diagnostic
 
 EFFECTS = ('io', 'arithmetic', 'recursion', 'copy', 'alloc', 'free')
@@ -259,6 +259,15 @@ def to_text(module):
         if not effects and not trusted:
             lines.append('  none')
     return show('\n'.join(lines))
+
+
+def public_text(program, module):
+    """One line for each public function of the first file. Without positions, it changes only when an effect does."""
+    summary, reached, lines = summarize(module), foreign(module), []
+    for name in (f.name for f in program.functions if f.public and f.name == plain(f.name)):
+        trusted = [f'trusts {plain(e.name)}: ' + ', '.join(f'no {effect}' for effect in e.assumes) for e in reached[name] if e.assumes]
+        lines.append(f'{name}: ' + (', '.join([*summary[name], *trusted]) or 'none'))
+    return '\n'.join(lines)
 
 
 def _claims(externs):

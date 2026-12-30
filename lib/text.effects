@@ -1,0 +1,8 @@
+empty_text: alloc
+make_room: arithmetic, alloc, free
+add_byte: arithmetic, alloc, free
+add_bytes: arithmetic, alloc, free
+add_integer: arithmetic, alloc, free
+is_blank: none
+read_number: arithmetic, copy
+add_fraction: arithmetic, copy, alloc, free

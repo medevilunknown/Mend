@@ -30,9 +30,9 @@ class Binding:
         return self.owning and (self.taken or not self.param)
 
 
-def check(program):
-    """Annotate the tree in place and return it. Raises a Diagnostic with every error."""
-    checker = Checker(program)
+def check(program, library=False):
+    """Annotate the tree in place and return it. Raises a Diagnostic with every error. A library has no main function."""
+    checker = Checker(program, library)
     checker.run()
     if checker.errors:
         first, *others = sorted(checker.errors, key=lambda error: error.span.start)
@@ -42,8 +42,8 @@ def check(program):
 
 
 class Checker:
-    def __init__(self, program):
-        self.program = program
+    def __init__(self, program, library=False):
+        self.program, self.library = program, library
         # The names are unique from here on. Messages show them as they are written.
         self.errors, self.unknown = modules.resolve(program)
         self.show = modules.reader(program.source, [item.name for item in modules.declarations(program)])
@@ -85,7 +85,8 @@ class Checker:
         main = next((f for f in self.program.functions if f.name == 'main'), None)
         if main is None:
             end = self.program.span.end
-            self.fail('E0204', Span(end, end), 'expected a function named main')
+            if not self.library:
+                self.fail('E0204', Span(end, end), 'expected a function named main')
         elif main.params or main.result:
             self.fail('E0204', main.name_span, 'main takes no parameters and returns nothing')
         self.structures()

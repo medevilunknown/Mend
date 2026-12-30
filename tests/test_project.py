@@ -170,6 +170,35 @@ class Capabilities(unittest.TestCase):
                     self.assertEqual(entry['benchmarks'], 'BENCHMARKED')
 
 
+class LibraryEffects(unittest.TestCase):
+    """What the public functions of the library can do is written down, so that a change is a decision."""
+
+    def effects(self, path):
+        done = subprocess.run([sys.executable, str(ROOT / 'compiler/anvil.py'), 'effects', '--public', str(path)], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_the_lists_are_current(self):
+        files = sorted((ROOT / 'lib').glob('*.mend'))
+        self.assertEqual([path.stem for path in files], sorted(path.stem for path in (ROOT / 'lib').glob('*.effects')))
+        for path in files:
+            with self.subTest(path.name):
+                self.assertEqual(self.effects(path), path.with_suffix('.effects').read_text(),
+                                 f'If the change is intended: python3 compiler/anvil.py effects --public lib/{path.name} > lib/{path.stem}.effects')
+
+    def test_a_new_effect_is_noticed(self):
+        text = (ROOT / 'lib/numbers.mend').read_text()
+        line = 'pub fn transposed(a: Matrix) -> Matrix {'
+        self.assertEqual(text.count(line), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'numbers.mend'
+            path.write_text(text.replace(line, line + ' print(1)'))
+            before, after = (ROOT / 'lib/numbers.effects').read_text().splitlines(), self.effects(path).splitlines()
+        self.assertEqual([(old, new) for old, new in zip(before, after) if old != new],
+                         [('transposed: arithmetic, alloc', 'transposed: io, arithmetic, alloc')])
+        self.assertEqual(len(before), len(after))
+
+
 class Missing(unittest.TestCase):
     """What the documents call missing has to be missing. Otherwise they are out of date."""
 

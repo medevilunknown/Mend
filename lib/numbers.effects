@@ -1,0 +1,15 @@
+size: none
+infinity: none
+not_a_number: none
+power_of_two: arithmetic
+exp: arithmetic
+ln: arithmetic
+tanh: arithmetic
+sum: arithmetic
+dot: arithmetic
+largest: arithmetic
+softmax: arithmetic
+loss: arithmetic
+matrix: arithmetic, alloc
+transposed: arithmetic, alloc
+multiply: arithmetic

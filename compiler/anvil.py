@@ -64,6 +64,8 @@ def check_options(args):
         raise ValueError('--keep-checks is only for run, build and emit-c')
     if args.test_claims and args.action not in ('run', 'build', 'emit-c'):
         raise ValueError('--test-claims is only for run, build and emit-c')
+    if args.public and (args.action != 'effects' or args.json):
+        raise ValueError('--public is only for effects, without --json')
 
 
 def native(module, args):
@@ -106,7 +108,7 @@ def execute(args):
     if args.action == 'emit-ast':
         print(json.dumps(syntax.to_json(tree)))
         return 0
-    program = checker.check(tree)
+    program = checker.check(tree, library=args.public)
     if args.action == 'graph':
         print(json.dumps(effects.to_graph(*unchecked(program))))
         return 0
@@ -118,6 +120,12 @@ def execute(args):
             interpreter.run(program, sys.stdout.buffer.write)
         finally:
             sys.stdout.flush()
+        return 0
+    if args.public:
+        text = effects.public_text(program, module)
+        if not text:
+            raise ValueError(f'{args.file} has no public functions')
+        print(text)
         return 0
     if args.action == 'effects':
         print(json.dumps(effects.to_json(module)) if args.json else effects.to_text(module))
@@ -151,6 +159,8 @@ def main():
                         help='stop if a C function writes output or allocates although it is assumed not to, and report what was tested')
     parser.add_argument('--keep-checks', action='store_true',
                         help='keep the checks that are proven unnecessary. The program must behave the same')
+    parser.add_argument('--public', action='store_true',
+                        help='for effects: one line for each public function of the file, which needs no main')
     args = parser.parse_args()
     try:
         return execute(args)

@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-30
 
-All [four steps](#order-of-work) are done. The [specification](../SPEC.md#modules) has the rules. Not built yet: a list of the [effects of public functions](#effects-at-the-boundary) that a test can compare. `anvil effects` shows every function and does not say which are public. The [first three questions](#open-questions) are decided.
+All [four steps](#order-of-work) are done. The [specification](../SPEC.md#modules) has the rules. The [first three questions](#open-questions) are decided.
 
 ## Problem
 
@@ -83,7 +83,7 @@ Every position names its file. The example above becomes `summary.mend:74`. In J
 
 ### Effects at the boundary
 
-The [roadmap](../ROADMAP.md) wants the effects of public functions written down. This proposal does not require it in the source, because `@deny` already states the promises that matter to a caller, and the compiler checks them. Instead, `anvil effects` lists the public functions of each file. A library can keep that list next to its code, and a test fails when an edit adds an effect.
+The [roadmap](../ROADMAP.md) wants the effects of public functions written down. This proposal does not require it in the source, because `@deny` already states the promises that matter to a caller, and the compiler checks them. Instead, `anvil effects --public FILE` lists the public functions of a file. A library can keep that list next to its code, and a test fails when an edit adds an effect. *Done:* Mend's library has [such lists](../../lib/README.md#what-they-can-do).
 
 ## Errors
 
