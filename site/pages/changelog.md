@@ -17,6 +17,8 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
+- [Functions for fractions](https://github.com/medevilunknown/Mend/tree/main/lib), written in Mend: square root, `exp`, `ln`, `tanh`, softmax and tables. They give the same digits on every computer and are much slower than those of C
+- [`classify`](https://github.com/medevilunknown/Mend/tree/main/apps/classify) uses them to train a small network, compared with automatic differentiation in Python
 - [`sort`](https://github.com/medevilunknown/Mend/tree/main/apps/sort) sorts the lines of an input of any size, compared with C, Rust and Python
 
 **Anvil** · [pull request 37](https://github.com/medevilunknown/ANVIL/pull/37)

@@ -193,5 +193,40 @@ class NeuralNetwork(unittest.TestCase):
         self.assertGreater(float(lines[33]), 0.01)
 
 
+
+class Classify(unittest.TestCase):
+    folder = APPS / 'classify'
+
+    def results(self, change=lambda text: text):
+        text = (ROOT / 'lib/numbers.mend').read_text() + change((self.folder / 'classify.mend').read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'classify.mend').write_text(text)
+            done = anvil('run', 'classify.mend', cwd=tmp, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = done.stdout.splitlines()
+        return dict(zip(lines[::2], map(float, lines[1::2])))
+
+    def test_learns_and_agrees_with_automatic_differentiation(self):
+        sys.path.insert(0, str(self.folder))
+        self.addCleanup(sys.path.remove, str(self.folder))
+        sys.modules.pop('reference', None)
+        import reference
+        self.addCleanup(sys.modules.pop, 'reference')
+        found = self.results()
+        for name, value in reference.results().items():
+            self.assertLess(abs(found[name] - value), 1e-12, name)
+        self.assertLess(found['largest slope mistake'], 1e-9)
+        # Every compiler and computer has to give exactly these digits.
+        self.assertEqual(found['loss after 3000 rounds'], 0.06625863477003327)
+        self.assertEqual((found['right, of 300 in training'], found['right, of 2000 unseen']), (300, 1915))
+
+    def test_a_wrong_slope_is_noticed(self):
+        def change(text):
+            wrong = text.replace('(1.0 - h * h)', '(1.0 - h)').replace('round < 3000', 'round < 1')
+            self.assertEqual(wrong.count('1.0 - h * h') + wrong.count('round < 3000'), 0)
+            return wrong
+        self.assertGreater(self.results(change)['largest slope mistake'], 0.001)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -72,10 +72,11 @@ This prints `2.3333333333333335`.
 
 1. **Should there be a way to ask for a stop at `nan`?** It could be a build option, like `--test-claims`, or part of a contract.
 2. **Should a literal such as `2` become a fraction by itself?** This is question 1 of [RFC 0005](0005-bytes.md) again, and the answer should be the same for both.
-3. **Square roots, logarithms and the like.** C has them, through `extern "math.h"`. Their last digit can differ between systems. A library in Mend could give the same digits everywhere.
+3. **Square roots, logarithms and the like.** *Decided:* a [library in Mend](../../lib), because the last digit of C's functions can differ between systems. It gives the same digits everywhere and is much slower. C stays available through `extern "math.h"`. Still open: the square root as part of the language. IEEE 754 defines its last digit, and processors have an instruction for it.
 
 ## Order of work
 
 1. `f64` with literals, arithmetic, comparisons, conversions, `print`, arrays and calls to C, in both Anvil versions. *Done.*
 2. A program that needs it: a small neural network whose training is compared with a separate implementation. *Done* in [experiment 007](../../experiments/007).
-3. `f32`, when a program needs the memory.
+3. A library with `root`, `exp`, `ln`, `tanh`, `softmax` and tables, and a program that uses it. *Done:* [`lib`](../../lib) and [`classify`](../../apps/classify).
+4. `f32`, when a program needs the memory.

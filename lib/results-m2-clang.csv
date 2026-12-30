@@ -1,0 +1,11 @@
+function,language,nanoseconds
+root,Mend,55.82
+root,C,-0.02
+exp,Mend,14.92
+exp,C,1.36
+ln,Mend,49.83
+ln,C,1.72
+tanh,Mend,17.63
+tanh,C,2.93
+multiply,Mend,0.15
+multiply,C,0.15
