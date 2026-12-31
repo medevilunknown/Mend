@@ -238,7 +238,7 @@ class Summary(unittest.TestCase):
 
     def test_printing_a_cell_is_refused(self):
         source = (self.folder / 'summary.mend').read_text()
-        changed = source.replace('    let x = number.value\n', '    let x = number.value\n    print(x)\n')
+        changed = source.replace('        number(value) { ', '        number(value) { print(value) ')
         self.assertNotEqual(changed, source)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'summary.mend'

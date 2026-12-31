@@ -83,12 +83,14 @@ fn add_cell(mut table: Table, column: i64, cell: Text) {
         table.empty[column] = table.empty[column] + 1
         return
     }
-    let number = read_number(cell.bytes, 0, cell.used)
-    if !number.good {
-        table.others[column] = table.others[column] + 1
-        return
+    match read_number(cell.bytes, 0, cell.used) {
+        number(value) { add_number(mut table, column, value) }
+        nothing { table.others[column] = table.others[column] + 1 }
     }
-    let x = number.value
+}
+
+@deny(io, alloc, free, recursion, copy)
+fn add_number(mut table: Table, column: i64, x: f64) {
     table.numbers[column] = table.numbers[column] + 1
     if x < table.smallest[column] { table.smallest[column] = x }
     if x > table.largest[column] { table.largest[column] = x }

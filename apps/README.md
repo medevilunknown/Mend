@@ -58,3 +58,17 @@ The machine was not idle. `sort` did not change and still differs by 6.2% in one
 The first version was 15% slower with both compilers. Its `match` added a plain byte to the cell in two places, through a function. The old steps with only the numbers replaced took as long as before, and so does the `match` that adds the byte in one place. So the order of the steps had cost the time, not the enumeration.
 
 Every run: [clang](results-m2-clang-state.csv), [gcc](results-m2-gcc-state.csv). The slower version: [clang](results-m2-clang-state-first.csv), [gcc](results-m2-gcc-state-first.csv).
+
+## With a number or nothing
+
+`read_number` in the [library](../lib) gave a structure with `good` and `value`. Since 31 December 2026 it gives `number(value)` or `nothing`, and `summary` has to `match` it for every cell. Median processor time, measured in the same way against commit `52025ed6624c`, clang twice:
+
+| Program | clang 21, first | clang 21, again | gcc 15.2 |
+| --- | ---: | ---: | ---: |
+| `summary` | 146.5 to 145.9 ms (-0.4%) | 145.0 to 144.7 ms (-0.3%) | 147.7 to 148.4 ms (+0.5%) |
+| `wc`, not changed | 153.6 to 153.8 ms (+0.1%) | 151.2 to 150.7 ms (-0.3%) | 122.2 to 121.6 ms (-0.5%) |
+| `sort`, not changed | 207.4 to 230.9 ms (+11.3%) | 168.3 to 165.9 ms (-1.5%) | 175.7 to 174.2 ms (-0.9%) |
+
+So `summary` takes as long as before. The 11.3% of `sort` are noise: Anvil writes the same C for it, byte for byte, and the second run does not show a difference. A single run on this machine can be that wrong.
+
+Every run: [clang](results-m2-clang-fields.csv), [clang again](results-m2-clang-fields-again.csv), [gcc](results-m2-gcc-fields.csv).

@@ -163,7 +163,7 @@
   },
   {
    "id": "language.enumerations",
-   "description": "Enumerations without fields, and match",
+   "description": "Enumerations, with fields in their cases, and match",
    "category": "language",
    "repository": "ANVIL",
    "status": "TESTED",
@@ -179,15 +179,17 @@
     "docs/SPEC.md",
     "docs/rfcs/0012-enumerations.md",
     "shared/csv/csv.mend",
+    "lib/text.mend",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
    ],
    "limitations": [
-    "Cases have no fields",
+    "A case cannot own an array or a file",
+    "A match cannot give a field another name",
+    "Cases share room only for fields of the same type",
     "A match gives no value",
     "A test cannot have one as a parameter"
    ],
    "remaining": [
-    "Cases with fields",
     "Cases that own arrays"
    ],
    "next_action": "Build cases with fields, step 2 of RFC 0012"

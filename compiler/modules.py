@@ -107,7 +107,7 @@ class _Resolver:
                     self.fail('E0500', item.path_span, self.source.missing(number, item.path))
                 for name in item.names:
                     self.take(number, item.path, name, places)
-        for item in self.program.structs + self.program.functions:
+        for item in self.program.structs + self.program.enums + self.program.functions:
             if item.public:
                 self.public(item)
         self.rename()
@@ -189,8 +189,9 @@ class _Resolver:
 
     def public(self, item):
         """Other files have to be able to write the types of what they can use."""
-        kind, seen = 'structure' if isinstance(item, ast.Struct) else 'function', set()
-        types = [field.type for field in (item.fields if kind == 'structure' else item.params)]
+        kind, seen = {ast.Struct: 'structure', ast.Enum: 'enumeration'}.get(type(item), 'function'), set()
+        fields = [field for case in item.cases for field in case.fields] if kind == 'enumeration' else item.fields if kind == 'structure' else item.params
+        types = [field.type for field in fields]
         for node in types + ([item.result] if kind == 'function' and item.result else []):
             while isinstance(node, ast.ArrayType):
                 node = node.element

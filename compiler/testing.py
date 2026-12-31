@@ -60,7 +60,7 @@ class Search:
         here = source.number(function.span.start)
         inside = lambda item: source.number(item.span.start) == here  # noqa: E731
         self.imports = [item for item in tree.imports if inside(item)] if tree else []
-        declared = tree.externs + tree.structs + tree.functions if tree else module.functions
+        declared = tree.externs + tree.structs + tree.enums + tree.functions if tree else module.functions
         self.names = {plain(item.name) for item in declared if inside(item)}
         self.names |= {name.alias or name.name for item in self.imports for name in item.names}
         self.types = [slot.ty for slot in function.slots[:function.params]]

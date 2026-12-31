@@ -9,7 +9,7 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 **Next**
 
 2. **Packages,** with the effects of public functions written down, as [the library](../lib/README.md#what-they-can-do) does. [RFC 0011](rfcs/0011-packages.md) has the design. Its four steps are done: [`mendlang add`](SPEC.md#packages) copies a package from a folder or a Git repository into a program and stops an update that can do more, and two programs use the package [`csv`](../shared). Nobody else has made or used a package yet.
-3. **Enumerations.** Values that are one of a few cases, and `match`, which has to handle each of them. The first of three steps of [RFC 0012](rfcs/0012-enumerations.md) works: cases without fields, and [`csv`](../shared) uses them. Next are cases with fields, such as a place or nothing.
+3. **Enumerations.** Values that are one of a few cases, and `match`, which has to handle each of them. The first two of three steps of [RFC 0012](rfcs/0012-enumerations.md) work: [`csv`](../shared) uses cases without fields, and `read_number` in the [library](../lib) gives a number or nothing. Next are cases that own arrays.
 
 **Later**
 

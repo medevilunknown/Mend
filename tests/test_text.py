@@ -42,13 +42,16 @@ fn main() {
     let mut i = 0
     while i < data.used {
         if data.bytes[i] == u8(10) {
-            let number = read_number(data.bytes, from, i)
-            print(number.good)
-            print(number.value)
-            let mut text = empty_text()
-            add_fraction(mut text, number.value)
-            print(text.used)
-            show(text)
+            match read_number(data.bytes, from, i) {
+                number(value) {
+                    print(value)
+                    let mut text = empty_text()
+                    add_fraction(mut text, value)
+                    print(text.used)
+                    show(text)
+                }
+                nothing { print("nothing") }
+            }
             from = i + 1
         }
         i = i + 1
@@ -69,12 +72,11 @@ def run(main, *options, data=b'', action='run'):
 
 
 def read(texts):
-    """What Mend reads in each text, as (good, value, how it writes the value)."""
+    """What Mend reads in each text, as (value, how it writes the value), or None if that is no number."""
     words = iter(run(READ, data=b''.join(text + b'\n' for text in texts)))
     found = []
     for word in words:
-        value = float(next(words))
-        found.append((word == 'true', value, bytes(int(next(words)) for _ in range(int(next(words)))).decode()))
+        found.append(None if word == 'nothing' else (float(word), bytes(int(next(words)) for _ in range(int(next(words)))).decode()))
     return found
 
 
@@ -136,13 +138,13 @@ class Text(unittest.TestCase):
     def test_reads_and_writes_the_nearest_fraction(self):
         texts = list(cases())
         self.assertGreater(len(texts), 6000)
-        for text, (good, value, shown) in zip(texts, read([text.encode() for text in texts])):
+        for text, number in zip(texts, read([text.encode() for text in texts])):
             with self.subTest(text[:60]):
                 expected = float(text)
                 if math.isinf(expected):
-                    self.assertFalse(good)
+                    self.assertIsNone(number)
                     continue
-                self.assertTrue(good)
+                value, shown = number
                 self.assertEqual(bits(value), bits(expected))
                 self.assertEqual(shown, written(expected))
 
@@ -151,8 +153,7 @@ class Text(unittest.TestCase):
         bad = [b'', b' ', b'-', b'+', b'.', b'-.', b'e3', b'.e3', b'1e', b'1e+', b'1e3.5', b'1.2.3', b'1,5', b'1 2', b'--1', b'+-1', b'1x',
                b'x1', b'nan', b'inf', b'0x10', b'1_000', b'- 1', b'1\0', b'\xd9\xa1', b'1e309', b'-1e309', b'1e99999999999999999999']
         found = read(good + bad)
-        self.assertEqual([number[0] for number in found], [True] * len(good) + [False] * len(bad))
-        self.assertEqual([number[1] for number in found[:len(good)]], [float(text) for text in good])
+        self.assertEqual([number and number[0] for number in found], [float(text) for text in good] + [None] * len(bad))
 
     def test_integers_and_special_fractions(self):
         values = [0, 7, -7, 10, 100, -1234567890, 2 ** 63 - 1, -2 ** 63 + 1]

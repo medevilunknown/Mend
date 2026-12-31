@@ -132,6 +132,13 @@ class Packages(unittest.TestCase):
         self.write('shared/csv/csv.mend', 'pub enum Only { a }\n')
         self.assertEqual(self.add('csv', '--accept')[0], 0)
 
+    def test_the_fields_of_cases_count(self):
+        self.write('shared/csv/csv.mend', 'pub struct Pair { a: i64 }\npub enum Found { at(pair: Pair, n: i64), nothing }\npub fn first() -> Found { return Found.nothing }\n')
+        self.add()
+        self.write('shared/csv/csv.mend', 'pub struct Pair { b: i64 }\npub enum Found { at(pair: Pair), nothing }\npub fn first() -> Found { return Found.nothing }\n')
+        self.refused('  Found is now enum { at(pair: Pair), nothing }, was enum { at(pair: Pair, n: i64), nothing }\n'
+                     '  Pair is now struct { b: i64 }, was struct { a: i64 }\n')
+
     def test_a_structure_that_is_only_returned_counts(self):
         self.write('shared/csv/bytes.mend', BYTES + 'pub struct Pair { a: i64 }\npub fn pair() -> Pair { return Pair(a: 1) }\n')
         self.write('shared/csv/csv.mend', 'import pair, Pair from "bytes.mend"\npub fn first() -> Pair { return pair() }\n')
