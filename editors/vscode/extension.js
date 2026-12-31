@@ -1,4 +1,4 @@
-// Starts mendlang serve and passes on what it says: errors while typing, hover, go to definition, suggestions and the outline.
+// Starts mendlang serve and passes on what it says: errors while typing, hover, go to definition, uses, suggestions and the outline.
 // The server speaks the Language Server Protocol. This is the part of it that Mend uses, without other packages.
 'use strict'
 const vscode = require('vscode')
@@ -139,8 +139,8 @@ function show({ uri, version, diagnostics }) {
     }))
 }
 
-const ask = (method, document, position) => server ? server.ask('textDocument/' + method, {
-    textDocument: { uri: document.uri.toString() }, ...position && { position: { line: position.line, character: position.character } }
+const ask = (method, document, position, more) => server ? server.ask('textDocument/' + method, {
+    textDocument: { uri: document.uri.toString() }, ...position && { position: { line: position.line, character: position.character } }, ...more
 }) : Promise.resolve(null)
 
 function symbol(found) {
@@ -178,6 +178,12 @@ function activate(context) {
             async provideDefinition(document, position) {
                 const found = await ask('definition', document, position)
                 return found && location(found)
+            }
+        }),
+        vscode.languages.registerReferenceProvider('mend', {
+            async provideReferences(document, position, context) {
+                const found = await ask('references', document, position, { context: { includeDeclaration: context.includeDeclaration } })
+                return found && found.map(location)
             }
         }),
         vscode.languages.registerCompletionItemProvider('mend', {

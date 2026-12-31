@@ -5,6 +5,7 @@ For [Mend](https://github.com/medevilunknown/Mend), an experimental systems lang
 - **Errors while you type,** with the places they refer to. Broken promises such as `@deny(io)` are errors too. Text that you have not saved yet counts, also in imported files
 - **Hover** shows the type of a name. For a function it shows the declaration, the comment above it and its effects
 - **Go to definition** works across files and into the library
+- **Find all references** lists the uses of a name in the files that are open and the files they import. Files that are not open can have more
 - **Completion** of variables, functions, fields, types and imports
 - **Outline** of functions, structures and enumerations
 - Colours, bracket matching, comment toggling, indentation and a file icon

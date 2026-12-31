@@ -28,7 +28,7 @@ ERROR, FUNCTION, STRUCT, FIELD, ENUM, CASE = 1, 12, 23, 8, 10, 22
 # Kinds of suggestions, which have other numbers.
 CALLED, PART, VARIABLE, FILES, WORD, MADE, ONE_OF, CHOICE = 3, 5, 6, 9, 14, 22, 13, 20
 CAPABILITIES = {'textDocumentSync': {'openClose': True, 'change': 1}, 'hoverProvider': True, 'definitionProvider': True,
-                'documentSymbolProvider': True, 'completionProvider': {'triggerCharacters': ['.']}}
+                'referencesProvider': True, 'documentSymbolProvider': True, 'completionProvider': {'triggerCharacters': ['.']}}
 
 
 # Stands for the word at the cursor in a copy of the text, and what can complete the code around it.
@@ -77,7 +77,7 @@ class Program:
         """With a text, that one stands for the text of the file, and the contracts are not checked."""
         self.server, self.path = server, server.paths[uri]
         self.asked = set()      # the files it depends on, also those that do not exist
-        self.source = self.tree = self.module = self.uses = self.found = None
+        self.source = self.tree = self.module = self.uses = self.everywhere = self.found = None
         self.texts, self.errors, self.uris = {}, [], {0: uri}
         try:
             self.tree = self.parse(server.open[uri] if text is None else text)
@@ -184,6 +184,23 @@ class Program:
         use = self.use(line, column)
         where = use and _declared(use[1])
         return where and self.place(where)
+
+    def meaning(self, line, column):
+        """What identifies the thing that is named at a position in every program: where it is declared, or its text if the compiler has it itself."""
+        use = self.use(line, column)
+        return use and self.identity(use[1])
+
+    def identity(self, meaning):
+        return meaning if isinstance(meaning, str) else self.place(_declared(meaning))
+
+    def named(self, meaning, declaration):
+        """The places in all files of the program that name it."""
+        if self.tree is None:
+            return []
+        if self.everywhere is None:
+            self.everywhere = Names(self.tree, everywhere=True).uses
+        found = [self.place(span) for span, other in self.everywhere if self.identity(other) == meaning]
+        return [where for where in found if declaration or where != meaning]
 
     def symbols(self):
         if self.tree is None:
@@ -402,15 +419,16 @@ def _part(text):
 
 
 class Names:
-    """Every name in the first file, with its meaning: a declaration, a binding, the start of a file as a span, or text for what is built in."""
+    """Every name in the first file, or in all files, with its meaning: a declaration, a binding, the start of a file as a span, or text for what is built in."""
 
-    def __init__(self, tree):
+    def __init__(self, tree, everywhere=False):
         self.source, self.tree, self.uses, self.nodes = tree.source, tree, [], []
         self.items = {}
+        self.taken = {}     # the field of a case that a name in a match stands for, by its span
         for item in modules.declarations(tree):
             self.items.setdefault(item.name, item)
         # Without recursion, because a chain of statements can be long.
-        left = [node for node in tree.imports + modules.declarations(tree) if self.source.number(node.span.start) == 0]
+        left = [node for node in tree.imports + modules.declarations(tree) if everywhere or self.source.number(node.span.start) == 0]
         while left:
             node = left.pop()
             self.nodes.append(node)
@@ -495,10 +513,14 @@ class Names:
         elif isinstance(node, syntax.Case):
             self.add(_name(node), node)
         elif isinstance(node, syntax.Part):
+            # It is a new variable, and it names the field.
             self.add(node.span, node.binding)
+            self.add(node.span, self.taken.get(node.span))
         elif isinstance(node, syntax.Match):
             for arm in node.arms:
-                self.add(arm.name_span, self.case(self.cases(node), arm.name))
+                case = self.case(self.cases(node), arm.name)
+                self.add(arm.name_span, case)
+                self.taken.update((part.span, field) for part in arm.parts for field in (case.fields if case else ()) if field.name == part.name)
         elif isinstance(node, syntax.Field) and self.enum(node):
             enum = self.enum(node)
             self.add(node.base.span, enum)
@@ -509,7 +531,7 @@ class Names:
             self.imported(node)
 
     def imported(self, node):
-        number = self.source.target(0, node.path)
+        number = self.source.target(self.source.number(node.span.start), node.path)
         if number is not None:
             start = self.source.starts[number]
             self.add(node.path_span, Span(start, start))
@@ -663,6 +685,21 @@ class Server:
         program, line, column = self.at(params)
         return program and program.definition(line, column)
 
+    def references(self, params):
+        program, line, column = self.at(params)
+        meaning = program and program.meaning(line, column)
+        if not meaning:
+            return None
+        context = params.get('context')
+        declaration = not isinstance(context, dict) or context.get('includeDeclaration') is not False
+        # Files that no open file imports are not known.
+        found = {}
+        for other in self.programs.values():
+            for where in other.named(meaning, declaration):
+                start = where['range']['start']
+                found[where['uri'], start['line'], start['character']] = where
+        return [found[key] for key in sorted(found)]
+
     def completion(self, params):
         program, line, column = self.at(params)
         if program is None:
@@ -681,7 +718,7 @@ class Server:
 
 
 REQUESTS = {'initialize': Server.initialize, 'shutdown': Server.shutdown, 'textDocument/hover': Server.hover,
-            'textDocument/definition': Server.definition, 'textDocument/documentSymbol': Server.symbols,
+            'textDocument/definition': Server.definition, 'textDocument/references': Server.references, 'textDocument/documentSymbol': Server.symbols,
             'textDocument/completion': Server.completion}
 NOTIFICATIONS = {'textDocument/didOpen': Server.opened, 'textDocument/didChange': Server.changed,
                  'textDocument/didClose': Server.closed, 'workspace/didChangeWatchedFiles': Server.on_disk}

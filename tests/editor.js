@@ -58,7 +58,7 @@ const vscode = {
         createDiagnosticCollection: () => ({
             set(uri, found) { shown.set(String(uri), found); changed() }, clear() { shown.clear(); changed() }, dispose() { }
         }),
-        registerHoverProvider: provider('hover'), registerDefinitionProvider: provider('definition'), registerDocumentSymbolProvider: provider('symbols'),
+        registerHoverProvider: provider('hover'), registerDefinitionProvider: provider('definition'), registerReferenceProvider: provider('references'), registerDocumentSymbolProvider: provider('symbols'),
         registerCompletionItemProvider: (selector, value, ...triggers) => provider('completion')(selector, { ...value, triggers })
     },
     window: { showErrorMessage: say, showWarningMessage: say, createOutputChannel: () => ({ append() { }, appendLine() { }, dispose() { } }) },
@@ -94,6 +94,8 @@ const scenarios = {
         const result = {
             first, hover: await providers.hover.provideHover(early, at), nothing: await providers.hover.provideHover(early, new Position(0, 0)),
             definition: await providers.definition.provideDefinition(early, at), symbols: await providers.symbols.provideDocumentSymbols(early),
+            uses: await providers.references.provideReferences(early, at, { includeDeclaration: false }),
+            all: await providers.references.provideReferences(early, at, { includeDeclaration: true }),
             completion: await providers.completion.provideCompletionItems(early, new Position(3, 20)), triggers: providers.completion.triggers,
             others: [...shown.keys()].filter(uri => uri.endsWith('.txt')).length
         }
