@@ -24,7 +24,8 @@ import     = "import" imported { "," imported } "from" ( name | string )
 imported   = name [ "as" name ]
 foreign    = [ "@" "assume" "(" "no" name { "," "no" name } [ "," ] ")" ] "extern" string signature
 structure  = [ "pub" ] "struct" name "{" param { "," param } [ "," ] "}"
-enumeration = [ "pub" ] "enum" name "{" name { "," name } [ "," ] "}"
+enumeration = [ "pub" ] "enum" name "{" case { "," case } [ "," ] "}"
+case       = name [ "(" param { "," param } [ "," ] ")" ]
 function   = [ "@" "test" ] [ contract ] [ "pub" ] signature block
 signature  = "fn" name "(" [ marked { "," marked } [ "," ] ] ")" [ "->" type ]
 marked     = [ "mut" | "move" ] param
@@ -46,7 +47,7 @@ given      = expression | "move" ( name | place )
 place      = name ( "[" expression "]" | "." name ) { "[" expression "]" | "." name }
 if         = "if" expression block [ "else" ( if | block ) ]
 
-match      = "match" expression "{" { name block } [ "else" block ] "}"
+match      = "match" expression "{" { name [ "(" name { "," name } [ "," ] ")" ] block } [ "else" block ] "}"
 expression = and { "||" and }
 and        = compare { "&&" compare }
 compare    = sum [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) sum ]
@@ -60,7 +61,7 @@ array      = "[" expression { "," expression } [ "," ] "]"
 call       = name "(" [ argument { "," argument } [ "," ] ] ")"
 argument   = expression | ( "mut" | "move" ) ( name | place )
 new        = "new" ( postfix | "[" expression "of" expression "]" )
-made       = name "(" name ":" given { "," name ":" given } [ "," ] ")"
+made       = name [ "." name ] "(" name ":" given { "," name ":" given } [ "," ] ")"
 ```
 
 There are no semicolons. A statement starts with a keyword or a name, so an expression can continue on the next line. `return` takes a value unless the next token is `}`. Comparisons do not chain: write `a < b && b < c`.
@@ -352,7 +353,41 @@ This prints `true`. `Light.red` is a value, written with its type. In a `match`,
 - **No number is behind a case.** `i64(Light.red)` and `light = 1` are errors, and `print` does not take one. [`expect`](#tests) says only that the comparison failed.
 - **They are values.** Structures and arrays can have them, functions can take, return and [lend](#lending) them. They cannot be passed to C. A [test](#tests) cannot have a parameter with one yet.
 
-An enumeration has 1 to 256 cases with different names, and a value takes 1 byte. It can be used before it is declared. Its name follows the same rules as that of a structure. If a variable has the same name as an enumeration, `name.part` means the variable. Cases with fields are [planned](rfcs/0012-enumerations.md).
+An enumeration has 1 to 256 cases with different names, and a value takes 1 byte. It can be used before it is declared. Its name follows the same rules as that of a structure. If a variable has the same name as an enumeration, `name.part` means the variable.
+
+### Cases with fields
+
+A case can have fields, which only a value of that case has:
+
+```rust
+enum Found { at(place: i64), nothing }
+
+fn find(numbers: [i64], wanted: i64) -> Found {
+    let mut i = 0
+    while i < numbers.len {
+        if numbers[i] == wanted { return Found.at(place: i) }
+        i = i + 1
+    }
+    return Found.nothing
+}
+
+fn main() {
+    match find([10, 20, 30], 25) {
+        at(place) { print(place) }
+        nothing { print("not there") }
+    }
+}
+```
+
+This prints `not there`. `Found.at(place: i)` gives every field of the case once, by name, in any order, as for a [structure](#structures).
+
+- **A `match` lists all fields of the case,** by their names, in any order. In the block they are bindings that cannot change. The names follow the [rules for bindings](#bindings), so none of them can repeat one that is visible. A field cannot get another name.
+- **The block has copies,** made before it runs. Changing the variable that was matched does not change them. A copied array or structure counts for [`@deny(copy)`](#contracts).
+- **There is no other way to a field.** `found.place` is an error.
+- **`==` and `!=` do not work** if any case of the enumeration has fields.
+- **A field can have any type that does not own something.** `[i64]`, a structure that owns an array, and `File` are errors. An enumeration cannot contain itself.
+
+A value takes 1 byte for the case and room for the fields. Two cases use the same room for fields of the same type. Fields of different types have room of their own, also if they are in different cases. So `Found` takes 16 bytes in C, and `enum A { a(x: i64), b(y: f64) }` takes 24.
 
 ## Bindings
 
@@ -852,7 +887,7 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0209 | A [test](#tests) is `main`, or has `pub`, a result, a parameter with `mut` or `move`, or one with a file or an enumeration in it, or something that is not a test calls it |
 | E0210 | A `match` does not handle every case and has no `else` |
 | E0300 | Type mismatch |
-| E0301 | Wrong number of arguments, a field is missing or given twice, or an enumeration is used like a structure |
+| E0301 | Wrong number of arguments, a field is missing or given twice, also in a `match`, or an enumeration is used like a structure |
 | E0302 | Assignment to or lending of an immutable binding, or assignment to the length of an array or to a case |
 | E0303 | A path does not return a value |
 | E0304 | Unreachable statement, or a case of a `match` that was handled before |
@@ -872,12 +907,12 @@ A rejected program produces at least one error, each with a stable code. An impl
 | E0501 | Files import each other in a circle |
 | E0502 | The file does not declare the imported name |
 | E0503 | The imported name is private to its file, or is a test |
-| E0504 | A public function or structure mentions a private structure or enumeration |
+| E0504 | A public function, structure or enumeration mentions a private structure or enumeration |
 | E0505 | The library and `packages` both have the imported name |
 | E0506 | A package declares a C function |
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, enumerations whose cases have fields, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, cases that own an array or a file, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

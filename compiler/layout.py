@@ -1,7 +1,8 @@
 """How types are written, and the space their values need.
 
 Types are strings: i64, f64, u8, bool, str, unit, [8 of i64] for an array and the name
-of a structure. State of an enumeration is enum State, and u8 in the IR. [i64] is an array of any length, for a variable, a parameter or a result.
+of a structure. An enumeration State is enum State, and u8 in the IR. With fields in its cases, it is
+like a structure, and its type is only the name. [i64] is an array of any length, for a variable, a parameter or a result.
 A structure can have a field of type [i64], and then owns the array: it is given away and
 freed as a whole. No array has elements that own something.
 A File of the module system is owned in the same way, and is closed instead of freed.
@@ -90,6 +91,24 @@ def is_enum(ty):
 def in_ir(ty):
     """The type in the IR, which only knows the numbers of cases."""
     return ty and re.sub(ENUM + r'[\w@]+', 'u8', ty)
+
+
+def shared(cases):
+    """Places for the fields of all cases, given the types of the fields of each.
+
+    Returns the types of the places, and the place of each field of each case. A value has only one case, so cases
+    share the places of the same type. The number of the case comes before them.
+    """
+    types, places = ['u8'], []
+    for fields in cases:
+        taken = []
+        for ty in fields:
+            at = next((n for n, other in enumerate(types) if n and other == ty and n not in taken), len(types))
+            if at == len(types):
+                types.append(ty)
+            taken.append(at)
+        places.append(taken)
+    return types, places
 
 
 def is_composite(ty):

@@ -15,11 +15,13 @@ import threading
 
 from . import syntax as ast
 from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE, plain
-from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, owned_by, is_enum
+from .layout import CONVERSIONS, FILE, IS_FOLDER, LONGEST_PATH, MOST_READ, NO_NAME, PROBLEMS, REASONS, SQUARE_ROOT, UNKNOWN_PROBLEM, any_length, is_composite, is_enum, owned_by
 
 MAX_CALLS = 1000
 COMPARISONS = ('==', '!=', '<', '<=', '>', '>=')
 MAX_LENGTH = 2 ** 27
+# Where a value of an enumeration with fields has the number of its case. No field has this name.
+CASE = ''
 
 
 class Trap(Exception):
@@ -274,9 +276,12 @@ class Interpreter:
             elif node.otherwise:
                 self.block(node.otherwise, env)
         elif isinstance(node, ast.Match):
-            case = self.condition(node.value, env)
-            body = next((arm.body for arm in node.arms if arm.case == case), node.otherwise)
-            self.block(body, env)
+            value = self.condition(node.value, env)
+            case = value[CASE] if isinstance(value, dict) else value
+            arm = next((arm for arm in node.arms if arm.case == case), None)
+            for part in arm.parts if arm else ():
+                env[part.binding] = self.own(value[part.name])
+            self.block(arm.body if arm else node.otherwise, env)
         elif isinstance(node, ast.While):
             while self.condition(node.condition, env):
                 self.block(node.body, env)
@@ -406,11 +411,12 @@ class Interpreter:
             array = self.value(node.base, env)
             return array[self.element(node, array, env)]
         if isinstance(node, ast.Make):
-            return {init.name: self.own(self.value(init.value, env)) for init in node.fields}
+            made = {init.name: self.own(self.value(init.value, env)) for init in node.fields}
+            return made if node.case is None else {CASE: node.number, **made}
         if isinstance(node, ast.Lend):
             return self.value(node.place, env)
         if isinstance(node, ast.Field) and node.case is not None:
-            return node.case
+            return {CASE: node.case} if is_composite(node.ty) else node.case
         if isinstance(node, ast.Field):
             base = self.value(node.base, env)
             if isinstance(base, str):
@@ -521,6 +527,11 @@ def _divide(a, b):
 
 def _replace(old, new):
     """Write a value over another. Whoever holds the old one or a part of it sees the change, as in memory."""
+    if isinstance(new, dict) and CASE in new:
+        # Another case has other fields. A match copies those that it uses, so nobody holds a part.
+        old.clear()
+        old.update(new)
+        return
     for part, value in new.items() if isinstance(new, dict) else enumerate(new):
         if isinstance(value, (dict, list)):
             _replace(old[part], value)

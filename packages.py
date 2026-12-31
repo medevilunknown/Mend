@@ -143,7 +143,8 @@ class Package:
             if name in declared and name not in seen:
                 seen.add(name)
                 item = declared[name]
-                parts = [f'{field.name}: {show(field.type)}' for field in item.fields] if isinstance(item, syntax.Struct) else [case.name for case in item.cases]
+                fields = lambda holder: ', '.join(f'{field.name}: {show(field.type)}' for field in holder.fields)  # noqa: E731
+                parts = [fields(item)] if isinstance(item, syntax.Struct) else [case.name + (f'({fields(case)})' if case.fields else '') for case in item.cases]
                 found[plain(name)] = f'{"struct" if isinstance(item, syntax.Struct) else "enum"} {{ {", ".join(parts)} }}'
         return found
 

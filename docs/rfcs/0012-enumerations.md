@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-31
 
-The first step works: cases without fields, `match` and `==`, as in the [specification](../SPEC.md#enumerations). Cases with fields are not built yet. The [questions](#decisions) are decided as suggested.
+The first two steps work: cases with and without fields, `match` and `==`, as in the [specification](../SPEC.md#enumerations). Cases that own arrays are not built yet. The [questions](#decisions) are decided as suggested.
 
 ## Problem
 
@@ -29,7 +29,7 @@ Some values are one of a few cases: a search finds a place or nothing, and a rea
   }
   ```
 
-  `Parsed` in [`lib/text.mend`](../../lib/text.mend) has the same shape, and nothing makes its callers look at `good`.
+  `Parsed` in `lib/text.mend` had the same shape, and nothing made its callers look at `good`. Since the second step it is an enumeration.
 - **A case that was forgotten.** If the reader gets a sixth state, no message names the places that have to handle it.
 
 ## Proposal
@@ -82,8 +82,8 @@ After a `match` in which every block returns, a function needs no other `return`
 
 ## Costs
 
-- **Memory:** a value without fields takes one byte. With fields, it will be one byte for the case, and room for the fields of the largest case, plus what alignment adds. `Found` takes 16 bytes in C, as many as the structure above.
-- **Time:** a `match` becomes comparisons of one byte, one after the other. `csv` compares its state for each byte, and `summary` [takes as long as before](../../apps/README.md#with-names-for-states): 2.2% more with clang and 0.4% less with gcc, on a machine where an unchanged program differed by up to 6.2%. A first version was 15% slower, because of how its steps were ordered.
+- **Memory:** a value without fields takes one byte. With fields, it is one byte for the case and room for the fields, plus what alignment adds. This proposal first said that the room is that of the largest case. It can be more: cases share room only for fields of the same type, so that no stage of the compiler has to know bytes with two meanings. `Found` takes 16 bytes in C, as many as the structure above. `enum A { a(x: i64), b(y: f64) }` takes 24 and not 16.
+- **Time:** a `match` becomes comparisons of one byte, one after the other. `csv` compares its state for each byte, and `summary` [takes as long as before](../../apps/README.md#with-names-for-states): 2.2% more with clang and 0.4% less with gcc, on a machine where an unchanged program differed by up to 6.2%. A first version was 15% slower, because of how its steps were ordered. With `read_number` as an enumeration with fields, `summary` [takes as long as before](../../apps/README.md#with-a-number-or-nothing) too.
 - **Two new keywords,** `enum` and `match`. No program in either repository uses them as names. Others would have to rename theirs.
 - **No common type for "a value or nothing".** That needs generics. Until then each file declares its own `Found`.
 
@@ -108,5 +108,5 @@ All four were decided as suggested, on 2026-12-31.
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
 1. Done. **Cases without fields,** with `match`, `else`, `==` and the language server. *Finished when* `csv` uses `State`, the change from 3 to 5 is rejected, and `summary` is measured before and after.
-2. **Cases with fields.** *Finished when* the search above runs, and `read_number` in the library gives back a number or nothing.
+2. Done. **Cases with fields.** *Finished when* the search above runs, and `read_number` in the library gives back a number or nothing. A limit that showed up: fields keep their names in a `match`, and names cannot repeat, so a `match` inside another one cannot list the same field again. Something like `at(place: other)` could solve that later.
 3. **Cases that own arrays,** if question 4 is decided that way. *Finished when* the second check rejects a missing and a double free in a `match`.

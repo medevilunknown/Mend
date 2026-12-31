@@ -195,10 +195,10 @@ fn nearest_fraction(decimal: Decimal) -> f64 {
     return whole * power_of_two(power / 2) * power_of_two(power - power / 2)
 }
 
-pub struct Parsed { value: f64, good: bool }
+pub enum Parsed { number(value: f64), nothing }
 
 // The f64 nearest to digits / 10^places, for up to 18 digits and 22 places. If that is too close to call,
-// the result is not good.
+// there is no result.
 fn divided(digits: i64, places: i64) -> Parsed {
     let mut divisor = 1.0
     let mut i = 0
@@ -223,7 +223,8 @@ fn divided(digits: i64, places: i64) -> Parsed {
     let rest = (high - product + more + low) / divisor
     let margin = size(rest) * power_of_two(-50)
     let result = first + (rest - margin)
-    return Parsed(value: result, good: result == first + (rest + margin))
+    if result == first + (rest + margin) { return Parsed.number(value: result) }
+    return Parsed.nothing
 }
 
 // The f64 nearest to digits * 10^power, for digits that are not negative.
@@ -240,8 +241,10 @@ fn scaled(digits: i64, power: i64) -> f64 {
         return f64(digits) * factor
     }
     if power < 0 && power >= -22 {
-        let near = divided(digits, -power)
-        if near.good { return near.value }
+        match divided(digits, -power) {
+            number(value) { return value }
+            nothing { }
+        }
     }
     return nearest_fraction(decimal_of(digits, power))
 }
@@ -263,11 +266,10 @@ fn is_digit(byte: u8) -> bool { return byte >= u8(48) && byte <= u8(57) }
 pub fn is_blank(byte: u8) -> bool { return byte == u8(32) || byte == u8(9) }
 
 // Reads a number such as 12, -0.5, .5 or 1.5e-7, with spaces around it. The result is the nearest f64.
-// It is not good if there is anything else, or if the number is too large.
+// There is no number if there is anything else, or if it is too large.
 @deny(io, alloc, recursion)
 pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
-    let bad = Parsed(value: 0.0, good: false)
-    if from < 0 || end > bytes.len { return bad }
+    if from < 0 || end > bytes.len { return Parsed.nothing }
     let mut i = from
     let mut last = end
     while i < last && is_blank(bytes[i]) { i = i + 1 }
@@ -299,7 +301,7 @@ pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
         }
         i = i + 1
     }
-    if !some { return bad }
+    if !some { return Parsed.nothing }
     let stop = i
     let mut exponent = 0
     if i < last && (bytes[i] == u8(101) || bytes[i] == u8(69)) {
@@ -309,7 +311,7 @@ pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
             down = bytes[i] == u8(45)
             i = i + 1
         }
-        if i == last { return bad }
+        if i == last { return Parsed.nothing }
         while i < last && is_digit(bytes[i]) {
             // A larger one is infinity or 0 for every text that fits into memory.
             if exponent < 100000000000000 { exponent = 10 * exponent + i64(bytes[i]) - 48 }
@@ -317,7 +319,7 @@ pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
         }
         if down { exponent = -exponent }
     }
-    if i < last { return bad }
+    if i < last { return Parsed.nothing }
     let mut value = 0.0
     if long {
         let mut d = empty_decimal()
@@ -339,7 +341,8 @@ pub fn read_number(bytes: [u8], from: i64, end: i64) -> Parsed {
         value = scaled(digits, power + exponent)
     }
     if negative { value = -value }
-    return Parsed(value: value, good: size(value) < infinity())
+    if size(value) < infinity() { return Parsed.number(value: value) }
+    return Parsed.nothing
 }
 
 // The digits of a fraction and where the point is: 0.digits * 10^point.
@@ -467,10 +470,11 @@ pub fn add_fraction(mut text: Text, x: f64) {
 @test fn a_fraction_is_read_as_it_was_written(x: f64) {
     let mut text = empty_text()
     add_fraction(mut text, x)
-    let found = read_number(text.bytes, 0, text.used)
-    expect(found.good == (x - x == 0.0))
-    // The second part tells -0.0 from 0.0.
-    if found.good { expect(found.value == x && 1.0 / found.value == 1.0 / x) }
+    match read_number(text.bytes, 0, text.used) {
+        // The second part tells -0.0 from 0.0.
+        number(value) { expect(value == x && 1.0 / value == 1.0 / x) }
+        nothing { expect(x - x != 0.0) }
+    }
 }
 
 @test fn an_integer_is_read_with_blanks_around_it(n: i64, before: u8, after: u8) {
@@ -486,8 +490,10 @@ pub fn add_fraction(mut text: Text, x: f64) {
         add_byte(mut text, u8(9))
         i = i + 1
     }
-    let found = read_number(text.bytes, 0, text.used)
-    expect(found.good && found.value == f64(n))
+    match read_number(text.bytes, 0, text.used) {
+        number(value) { expect(value == f64(n)) }
+        nothing { expect(false) }
+    }
 }
 
 @test fn a_zero_after_the_point_changes_nothing(digits: i64, power: i64) {
@@ -500,14 +506,24 @@ pub fn add_fraction(mut text: Text, x: f64) {
     add_byte(mut long, u8(69))
     add_integer(mut short, power % 400)
     add_integer(mut long, power % 400)
-    let a = read_number(short.bytes, 0, short.used)
-    let b = read_number(long.bytes, 0, long.used)
-    expect(a.good == b.good && a.value == b.value)
+    let mut a = infinity()
+    let mut b = infinity()
+    match read_number(short.bytes, 0, short.used) {
+        number(value) { a = value }
+        nothing { }
+    }
+    match read_number(long.bytes, 0, long.used) {
+        number(value) { b = value }
+        nothing { }
+    }
+    expect(a == b)
 }
 
 @test fn reading_any_bytes_never_stops(bytes: [u8], from: i64, end: i64) {
-    let found = read_number(bytes, from, end)
-    expect(found.value == found.value)
+    match read_number(bytes, from, end) {
+        number(value) { expect(value - value == 0.0) }
+        nothing { }
+    }
 }
 
 @test fn added_bytes_are_there(first: [u8], bytes: [u8], from: i64, end: i64) {

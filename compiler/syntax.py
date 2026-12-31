@@ -99,11 +99,14 @@ class Init(Node):
 
 @dataclass(eq=False)
 class Make(Expr):
-    """A new structure."""
+    """A new structure, or a value of a case with fields, as in Found.at(place: 1)."""
     name: str
     name_span: Span
+    case: Optional[str]
+    case_span: Optional[Span]
     fields: List[Init]
     ty: Any = derived()
+    number: Any = derived()     # that of the case
 
 
 @dataclass(eq=False)
@@ -207,10 +210,18 @@ class If(Node):
 
 
 @dataclass(eq=False)
+class Part(Node):
+    """A field of a case that a match gives a name."""
+    name: str
+    binding: Any = derived()
+
+
+@dataclass(eq=False)
 class Arm(Node):
     """What a match does in one case."""
     name: str
     name_span: Span
+    parts: List[Part]
     body: Block
     case: Any = derived()   # its number
 
@@ -269,7 +280,10 @@ class Struct(Node):
 
 @dataclass(eq=False)
 class Case(Node):
+    """One case of an enumeration. Its name comes first."""
     name: str
+    fields: List[Param]
+    types: Any = derived()  # the type of each field by name
 
 
 @dataclass(eq=False)
@@ -279,6 +293,11 @@ class Enum(Node):
     name_span: Span
     cases: List[Case]
     numbers: Any = derived()  # the number of each case by name
+
+    @property
+    def composite(self):
+        """Whether a case has fields. Its values are like structures then, and numbers otherwise."""
+        return any(case.fields for case in self.cases)
 
 
 @dataclass(eq=False)

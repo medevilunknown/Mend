@@ -490,6 +490,53 @@ fn next(state: State) -> State {
         self.assertEqual([(item['name'], item['kind']) for item in found[0]['children']], [('start', 22), ('stop', 22)])
 
 
+class CaseFields(Server):
+    TEXT = '''import Mark from "b.mend"
+
+enum Found {
+    // Counted from 0.
+    at(place: i64, mark: Mark),
+    nothing
+}
+
+fn next(found: Found) -> Found {
+    match found {
+        at(mark, place) { return Found.at(mark: mark, place: place + 1) }
+        nothing { return Found.nothing }
+    }
+}
+'''
+
+    def setUp(self):
+        super().setUp()
+        self.write('b.mend', 'pub enum Mark { x(y: f64) }\n')
+        self.name, self.running = self.uri('a.mend'), self.editor()
+        self.running.open(self.name, self.TEXT)
+        self.assertEqual(self.running.errors(self.name), [])
+
+    def test_hover(self):
+        case = 'Found.at(place: i64, mark: Mark)\n```\n\nCounted from 0.'
+        for words, number, code in (('at(', 0, case), ('at(', 1, case), ('at(', 2, case), ('nothing', 1, 'Found.nothing\n```'), ('place', 0, 'place: i64\n```'),
+                                    ('mark', 0, 'mark: Mark\n```'), ('place', 1, 'let place: i64\n```'), ('mark', 1, 'let mark: Mark\n```'),
+                                    ('mark', 2, 'mark: Mark\n```'), ('mark', 3, 'let mark: Mark\n```'), ('Mark', 1, 'pub enum Mark { x(y: f64) }\n```')):
+            with self.subTest(words, number=number):
+                found = self.running.at('hover', self.name, place(self.TEXT, words, number))
+                self.assertEqual(found['contents']['value'], '```mend\n' + code)
+
+    def test_definition(self):
+        for words, number, first in (('at(', 1, 0), ('at(', 2, 0), ('mark', 2, 0), ('mark', 3, 1), ('place', 3, 1)):
+            with self.subTest(words, number=number):
+                self.assertEqual(self.running.at('definition', self.name, place(self.TEXT, words, number)),
+                                 {'uri': self.name, 'range': place(self.TEXT, words.strip('('), first)})
+
+    def test_symbols(self):
+        found = self.running.ask('textDocument/documentSymbol', {'textDocument': {'uri': self.name}})['result']
+        at, nothing = found[0]['children']
+        self.assertEqual(at['selectionRange'], place(self.TEXT, 'at'))
+        self.assertEqual([(item['name'], item['kind'], item['detail']) for item in at['children']], [('place', 8, 'i64'), ('mark', 8, 'Mark')])
+        self.assertEqual(nothing['children'], [])
+
+
 class Completion(Server):
     """The bar in each text is the cursor."""
     START = '''import exp as power from numbers
@@ -578,6 +625,18 @@ fn main() {
         self.assertNotIn('enum', found)
         self.assertIn('State', self.offered(start + 'let a: |\n}\n'))
         self.assertIn('state', self.offered(start + 'match |\n}\n'))
+
+    def test_fields_of_cases(self):
+        start = 'enum Found { at(place: i64, sure: bool), nothing }\nfn f(found: Found) {\n    '
+        for body, names in {'let a = Found.|': {'at', 'nothing'}, 'let a = Found.at(|)': {'place', 'sure'}, 'let a = Found.at(sure: true, |)': {'place'},
+                            'f(Found.at(pl|': {'place', 'sure'}, 'match found { at(|) { } }': {'place', 'sure'}, 'match found { at(sure, |) { } nothing { } }': {'place'},
+                            'match found { at(|': {'place', 'sure'}, 'match found { nothing(|) { } }': set(), 'let a = Found.nothing(|)': set(),
+                            'match found { | }': {'at', 'nothing', 'else'}}.items():
+            with self.subTest(body):
+                self.assertEqual(set(self.offered(start + body + '\n}\n')), names)
+        found = self.offered(start + 'match found { at(place, sure) { let a = | } nothing { } }\n}\n')
+        self.assertEqual(found['place']['detail'], 'let place: i64')
+        self.assertNotIn('place', self.offered(start + 'match found { at(place, sure) { } nothing { let a = | } }\n}\n'))
 
     def test_fields_of_a_new_value(self):
         self.assertEqual(set(self.inside('let p = Point(|)')), {'x', 'size'})

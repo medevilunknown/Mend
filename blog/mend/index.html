@@ -46,7 +46,7 @@
 <p>Mend can also <a href="/mend/docs/#calling-c">call C functions</a> with numbers. The compiler cannot look into them, so a promise that depends on one needs your word for it: <code>@assume(no io)</code>. A test build stops the program if that turns out to be false. This is experimental.</p>
 <p><a href="/mend/install/">Install Mend</a> · <a href="/mend/learn/">Learn the basics</a> · <a href="/mend/docs/">Read the specification</a> · <a href="/playground/">Open the playground</a></p>
 <h2 id="proposed">Proposed</h2>
-<p><a href="/research/enumerations/">Enumerations whose cases carry values</a>, such as a place or nothing. Plain ones, with <code>match</code>, already work.</p>
+<p><a href="/research/enumerations/">Enumerations whose cases own arrays</a>, such as a text or nothing. Cases with other fields, and <code>match</code>, already work.</p>
 <p>A promise that a function never waits. It needs an exact meaning first.</p>
 <h2 id="does-not-exist-yet">Does not exist yet</h2>
 <p>A list of packages to search, a complete standard library, lists, trees, concurrency and calls to languages other than C.</p>

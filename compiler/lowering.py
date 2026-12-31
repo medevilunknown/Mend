@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, in_ir, is_composite, is_enum, owned_by, split_array
+from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, in_ir, is_composite, is_enum, owned_by, shared, split_array
 from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
 from .source import Span
 
@@ -12,8 +12,14 @@ OPS = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem', '==': 'eq', '
 
 def lower(program):
     structs = [ir.Struct(s.name, [ir.Slot(f.name, in_ir(f.type.ty)) for f in s.fields]) for s in program.structs]
-    # The number and type of each field, by the names of the structure and the field.
+    # The number and type of each field, by the names of the structure and the field, and of the enumeration, the case and the field.
     fields = {s.name: {f.name: (n, f.ty) for n, f in enumerate(s.fields)} for s in structs}
+    for enum in program.enums:
+        if enum.composite:
+            types, places = shared([[in_ir(ty) for ty in case.types.values()] for case in enum.cases])
+            structs.append(ir.Struct(enum.name, [ir.Slot(f'field{n}' if n else 'case', ty) for n, ty in enumerate(types)]))
+            for case, taken in zip(enum.cases, places):
+                fields[enum.name, case.name] = {name: (n, types[n]) for name, n in zip(case.types, taken)}
     externs = [ir.Extern(e.name, e.header, [ir.passed(p.type.ty) for p in e.params],
                          e.result.ty if e.result else None, [p.mutable for p in e.params],
                          [effect.name for effect in e.assume], e.name_span)
@@ -204,7 +210,13 @@ class _Lowerer:
 
     def match(self, node):
         """Compare with one case after the other. The last block needs no comparison, because the checker found every case."""
-        value, before, exits = self.condition(node.value), set(self.full), []
+        parts = is_composite(node.value.ty)
+        if parts:
+            whole = self.reference(node.value)
+            value = self.emit('read', node.value.span, 'u8', [self.part(whole, (0, 'u8'), node.value.span)])
+        else:
+            value = self.condition(node.value)
+        before, exits = set(self.full), []
         blocks = [(arm, arm.body) for arm in node.arms] + ([(None, node.otherwise)] if node.otherwise else [])
         for arm, body in blocks:
             other = None
@@ -214,12 +226,22 @@ class _Lowerer:
                 self.end('branch', arm.name_span, [same], [then, other])
                 self.start(then)
             self.full = set(before)
+            for part in arm.parts if arm else ():
+                self.taken(part, self.part(whole, self.fields[node.value.ty, arm.name][part.name], part.span))
             self.statements(body)
             if self.block:
                 exits.append((self.block, self.full, _end(body)))
             if other is not None:
                 self.start(other)
         self.join(exits, node)
+
+    def taken(self, part, place):
+        """Copy a field of a case to a variable. The value it is in can change while the block runs."""
+        slot = self.bind(part.binding)
+        if is_composite(part.binding.ty):
+            self.emit('copy', part.span, args=[self.address(slot, part.span), place])
+        else:
+            self.emit('store', part.span, args=[self.emit('read', part.span, part.binding.ty, [place])], imm=slot)
 
     def case(self, number, span):
         return self.emit('narrow', span, 'u8', [self.emit('const', span, 'i64', imm=number)])
@@ -332,9 +354,9 @@ class _Lowerer:
         if isinstance(node, ast.Index):
             base = self.reference(node.base)
             return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
-        if isinstance(node, ast.Field) and node.base.ty == 'str':
+        if isinstance(node, ast.Field) and node.case is None and node.base.ty == 'str':
             return self.emit('bytes', node.span, '&' + node.ty, [self.value(node.base)])
-        if isinstance(node, ast.Field):
+        if isinstance(node, ast.Field) and node.case is None:
             return self.part(self.reference(node.base), self.fields[node.base.ty][node.name], node.span)
         if any_length(node.ty):
             value, slot = self.owned(node), self.new_slot(ir.UNNAMED, node.ty)
@@ -356,9 +378,13 @@ class _Lowerer:
             element = split_array(node.ty)[1]
             for n, item in enumerate(node.items):
                 self.initialize(self.part(place, (n, element), item.span), item)
+        elif isinstance(node, ast.Field) and node.case is not None:
+            self.tag(place, node.case, node.span)
         elif isinstance(node, ast.Make):
+            if node.case is not None:
+                self.tag(place, node.number, node.case_span)
             for init in node.fields:
-                number, ty = self.fields[node.name][init.name]
+                number, ty = self.fields[node.name if node.case is None else (node.name, node.case)][init.name]
                 if any_length(ty):
                     self.emit('put', init.span, args=[place, self.owned(init.value)], imm=number)
                 else:
@@ -374,6 +400,10 @@ class _Lowerer:
             self.emit('call', node.span, args=args + [place], imm=node.name)
         else:
             self.emit('copy', node.span, args=[place, self.reference(node)])
+
+    def tag(self, place, number, span):
+        """Write which case a value with fields has."""
+        self.emit('write', span, args=[self.part(place, (0, 'u8'), span), self.case(number, span)])
 
     def part(self, place, part, span):
         """Refer to an element or field, given its number and type."""

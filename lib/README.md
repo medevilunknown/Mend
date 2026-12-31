@@ -90,7 +90,7 @@ Nanoseconds for one call, and for `multiply` for one multiplication and addition
 | `empty_text()`, `make_room(mut text, more)` | A `Text` with its `bytes`, of which the first `used` count |
 | `add_byte(mut text, byte)`, `add_bytes(mut text, bytes, from, end)` | Adds at the end |
 | `add_integer(mut text, n)`, `add_fraction(mut text, x)` | Adds a number with the digits of `print`, but a whole one without `.0` |
-| `read_number(bytes, from, end)` | A `Parsed` with the nearest `f64` as `value`, and `good` if the text is a number |
+| `read_number(bytes, from, end)` | A `Parsed`, which is `number(value)` with the nearest `f64`, or `nothing` if the text is no number |
 
 `read_number` takes any number of digits and never allocates. [The tests](../tests/test_text.py) compare it with Python for almost 10,000 texts, among them the hardest ones: numbers in the middle between two fractions, or as close to it as 18 digits allow, and some with hundreds of digits.
 

@@ -5,7 +5,7 @@ import re
 import sys
 
 from . import syntax as ast
-from .lexer import INT_MAX, tokenize
+from .lexer import INT_MAX, Token, tokenize
 from .source import PACKAGES, Diagnostic, Span, in_library
 
 # Bounds recursion here and in every later pass over the tree.
@@ -205,7 +205,7 @@ class Parser:
         self.expect('{')
         if self.token.kind == '}':
             self.fail('a structure needs at least one field')
-        fields = self.declarations('}')
+        fields = self.declarations('}', marked=False)
         return ast.Struct(_span(start, self.expect('}')), public, name.value, name.span, fields)
 
     def enum(self, start, public):
@@ -217,20 +217,22 @@ class Parser:
         if self.token.kind == '}':
             self.fail('an enumeration needs at least one case')
         while self.token.kind != '}':
-            case = self.expect('name')
-            cases.append(ast.Case(case.span, case.value))
-            if self.token.kind == '(':
-                self.fail('a case cannot have fields yet')
+            case, fields, end = self.expect('name'), [], None
+            if self.accept('('):
+                if self.token.kind == ')':
+                    self.fail('a case without fields has no parentheses')
+                fields, end = self.declarations(')', marked=False), self.expect(')')
+            cases.append(ast.Case(_span(case, end or case), case.value, fields))
             if not self.accept(','):
                 break
         return ast.Enum(_span(start, self.expect('}')), public, name.value, name.span, cases)
 
-    def declarations(self, end):
-        """Names with their types, up to a closing token."""
+    def declarations(self, end, marked=True):
+        """Names with their types, up to a closing token. Those of a function can be marked with mut or move."""
         found = []
         while self.token.kind != end:
-            mutable = end == ')' and self.accept('mut') is not None
-            taken = end == ')' and not mutable and self.accept('move') is not None
+            mutable = marked and self.accept('mut') is not None
+            taken = marked and not mutable and self.accept('move') is not None
             name = self.expect('name')
             self.expect(':')
             ty = self.type()
@@ -381,10 +383,18 @@ class Parser:
             name = self.advance()
             if self.token.kind == '.':
                 self.fail('in a match, a case is written without its type')
-            if self.token.kind == '(':
-                self.fail('a case cannot have fields yet')
+            parts = []
+            if self.accept('('):
+                while not parts or self.token.kind != ')':
+                    part = self.expect('name')
+                    if self.token.kind == ':':
+                        self.fail('in a match, the fields of a case are written without values')
+                    parts.append(ast.Part(part.span, part.value))
+                    if not self.accept(','):
+                        break
+                self.expect(')')
             body = self.block()
-            arms.append(ast.Arm(_span(name, body), name.value, name.span, body))
+            arms.append(ast.Arm(_span(name, body), name.value, name.span, parts, body))
         end = self.expect('}')
         self.leave()
         return ast.Match(_span(start, end), value, arms, otherwise)
@@ -424,7 +434,7 @@ class Parser:
         if start.kind == 'new':
             return self.new()
         if start.kind not in ('-', '!'):
-            return self.postfix(*self.primary())
+            return self.postfix(*self.primary(), made=True)
         self.advance()
         self.enter()
         operand, depth = self.unary()
@@ -438,12 +448,13 @@ class Parser:
         node, depth = self.array(start) if self.token.kind == '[' else self.primary()
         if isinstance(node, ast.New):
             return node, depth
-        node, depth = self.postfix(node, depth)
+        node, depth = self.postfix(node, depth, made=True)
         if depth >= MAX_DEPTH:
             self.too_deep(start.span)
         return ast.New(_span(start, node), None, node), depth + 1
 
-    def postfix(self, node, depth):
+    def postfix(self, node, depth, made=False):
+        """The parts of a value. With made, it can also be a new value of a case with fields."""
         while self.token.kind in ('[', '.'):
             if self.token.kind == '[':
                 index, index_depth, end = self.subscript()
@@ -453,6 +464,9 @@ class Parser:
                 if self.token.kind != 'name':
                     self.fail('expected the name of a field')
                 name = self.advance()
+                if made and self.token.kind == '(' and isinstance(node, ast.Name):
+                    node, depth = self.call(Token('name', node.name, node.span), name), self.call_depth
+                    continue
                 base, node, depth = node, ast.Field(_span(node, name), node, name.value, name.span), depth + 1
                 if isinstance(base, ast.Name):
                     node.owner = base.name
@@ -536,11 +550,13 @@ class Parser:
             self.too_deep(start.span)
         return (ast.Lend if start.kind == 'mut' else ast.Move)(_span(start, place), place), depth + 1
 
-    def call(self, name):
+    def call(self, name, case=None):
         self.enter()
         self.expect('(')
         args, depth = [], 0
         named = self.token.kind == 'name' and self.tokens[self.at + 1].kind == ':'
+        if case and not named:
+            self.fail(f'expected the name of a field and :, as in {name.value}.{case.value}(field: 1)')
         while self.token.kind != ')':
             if named:
                 field = self.expect('name')
@@ -555,4 +571,7 @@ class Parser:
         if depth >= MAX_DEPTH:
             self.too_deep(name.span)
         self.call_depth = depth + 1
-        return self.refer((ast.Make if named else ast.Call)(_span(name, end), name.value, name.span, args))
+        whole = _span(name, end)
+        if named:
+            return self.refer(ast.Make(whole, name.value, name.span, case and case.value, case and case.span, args))
+        return self.refer(ast.Call(whole, name.value, name.span, args))
