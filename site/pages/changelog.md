@@ -12,16 +12,19 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 
 **Mend**
 
-- The command is called `mendlang` now, so that nobody mixes it up with the security scanner `mend` of Mend.io. The language and its files are still Mend and `.mend`. If you made a link to the command, [make it again](/mend/install/#use-it-from-any-folder), and install version 0.4.0 of the VS Code extension
+- The command is called `mendlang` now, so that nobody mixes it up with the security scanner `mend` of Mend.io. The language and its files are still Mend and `.mend`. If you made a link to the command, [make it again](/mend/install/#use-it-from-any-folder), and install version 0.5.0 of the VS Code extension
 - The [proposal for packages](/research/packages/) is decided, and its first step is built. A folder that you copy to `packages/csv` can be imported with [`import cells from csv`](/mend/docs/#packages), without a change to its files
 - [`mendlang add`](/mend/docs/#packages) copies a package into a program. An update stops if a function can do more than before, for example print, or if a program may not build any more. `mendlang packages` finds copies that somebody changed
 - It also takes [the address of a Git repository](/mend/docs/#from-a-git-repository), and records the exact commit. Nothing in the repository runs
 - The first package is [`csv`](https://github.com/medevilunknown/Mend/tree/main/shared). `summary` uses it, and so does a new program, [`columns`](https://github.com/medevilunknown/Mend/tree/main/apps/columns), which picks columns of a table by name
-- The language server finds packages too
+- [Enumerations](/mend/docs/#enumerations): `enum State { plain, quotes, after }` is a type with three values and no others, and `match` has to handle each of them. A case can have fields, as in `enum Found { at(place: i64), nothing }`. Cases cannot own arrays yet
+- `read_number` in the library gives a number or `nothing`, so a program cannot use a number that was not there. `csv` has names for its states
+- The language server finds packages, and knows enumerations. It can list the uses of a name in the open files and what they import
 
 **Anvil** · [pull request 56](https://github.com/medevilunknown/ANVIL/pull/56)
 
 - Packages in both compilers. If an imported name is not found, the message says both places that were searched
+- Enumerations and `match` in both compilers: [cases without fields](https://github.com/medevilunknown/ANVIL/pull/57) and [cases with fields](https://github.com/medevilunknown/ANVIL/pull/58)
 
 ## 30 December 2026
 

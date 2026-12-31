@@ -490,6 +490,54 @@ fn next(state: State) -> State {
         self.assertEqual([(item['name'], item['kind']) for item in found[0]['children']], [('start', 22), ('stop', 22)])
 
 
+class Uses(Server):
+    HALF = '// Half.\npub fn half(n: i64) -> i64 { return n / 2 }\npub struct Point { x: i64 }\nfn own() -> i64 { return half(2) }\n'
+    MAIN = ('import half as part, Point from "lib/half.mend"\n\nfn main() {\n    let x = part(4)\n    let p = Point(x: part(x))\n    print(p.x + x)\n'
+            '    print(sqrt(4.0) + sqrt(9.0))\n}\n')
+
+    def uses(self, uri, where, **context):
+        params = {'textDocument': {'uri': uri}, 'position': where['start'], **({'context': context} if context else {})}
+        return self.running.ask('textDocument/references', params)['result']
+
+    def setUp(self):
+        super().setUp()
+        self.half, self.main = self.write('lib/half.mend', self.HALF), self.uri('main.mend')
+        self.running = self.editor()
+        self.running.open(self.main, self.MAIN)
+        self.assertEqual(self.running.errors(self.main), [])
+
+    def places(self, uri, text, words, numbers):
+        return [{'uri': uri, 'range': place(text, words, number)} for number in numbers]
+
+    def test_in_other_files_and_under_another_name(self):
+        used = self.places(self.half, self.HALF, 'half', (0, 1))
+        here = self.places(self.main, self.MAIN, 'half', (0,)) + self.places(self.main, self.MAIN, 'part', (0, 1, 2))
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'part', 1), includeDeclaration=True), used + here)
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'half')), used + here)
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'part', 2), includeDeclaration=False), used[1:] + here)
+        # Asked where it is declared, the open programs that import it count too. Each place is there once.
+        self.running.open(self.half, self.HALF)
+        self.assertEqual(self.uses(self.half, place(self.HALF, 'half')), used + here)
+
+    def test_a_field_is_not_a_variable_with_its_name(self):
+        field = self.places(self.half, self.HALF, 'x', (0,)) + self.places(self.main, self.MAIN, 'x', (1, 3))
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'x', 3)), field)
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'x')), self.places(self.main, self.MAIN, 'x', (0, 2, 4)))
+
+    def test_what_the_compiler_has(self):
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'sqrt')), self.places(self.main, self.MAIN, 'sqrt', (0, 1)))
+        self.assertIsNone(self.uses(self.main, place(self.MAIN, 'let')))
+        self.assertIsNone(self.uses(self.half, place(self.HALF, 'half')))   # not open
+
+    def test_text_that_is_not_saved(self):
+        self.running.open(self.half, 'fn a() { }\n' + self.HALF)
+        self.assertEqual(self.uses(self.main, place(self.MAIN, 'Point'))[0]['range']['start'], {'line': 3, 'character': 11})
+        self.running.change(self.half, 'fn a( {', 2)
+        self.assertIsNone(self.uses(self.main, place(self.MAIN, 'Point')))
+        self.running.shut(self.half)
+        self.assertEqual(len(self.uses(self.main, place(self.MAIN, 'Point'))), 3)
+
+
 class CaseFields(Server):
     TEXT = '''import Mark from "b.mend"
 
@@ -535,6 +583,15 @@ fn next(found: Found) -> Found {
         self.assertEqual(at['selectionRange'], place(self.TEXT, 'at'))
         self.assertEqual([(item['name'], item['kind'], item['detail']) for item in at['children']], [('place', 8, 'i64'), ('mark', 8, 'Mark')])
         self.assertEqual(nothing['children'], [])
+
+    def test_uses(self):
+        """In a match, the name of a field is a new variable and still names the field."""
+        def uses(words, number):
+            found = self.running.at('references', self.name, place(self.TEXT, words, number))
+            return [where['range'] for where in found]
+        self.assertEqual(uses('at(', 0), [place(self.TEXT, 'at', 0), place(self.TEXT, 'at', 2), place(self.TEXT, 'at', 3)])
+        self.assertEqual(uses('place', 0), [place(self.TEXT, 'place', number) for number in (0, 1, 2)])
+        self.assertEqual(uses('place', 1), [place(self.TEXT, 'place', number) for number in (1, 3)])
 
 
 class Completion(Server):

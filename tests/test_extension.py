@@ -35,6 +35,8 @@ class Extension(unittest.TestCase):
                          '```mend\nfn half(n: i64) -> i64\n```\n\nHalf of it.\n\nEffects: arithmetic')
         self.assertIsNone(found['nothing'])
         self.assertEqual(found['definition'], {'uri': uri, 'range': {'start': {'line': 1, 'character': 3}, 'end': {'line': 1, 'character': 7}}})
+        self.assertEqual([where['range']['start'] for where in found['uses']], [{'line': 3, 'character': 18}])
+        self.assertEqual([where['range']['start']['line'] for where in found['all']], [1, 3])
         # VS Code counts the kinds from 0, and the protocol from 1.
         self.assertEqual([(item['name'], item['kind']) for item in found['symbols']], [('half', 11), ('Point', 22), ('main', 11)])
         self.assertEqual([(item['name'], item['detail'], item['kind']) for item in found['symbols'][1]['children']], [('x', 'f64', 7)])

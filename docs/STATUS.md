@@ -11,8 +11,8 @@ Updated 2026-12-30. Mend is experimental and has no release. The [audit](AUDIT.m
 | Library | [Functions for fractions](../lib): `exp`, `ln`, `tanh`, softmax, a loss and tables, with the same digits on every computer. [Text](../lib#text) that grows, and exact reading of numbers. `import exp from numbers` takes a function from it. [`classify`](../apps/classify) uses it to train a small network |
 | Compiler | Pinned copy of [Anvil](https://github.com/medevilunknown/ANVIL/blob/main/docs/STATUS.md) |
 | Contracts | [`@deny`](SPEC.md#contracts) works for `io`, `arithmetic`, `recursion`, `copy`, `alloc` and `free`. C functions need a claim, [`@assume`](SPEC.md#calling-c), and `--test-claims` stops a program when one about output or allocation is false. Waiting is a [draft RFC](rfcs/0001-resource-contracts.md) |
-| VS Code support | [Errors while typing, completion, hover, go to definition, an outline](../editors/vscode), colours and a file icon, with a script that builds the `.vsix`. Not on the Marketplace |
-| Language server | New and experimental: [`mendlang serve`](../editors/README.md) for any editor. No renaming or list of uses |
+| VS Code support | [Errors while typing, completion, hover, go to definition, a list of uses, an outline](../editors/vscode), colours and a file icon, with a script that builds the `.vsix`. Not on the Marketplace |
+| Language server | New and experimental: [`mendlang serve`](../editors/README.md) for any editor. No renaming. The list of uses covers open files and what they import |
 | Mend Bench | [Five workloads against C, Rust and Python](SCORECARD.md) |
 | Website | [Static pages and a browser playground](../blog) that also draws a program as a map. Deployment is tracked separately |
 | `mendlang` command | `check`, `run`, `build` and `test`. [Tests](SPEC.md#tests) are functions marked with `@test`. For a test with parameters, the command [chooses 1,000 values](SPEC.md#tests-that-search-for-a-mistake) and shows the smallest case that fails |

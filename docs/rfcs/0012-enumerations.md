@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-31
 
-The first two steps work: cases with and without fields, `match` and `==`, as in the [specification](../SPEC.md#enumerations). Cases that own arrays are not built yet. The [questions](#decisions) are decided as suggested.
+The first two steps work: cases with and without fields, `match` and `==`, as in the [specification](../SPEC.md#enumerations). Cases that own arrays are not built yet. The [first four questions](#decisions) are decided as suggested, and the [fifth](#open-question) is open.
 
 ## Problem
 
@@ -103,10 +103,19 @@ All four were decided as suggested, on 2026-12-31.
 3. **Does `match` give a value?** `let n = match … ` would be shorter in places. Suggested: not at first. `if` gives none either, and both should change together.
 4. **Can a case own an array?** For example `text(bytes: [u8])`. Suggested: as a last step. What has to be freed then depends on the case, so the second check of ownership has to learn it. Until then it is an error with its own message.
 
+## Open question
+
+**5. What happens to an array inside a case during a `match`?** This has to be decided before step 3. Take `enum Line { text(bytes: [u8]), end }`. Suggested:
+
+- `match line { text(bytes) { … } … }` only looks. Nothing is copied. `line` keeps the array, and cannot be changed or given away inside that block.
+- `match move line { text(bytes) { … } … }` gives the array to the block. The block can keep it or pass it on with `move`. Otherwise it is freed at the end of the block. `line` cannot be used afterwards.
+
+The other choice is to copy the array each time. That is one rule fewer to learn, but a `match` would then reserve memory without a word for it in the source.
+
 ## Order of work
 
 Each step goes to Anvil first, in Python and Rust, with programs that must run and programs that must be rejected.
 
 1. Done. **Cases without fields,** with `match`, `else`, `==` and the language server. *Finished when* `csv` uses `State`, the change from 3 to 5 is rejected, and `summary` is measured before and after.
 2. Done. **Cases with fields.** *Finished when* the search above runs, and `read_number` in the library gives back a number or nothing. A limit that showed up: fields keep their names in a `match`, and names cannot repeat, so a `match` inside another one cannot list the same field again. Something like `at(place: other)` could solve that later.
-3. **Cases that own arrays,** if question 4 is decided that way. *Finished when* the second check rejects a missing and a double free in a `match`.
+3. **Cases that own arrays,** after question 5 is decided. *Finished when* the second check rejects a missing and a double free in a `match`.
