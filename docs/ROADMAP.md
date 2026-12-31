@@ -13,7 +13,8 @@ Compiler work is planned in [Anvil's roadmap](https://github.com/medevilunknown/
 
 **Later**
 
-4. **A larger program** that needs text, files and a heap.
+4. **Operations for bits.** [`unpack`](../apps/unpack) reads gzip files without them, and C shows that they would save almost half of the time.
+5. **A larger program** that needs text, files and a heap. [`unpack`](../apps/unpack) has 560 lines and is a start.
 
 **Done**
 

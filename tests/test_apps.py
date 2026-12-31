@@ -1,5 +1,6 @@
 """Build the applications in apps/ and compare them with what they should print."""
 import csv
+import gzip
 import io
 import json
 import os
@@ -25,11 +26,11 @@ def anvil(*args, **options):
 class Rules(unittest.TestCase):
     def test_what_holds_for_every_input(self):
         """The tests in the applications themselves."""
-        files = [*(str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary')), str(ROOT / 'shared/csv/csv.mend')]
+        files = [*(str(APPS / f'{name}/{name}.mend') for name in ('wc', 'sort', 'summary', 'unpack')), str(ROOT / 'shared/csv/csv.mend')]
         done = subprocess.run([str(ROOT / 'mendlang'), 'test', '--cc', CC, *files], capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stderr), (0, ''), done.stdout[-2000:])
         self.assertEqual([line for line in done.stdout.splitlines() if line.endswith(' passed') and line[0].isdigit()],
-                         ['2 passed', '3 passed', '2 passed', '3 passed'])
+                         ['2 passed', '3 passed', '2 passed', '3 passed', '3 passed'])
 
     def test_packages_are_as_recorded(self):
         """The copies in the programs are those of shared, so a change there has to be added to each."""
@@ -297,6 +298,112 @@ class Columns(unittest.TestCase):
                 self.assertEqual((status, errors), (1, b'columns: ' + message + b'\n'))
         done = subprocess.run(['build/columns', 'gone.csv', 'a'], cwd=self.folder, capture_output=True)
         self.assertEqual((done.returncode, done.stderr), (1, b'columns: gone.csv: does not exist\n'))
+
+
+class Unpack(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.folder = Path(tmp.name)
+        built = anvil('build', APPS / 'unpack/unpack.mend', cwd=tmp.name)
+        if built.returncode:
+            raise AssertionError(built.stderr.decode())
+
+    def run_with(self, data, *names):
+        done = subprocess.run(['build/unpack', *names], input=data, cwd=self.folder, capture_output=True)
+        return done.returncode, done.stdout, done.stderr
+
+    @staticmethod
+    def packed(data, level=9, strategy=zlib.Z_DEFAULT_STRATEGY, flush=0):
+        """A gzip file. flush ends a block after so many bytes."""
+        packer = zlib.compressobj(level, zlib.DEFLATED, 31, 9, strategy)
+        parts = [data[i:i + flush] for i in range(0, len(data), flush)] if flush else [data]
+        return b''.join(packer.compress(part) + (packer.flush(zlib.Z_FULL_FLUSH) if flush else b'') for part in parts) + packer.flush()
+
+    @staticmethod
+    def texts():
+        rng = random.Random(4)
+        words = [bytes(rng.choices(b'abcdefghij', k=rng.randint(1, 9))) for _ in range(300)]
+        block = rng.randbytes(32768)
+        return {'nothing': b'', 'one byte': b'x', 'one byte often': b'x' * 200_000, 'every byte': bytes(range(256)) * 3,
+                'words': b' '.join(rng.choices(words, k=60_000)), 'noise': rng.randbytes(150_000),
+                'as far back as possible': block * 3, 'one buffer': rng.randbytes(65536), 'few letters': bytes(rng.choices(b'ab', k=70_000))}
+
+    def test_unpacks_what_zlib_packs(self):
+        strategies = {'usual': zlib.Z_DEFAULT_STRATEGY, 'no repeats': zlib.Z_HUFFMAN_ONLY, 'runs': zlib.Z_RLE, 'fixed code': zlib.Z_FIXED}
+        for name, data in self.texts().items():
+            for level, strategy, flush in ((0, 'usual', 0), (1, 'usual', 0), (9, 'usual', 0), (9, 'usual', 9000),
+                                           (6, 'no repeats', 0), (6, 'runs', 0), (6, 'fixed code', 0)):
+                with self.subTest(name, level=level, strategy=strategy, flush=flush):
+                    found = self.run_with(self.packed(data, level, strategies[strategy], flush))
+                    self.assertTrue(found == (0, data, b''), (found[0], len(found[1]), found[2]))
+
+    def test_the_programs_it_is_compared_with(self):
+        for name, options in ('with', ()), ('without', ('-DNO_BITS',)):
+            subprocess.run([CC, '-std=c11', '-O2', *options, str(APPS / 'unpack/others/unpack.c'), '-o', str(self.folder / name)], check=True)
+            for text, data in self.texts().items():
+                with self.subTest(name, text=text):
+                    done = subprocess.run([str(self.folder / name)], input=self.packed(data), capture_output=True)
+                    self.assertTrue((done.returncode, done.stdout, done.stderr) == (0, data, b''), done.stderr)
+
+    def test_names_and_several_parts(self):
+        rest = self.packed(b'hello\n')[10:]
+        start = b'\x1f\x8b\x08'
+        for flags, more in ((0, b''), (1, b''), (4, b'\x03\x00abc'), (8, b'a.txt\0'), (16, b'a comment\0'), (2, b'\x12\x34'),
+                            (31, b'\x01\x00xa.txt\0a comment\0\x12\x34')):
+            with self.subTest(flags):
+                self.assertEqual(self.run_with(start + bytes([flags]) + bytes(6) + more + rest), (0, b'hello\n', b''))
+        self.assertEqual(self.run_with(self.packed(b'one ') + self.packed(b'') + self.packed(b'two')), (0, b'one two', b''))
+
+    def test_takes_the_name_of_a_file(self):
+        (self.folder / 'a.gz').write_bytes(self.packed(b'hello'))
+        self.assertEqual(self.run_with(b'', 'a.gz'), (0, b'hello', b''))
+        status, output, errors = self.run_with(b'', 'missing.gz')
+        self.assertEqual((status, output), (1, b''))
+        self.assertTrue(errors.startswith(b'unpack: missing.gz: '), errors)
+        self.assertEqual(self.run_with(b'', 'a.gz', 'b.gz'), (1, b'', b'unpack: give the name of one file, or none to read the input\n'))
+
+    def test_errors(self):
+        good = self.packed(b'hello')
+        start = good[:10]
+        early, code = b'the file ends too early', b'a code that nothing stands for'
+        for data, message in ((b'', early), (b'hello, this is text', b'this is not a gzip file'), (good[:2] + b'\x07' + good[3:], b'packed in a way that this program does not know'),
+                              (good[:3] + b'\x20' + good[4:], b'packed in a way that this program does not know'),
+                              (good[:-8] + bytes(4) + good[-4:], b'the checksum is wrong'), (good[:-4] + bytes(4), b'the length is wrong'),
+                              (good + b'more', b'this is not a gzip file'), (start + b'\x07', b'a block of an unknown kind'),
+                              (start + b'\x01\x05\x00\x00\x00', b'the length of a block is wrong'),
+                              # The last block, with the fixed code: a repeat of three bytes, one byte back.
+                              (start + b'\x03\x02', b'a repeat of bytes before the start')):
+            with self.subTest(message, data=data):
+                self.assertEqual(self.run_with(data)[::2], (1, b'unpack: ' + message + b'\n'))
+        for end in range(len(good)):
+            with self.subTest(end=end):
+                self.assertEqual(self.run_with(good[:end])[::2], (1, b'unpack: ' + early + b'\n'))
+        self.assertEqual(self.run_with(start + b'\x1b' + b'\xff' * 9)[::2], (1, b'unpack: ' + code + b'\n'))
+
+    def test_damaged_files_are_refused_like_python_does(self):
+        rng = random.Random(5)
+        words = b' '.join(rng.choices([b'ab', b'cde', b'fghij', b'k', b'lmnopqr', b'\xff\x00'], k=400))
+        files = [self.packed(words), self.packed(words, 6, zlib.Z_FIXED), self.packed(words, 0), self.packed(rng.randbytes(300), 9, zlib.Z_HUFFMAN_ONLY)]
+        refused = 0
+        for case in range(400):
+            data = bytearray(rng.choice(files))
+            # Changes near the start hit the codes, which have the most rules.
+            for _ in range(rng.randint(1, 3)):
+                data[rng.randrange(10, rng.choice((14, 40, len(data))))] ^= 1 << rng.randrange(8)
+            try:
+                expected = (0, gzip.decompress(data), b'')
+            except (OSError, EOFError, zlib.error):
+                expected = None
+            with self.subTest(case, data=data.hex() if len(data) < 500 else case):
+                status, output, errors = self.run_with(bytes(data))
+                if expected:
+                    self.assertEqual((status, output, errors), expected)
+                else:
+                    refused += 1
+                    self.assertEqual((status, errors[:8], errors[-1:]), (1, b'unpack: ', b'\n'), errors)
+        self.assertGreater(refused, 300)
 
 
 class WithoutC(unittest.TestCase):

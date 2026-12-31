@@ -19,7 +19,7 @@
 <main id="content" class="document">
 <h1 id="rfc-0012-enumerations">RFC 0012 · Enumerations</h1>
 <p>Status: Draft · Date: 2026-12-31</p>
-<p>All three steps work: cases with and without fields, cases that own arrays, <code>match</code>, <code>match move</code> and <code>==</code>, as in the <a href="/mend/docs/#enumerations">specification</a>. The <a href="#decisions">questions</a> are decided as suggested.</p>
+<p>All three steps work: cases with and without fields, cases that own arrays, <code>match</code>, <code>match move</code> and <code>==</code>, as in the <a href="/mend/docs/#enumerations">specification</a>. <a href="https://github.com/medevilunknown/Mend/blob/main/apps/unpack"><code>unpack</code></a> uses cases that own arrays to refuse damaged files. The <a href="#decisions">questions</a> are decided as suggested.</p>
 <h2 id="problem">Problem</h2>
 <p>Some values are one of a few cases: a search finds a place or nothing, and a reader is inside quotes or not. Mend had no type for this. Programs used numbers and flags, and the compiler could not tell when they are wrong. Three examples, tried with Anvil <code>399913c</code>:</p>
 <ul><li><strong>A number that means nothing.</strong> The package <a href="https://github.com/medevilunknown/Mend/blob/main/shared/csv/csv.mend"><code>csv</code></a> keeps where it is as a number from 0 to 4, and a comment says what each one means. We changed one <code>table.state = 3</code> to <code>5</code>. <code>mendlang check</code> accepts it. A test found the mistake, but only because somebody had written that test.</li><li><strong>An answer that is not there.</strong> This prints <code>0</code>, as if 25 were the first number:
