@@ -385,9 +385,48 @@ This prints `not there`. `Found.at(place: i)` gives every field of the case once
 - **The block has copies,** made before it runs. Changing the variable that was matched does not change them. A copied array or structure counts for [`@deny(copy)`](#contracts).
 - **There is no other way to a field.** `found.place` is an error.
 - **`==` and `!=` do not work** if any case of the enumeration has fields.
-- **A field can have any type that does not own something.** `[i64]`, a structure that owns an array, and `File` are errors. An enumeration cannot contain itself.
+- **A field can have any type,** also [one that owns an array](#cases-that-own-arrays). An enumeration cannot contain itself.
 
 A value takes 1 byte for the case and room for the fields. Two cases use the same room for fields of the same type. Fields of different types have room of their own, also if they are in different cases. So `Found` takes 16 bytes in C, and `enum A { a(x: i64), b(y: f64) }` takes 24.
+
+### Cases that own arrays
+
+A field of a case can be an array of any length, a `File`, or a structure or enumeration that owns one. Then the value [owns](#memory-and-owners) it, and is given away and freed as a whole, like a [structure that owns arrays](#structures-that-own-arrays).
+
+```rust
+enum Line { text(bytes: [u8]), end }
+
+fn length(line: Line) -> i64 {
+    match line {
+        text(bytes) { return bytes.len }
+        end { return 0 }
+    }
+}
+
+fn bytes_of(move line: Line) -> [u8] {
+    match move line {
+        text(bytes) { return bytes }
+        end { return new [0 of u8(0)] }
+    }
+}
+
+fn main() {
+    let line = Line.text(bytes: new "hello".bytes)
+    print(length(line))
+    print(bytes_of(move line).len)
+}
+```
+
+This prints `5` twice. The array is made once and never copied.
+
+- **`match line` only looks.** In the block, `bytes` is the array in `line`. It cannot be changed or given away, and `new bytes` makes a copy. While such a block runs, the variable cannot be assigned, lent with `mut` or given away, not even another part of it. In `match h.line`, this is true for all of `h`. Blocks that get nothing that owns an array can change the variable.
+- **`match move line` gives the arrays to the block.** The block can keep one, or pass it on with `move`. What is left is freed at the end of the block. A block for a case without arrays, and an `else`, free the value before they start. `line` was [given away](#memory-and-owners) then. If it was declared with `let mut`, it can get a new value, also in the block.
+- **Only a whole variable can stand after `match move`,** as after every `move`. To take the arrays from the result of a call, put it in a variable first. A `match` on the call itself only looks, and the value is freed after the `match`.
+- **Other fields are copied** in both forms.
+- **An array inside a case cannot be changed in place.** Take it with `match move`, change it and make a new value.
+- **The end of such a value counts as `free`** for [`@deny(free)`](#contracts), also if its case has no array.
+
+Each array place of a value takes 16 bytes. Those that its case does not use hold an array without elements, which needs no other memory.
 
 ## Bindings
 
@@ -913,6 +952,6 @@ A rejected program produces at least one error, each with a stable code. An impl
 
 ## Not in the language yet
 
-Fractions with 32 bits, other integer sizes, cases that own an array or a file, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
+Fractions with 32 bits, other integer sizes, methods, slices, comparing, joining and building strings, closures, generics, traits, fields that are private to a file, error handling, arrays of any length inside other arrays, references that can be kept, concurrency, text, structures and other arrays than those of numbers as arguments of C functions, compile-time evaluation, and contracts about memory, waiting or anything else but the four [effects](#contracts) above.
 
 Proposals live in [rfcs](rfcs). An accepted RFC is still not part of the language until it appears above.

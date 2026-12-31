@@ -25,6 +25,9 @@ free     frees the array of a slot, or every array of the structure in it
 A structure that owns arrays is never copied. A reference to it says where it is, also for a function that takes it.
 put      gives an array to an empty field, given by its number
 drop     frees every array in what a register refers to, which then is empty
+get      gives the array in a field, given by its number, to a register. Then the field is empty
+empty    puts an array without elements in every empty place of a field, given by its number. It needs no memory, and
+         to free it does nothing. A File there is not open. Fields that the case of an enumeration does not have get these
 move     moves the structure of the second reference to the first, which is empty. Then the second one is
 
 A call that gives a structure or an array with a fixed length takes the place for it as an extra last argument.
@@ -293,6 +296,16 @@ class _Validator:
             if not any_length(ty):
                 self.fail(n, f'put of {ty}')
             wanted, result = [args[0], ty], None
+        elif op == 'get':
+            result = self.part(n, self.referred(n, op, args), item.imm)
+            if not any_length(result):
+                self.fail(n, f'get of {result}')
+            wanted = args[:1]
+        elif op == 'empty':
+            ty = self.part(n, self.referred(n, op, args), item.imm)
+            if not owned_parts(ty, self.owning):
+                self.fail(n, f'empty of {ty}')
+            wanted, result = args[:1], None
         elif op == 'drop':
             if not owned_parts(self.referred(n, op, args), self.owning):
                 self.fail(n, f'drop of {target(args[0])}')

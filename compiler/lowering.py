@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import ir, syntax as ast
-from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, in_ir, is_composite, is_enum, owned_by, shared, split_array
+from .layout import CONVERSIONS, FILE, SQUARE_ROOT, any_length, in_ir, is_composite, is_enum, owned_by, owned_parts, shared, split_array
 from .modules import EXPECT, IS_OPEN, OPENING, PROBLEM, READ, STANDARD, STOP, WRITE
 from .source import Span
 
@@ -14,9 +14,11 @@ def lower(program):
     structs = [ir.Struct(s.name, [ir.Slot(f.name, in_ir(f.type.ty)) for f in s.fields]) for s in program.structs]
     # The number and type of each field, by the names of the structure and the field, and of the enumeration, the case and the field.
     fields = {s.name: {f.name: (n, f.ty) for n, f in enumerate(s.fields)} for s in structs}
+    shapes = []
     for enum in program.enums:
         if enum.composite:
             types, places = shared([[in_ir(ty) for ty in case.types.values()] for case in enum.cases])
+            shapes.append((enum, types))
             structs.append(ir.Struct(enum.name, [ir.Slot(f'field{n}' if n else 'case', ty) for n, ty in enumerate(types)]))
             for case, taken in zip(enum.cases, places):
                 fields[enum.name, case.name] = {name: (n, types[n]) for name, n in zip(case.types, taken)}
@@ -31,14 +33,18 @@ def lower(program):
     params[READ] = [(FILE, False), ('[u8]', False), ('i64', False)]
     params[WRITE] = [*params[READ], ('i64', False)]
     owning = owned_by({s.name: [f.ty for f in s.fields] for s in structs})
-    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params, owning).run() for f in program.functions], program.source)
+    # The places in an enumeration that own something.
+    owners = {enum.name: [n for n, ty in enumerate(types) if owned_parts(ty, owning)] for enum, types in shapes}
+    return ir.Module(externs, structs, [_Lowerer(f, fields, foreign, params, owning, owners).run() for f in program.functions], program.source)
 
 
 class _Lowerer:
-    def __init__(self, function, fields, foreign, params, owning):
+    def __init__(self, function, fields, foreign, params, owning, owners):
         self.function, self.fields, self.foreign, self.params = function, fields, foreign, params
         # The structures that own an array.
-        self.owning = owning
+        self.owning, self.owners = owning, owners
+        # Where the arrays are that a block of a match only looks at, by their variables.
+        self.seen = {}
         self.slots, self.blocks, self.index = [], [], {}
         self.registers = 0
         self.block = None
@@ -210,9 +216,13 @@ class _Lowerer:
 
     def match(self, node):
         """Compare with one case after the other. The last block needs no comparison, because the checker found every case."""
-        parts = is_composite(node.value.ty)
+        parts, given = is_composite(node.value.ty), None
         if parts:
-            whole = self.reference(node.value)
+            if isinstance(node.value, ast.Move):
+                given, whole = self.whole(node.value)
+                self.full.remove(given)
+            else:
+                whole = self.reference(node.value)
             value = self.emit('read', node.value.span, 'u8', [self.part(whole, (0, 'u8'), node.value.span)])
         else:
             value = self.condition(node.value)
@@ -226,14 +236,46 @@ class _Lowerer:
                 self.end('branch', arm.name_span, [same], [then, other])
                 self.start(then)
             self.full = set(before)
-            for part in arm.parts if arm else ():
-                self.taken(part, self.part(whole, self.fields[node.value.ty, arm.name][part.name], part.span))
+            owned = self.parts(node.value.ty, arm, whole, given) if arm and arm.parts else set()
+            if given is not None and not owned:
+                # The block gets no array, so this is the end of the value.
+                self.full.add(given)
+                self.free({given}, arm.name_span if arm else Span(body.span.start, body.span.start + 1))
             self.statements(body)
             if self.block:
+                self.free(owned & self.full, _end(body))
                 exits.append((self.block, self.full, _end(body)))
             if other is not None:
                 self.start(other)
         self.join(exits, node)
+
+    def parts(self, ty, arm, whole, given):
+        """Give a block the fields of its case, and return the slots that own something. given is the slot of a value that ends here."""
+        places, owned = self.fields[ty, arm.name], []
+        # Copies first, because a value is read only while it is whole.
+        for part in arm.parts:
+            if self.owns(part.binding.ty):
+                owned.append(part)
+            else:
+                self.taken(part, self.part(whole, places[part.name], part.span))
+        if given is None:
+            for part in owned:
+                self.seen[part.binding] = self.part(whole, places[part.name], part.span)
+            return set()
+        for part in owned:
+            slot, place = self.bind(part.binding), places[part.name]
+            if any_length(part.binding.ty):
+                self.emit('store', part.span, args=[self.emit('get', part.span, part.binding.ty, [whole], place[0])], imm=slot)
+            else:
+                self.emit('move', part.span, args=[self.address(slot, part.span), self.part(whole, place, part.span)])
+            self.full.add(slot)
+        numbers = [places[part.name][0] for part in owned]
+        if owned and len(numbers) < len(self.owners[ty]):
+            # The places of other cases are empty arrays. They end like any other, so nothing depends on the case.
+            for number in numbers:
+                self.emit('empty', arm.name_span, args=[whole], imm=number)
+            self.emit('free', arm.name_span, imm=given)
+        return {self.index[part.binding] for part in owned}
 
     def taken(self, part, place):
         """Copy a field of a case to a variable. The value it is in can change while the block runs."""
@@ -350,7 +392,7 @@ class _Lowerer:
         if isinstance(node, ast.Lend):
             return self.reference(node.place)
         if isinstance(node, ast.Name):
-            return self.address(self.index[node.binding], node.span)
+            return self.seen[node.binding] if node.binding in self.seen else self.address(self.index[node.binding], node.span)
         if isinstance(node, ast.Index):
             base = self.reference(node.base)
             return self.emit('index', node.span, '&' + node.ty, [base, self.value(node.index)])
@@ -379,10 +421,10 @@ class _Lowerer:
             for n, item in enumerate(node.items):
                 self.initialize(self.part(place, (n, element), item.span), item)
         elif isinstance(node, ast.Field) and node.case is not None:
-            self.tag(place, node.case, node.span)
+            self.tag(place, node.case, node.span, node.ty)
         elif isinstance(node, ast.Make):
             if node.case is not None:
-                self.tag(place, node.number, node.case_span)
+                self.tag(place, node.number, node.case_span, node.name, [self.fields[node.name, node.case][init.name][0] for init in node.fields])
             for init in node.fields:
                 number, ty = self.fields[node.name if node.case is None else (node.name, node.case)][init.name]
                 if any_length(ty):
@@ -401,9 +443,12 @@ class _Lowerer:
         else:
             self.emit('copy', node.span, args=[place, self.reference(node)])
 
-    def tag(self, place, number, span):
-        """Write which case a value with fields has."""
+    def tag(self, place, number, span, enum, used=()):
+        """Write which case a value with fields has. Places for arrays that it does not use get empty ones."""
         self.emit('write', span, args=[self.part(place, (0, 'u8'), span), self.case(number, span)])
+        for other in self.owners[enum]:
+            if other not in used:
+                self.emit('empty', span, args=[place], imm=other)
 
     def part(self, place, part, span):
         """Refer to an element or field, given its number and type."""

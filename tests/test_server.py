@@ -538,6 +538,43 @@ class Uses(Server):
         self.assertEqual(len(self.uses(self.main, place(self.MAIN, 'Point'))), 3)
 
 
+class Owners(Server):
+    TEXT = """enum Line { text(bytes: [u8]), end }
+fn size(line: Line) -> i64 { match line { text(bytes) { return bytes.len } end { return 0 } } }
+fn taken(move line: Line) -> [u8] {
+    match move line {
+        text(bytes) { return bytes }
+        end { return new [0 of u8(0)] }
+    }
+}
+"""
+
+    def setUp(self):
+        super().setUp()
+        self.name, self.running = self.uri('a.mend'), self.editor()
+        self.running.open(self.name, self.TEXT)
+        self.assertEqual(self.running.errors(self.name), [])
+
+    def test_a_match_that_takes(self):
+        found = self.running.at('hover', self.name, place(self.TEXT, 'line', 3))
+        self.assertEqual(found['contents']['value'], '```mend\nmove line: Line\n```')
+        found = self.running.at('references', self.name, place(self.TEXT, 'bytes', 0))
+        self.assertEqual([where['range'] for where in found], [place(self.TEXT, 'bytes', number) for number in (0, 1, 3)])
+        found = self.running.at('references', self.name, place(self.TEXT, 'bytes', 4))
+        self.assertEqual([where['range'] for where in found], [place(self.TEXT, 'bytes', number) for number in (3, 4)])
+
+    def test_errors_and_completion(self):
+        changed = self.TEXT.replace('match move line', 'match line')
+        self.running.change(self.name, changed, 2)
+        error, = self.running.errors(self.name, 2)
+        self.assertIn('bytes belongs to line', error['message'])
+        unfinished = self.TEXT.replace('match move line {', 'match move l {')
+        self.running.change(self.name, unfinished, 3)
+        at = place(unfinished, 'move l {')['start']
+        found = self.running.ask('textDocument/completion', {'textDocument': {'uri': self.name}, 'position': {**at, 'character': at['character'] + 6}})['result']
+        self.assertIn('line', [item['label'] for item in (found['items'] if isinstance(found, dict) else found)])
+
+
 class CaseFields(Server):
     TEXT = '''import Mark from "b.mend"
 

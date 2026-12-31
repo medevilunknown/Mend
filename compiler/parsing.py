@@ -368,7 +368,7 @@ class Parser:
 
     def match(self):
         start = self.expect('match')
-        value = self.expression()
+        value = self.given()
         self.enter()
         self.expect('{')
         arms, otherwise = [], None

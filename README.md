@@ -61,7 +61,7 @@ If `step` prints, or anything it calls does, the program is rejected and the err
 
 | Works today | Does not exist yet |
 | --- | --- |
-| Functions, recursion, `if`, `while`, `return`, [enumerations](docs/SPEC.md#enumerations) and `match`, which has to handle every case. Enumerations are experimental | Enumerations whose cases own arrays |
+| Functions, recursion, `if`, `while`, `return`, [enumerations](docs/SPEC.md#enumerations) and `match`, which has to handle every case. Enumerations are experimental | A `match` that gives a value |
 | `let` for fixed values, `let mut` for changing ones | Lists, trees, and references that can be kept |
 | [Arrays made while the program runs](docs/SPEC.md#memory-and-owners), with one owner and freed by the compiler. Experimental | The same inside other arrays |
 | `i64`, `f64`, `u8`, `bool`, `str`, arrays and structures, with no implicit conversion. A function can change what its caller lends | A complete standard library |
@@ -101,7 +101,7 @@ Each one is a small test on one kind of machine. The pages list the limits. If y
 | [docs](docs) | [Specification](docs/SPEC.md), [RFCs](docs/rfcs), [decisions](docs/DECISIONS.md), [research](docs/RESEARCH.md) |
 | [usability](usability) | Six tasks for people new to Mend. [Trying them](usability/README.md) helps a lot |
 | [experiments](experiments), [bench](bench) | Questions, code and raw results |
-| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/ee1c14bab53c80bc5c6edae6562ab2cefbb01cd15f05b1e90d102347d1b45e34) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
+| [compiler](compiler) | A [pinned copy](https://github.com/medevilunknown/ANVIL/commit/0f8c0d1a560e21ea87cb93a9c672bb4d7f0e94b7d20a0d77fc98fc832ecd64e9) of Anvil. Changes go to [its own repository](https://github.com/medevilunknown/ANVIL) first |
 | [site](site), [blog](blog) | Website sources and the generated pages, with a playground |
 
 Run the tests with `python3 -m unittest discover -s tests`. [Architecture](docs/ARCHITECTURE.md) explains how Mend and Anvil depend on each other.

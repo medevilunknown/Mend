@@ -801,17 +801,25 @@ def _free(value, ty, structs, opens):
     if any_length(ty):
         return f'free({value}.item)'
     calls = []
+    for name, inner in _owned(ty, structs):
+        if inner != FILE:
+            calls.append(f'free({value}->{name}.item)')
+        elif opens:
+            calls.append(f'anvil_close_file(&{value}->{name})' if name else f'anvil_close_file({value})')
+    return ';\n  '.join(calls)
+
+
+def _owned(ty, structs):
+    """The arrays and files that a value of a type owns, each as the name of its place in C and its type."""
+    found = []
     for way in owned_parts(ty, owned_by({name: [field.ty for field in fields] for name, fields in structs.items()})):
         names, inner = [], ty
         for number in way:
             field = structs[inner][number]
             names.append('mend_' + field.name)
             inner = field.ty
-        if inner != FILE:
-            calls.append(f'free({value}->{".".join(names)}.item)')
-        elif opens:
-            calls.append(f'anvil_close_file(&{value}->{".".join(names)})' if names else f'anvil_close_file({value})')
-    return ';\n  '.join(calls)
+        found.append(('.'.join(names), inner))
+    return found
 
 
 def _taken(params, structs):
@@ -1096,6 +1104,10 @@ def _instruction(item, f, types, source, structs, unneeded, opens):
         return f'*{args[0]} = anvil_open_file({args[1]}, {_literal(item.imm == 1)})'
     if item.op == 'put':
         return f'{args[0]}->mend_{structs[target(types[item.args[0]])][item.imm].name} = {args[1]}'
+    if item.op == 'empty':
+        field = structs[target(types[item.args[0]])][item.imm]
+        places = [('.'.join(filter(None, (f'mend_{field.name}', name))), ty) for name, ty in _owned(field.ty, structs)]
+        return ';\n  '.join(f'{args[0]}->{name} = ({_c_type(ty)}){{0, 0}}' for name, ty in places)
     if item.op in ('new', 'clone'):
         element, made = any_length(item.ty), f'r{item.dst}'
         size, value = (args[0], '*' * is_composite(element) + args[1]) if item.op == 'new' else (args[0] + '.size', args[0] + '.item[i]')
@@ -1122,6 +1134,8 @@ def _instruction(item, f, types, source, structs, unneeded, opens):
     elif item.op == 'part':
         ty = target(types[item.args[0]])
         value = '&' * (not any_length(target(item.ty))) + f'{args[0]}->' + (f'item[{item.imm}]' if split_array(ty) else 'mend_' + structs[ty][item.imm].name)
+    elif item.op == 'get':
+        value = f'{args[0]}->mend_{structs[target(types[item.args[0]])][item.imm].name}'
     elif item.op == 'read':
         value = '*' + args[0]
     elif item.op == 'result':

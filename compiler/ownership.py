@@ -157,6 +157,13 @@ class _Checker:
         elif op == 'put':
             root, way, _ = self.origins[args[0]]
             self.put({(root, (*way, item.imm))}, op)
+        elif op == 'get':
+            root, way, _ = self.origins[args[0]]
+            self.empty({(root, (*way, item.imm))}, op)
+        elif op == 'empty':
+            root, way, _ = self.origins[args[0]]
+            way = (*way, item.imm)
+            self.put({place for place in self.places[root] if place[1][:len(way)] == way}, op)
         elif op == 'standard':
             self.put(self.inside(args[0]), op)
         elif op == 'open_file':

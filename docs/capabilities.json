@@ -183,16 +183,17 @@
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
    ],
    "limitations": [
-    "A case cannot own an array or a file",
+    "An array inside a case cannot be changed in place",
     "A match cannot give a field another name",
     "Cases share room only for fields of the same type",
     "A match gives no value",
     "A test cannot have one as a parameter"
    ],
    "remaining": [
-    "Cases that own arrays"
+    "Changing an array inside a case in place",
+    "Another name for a field in a match"
    ],
-   "next_action": "Build cases with fields, step 2 of RFC 0012"
+   "next_action": "Use a case that owns an array in a program"
   },
   {
    "id": "language.memory",

@@ -359,7 +359,7 @@ class _Block:
             place = self.places.get(item.args[0])
             self.lengths_change(place and place[0])
             self.set_length(place and (*place, item.imm), size, length)
-        elif op in ('drop', 'move', 'call', 'foreign'):
+        elif op in ('drop', 'get', 'empty', 'move', 'call', 'foreign'):
             for arg in item.args:
                 ty = target(self.types[arg])
                 if ty and not any_length(ty):
