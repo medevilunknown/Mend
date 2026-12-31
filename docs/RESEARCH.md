@@ -31,7 +31,8 @@ Each one says what problem it solves, what it costs and what is still open.
 - [0009 · Files and arguments](rfcs/0009-files-and-arguments.md), implemented
 - [0010 · The mend command and tests](rfcs/0010-command-and-tests.md), implemented
 - [0011 · Packages](rfcs/0011-packages.md), implemented
-- [0012 · Enumerations](rfcs/0012-enumerations.md), first two of three steps implemented
+- [0012 · Enumerations](rfcs/0012-enumerations.md), all three steps implemented
+- [0013 · Bits](rfcs/0013-bits.md), a proposal
 
 ## Open questions
 

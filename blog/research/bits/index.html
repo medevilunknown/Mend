@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RFC 0013 · Bits · Mend and Anvil</title>
+<meta name="description" content="RFC 0013 · Bits, from the Mend repository.">
+<meta property="og:title" content="RFC 0013 · Bits">
+<meta property="og:description" content="RFC 0013 · Bits, from the Mend repository.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/brand/favicon.svg">
+<link rel="stylesheet" href="/assets/site.css">
+<script type="module" src="/assets/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header><a class="home" href="/"><picture><source media="(prefers-color-scheme: dark)" srcset="/brand/mend-white.svg"><img src="/brand/mend-ink.svg" alt="Mend"></picture><img class="wordmark" src="/brand/anvil-wordmark.svg" alt="and Anvil"></a><nav aria-label="Main"><a href="/mend/">Mend</a><a href="/anvil/">Anvil</a><a href="/playground/">Playground</a><a href="/blog/">Notes</a><a href="/benchmarks/">Benchmarks</a></nav></header>
+<main id="content" class="document">
+<h1 id="rfc-0013-bits">RFC 0013 · Bits</h1>
+<p>Status: Draft · Date: 2026-12-31</p>
+<p>Nothing here is built yet. The <a href="#open-questions">four questions</a> at the end are open.</p>
+<h2 id="problem">Problem</h2>
+<p><a href="https://github.com/medevilunknown/Mend/blob/main/apps/unpack"><code>unpack</code></a> reads gzip files. Their checksum needs exclusive or, and their codes are groups of bits that do not end where a byte ends. Mend has no operation for either, so the program works around it:</p>
+<ul><li>It looks up <code>a</code> xor <code>b</code> in a table of 64 KB, for one pair of bytes at a time. That is four lookups for every byte of the file.</li><li>It takes the lowest <code>n</code> bits of a number with <code>held % power[n]</code> and drops them with <code>held / power[n]</code>. A division is slower than a shift.</li><li>It tests one bit of the header with <code>flags / 4 % 2 == 1</code>.</li></ul>
+<p>We wrote the same steps in C, once with bit operations and once with these workarounds. Unpacking 30.1 MB on an Apple M2, median processor time of 11 runs:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>C program</th><th class="number">clang 21</th><th class="number">gcc 15.2</th></tr></thead><tbody><tr><td>With bit operations</td><td class="number">184 ms</td><td class="number">200 ms</td></tr><tr><td>With the workarounds</td><td class="number">318 ms</td><td class="number">368 ms</td></tr></tbody></table></div>
+<p>So the workarounds take 1.7 to 1.8 times as long. All of Mend's checks together add 13% to 17% to this program. Every run: <a href="https://github.com/medevilunknown/Mend/blob/main/apps/unpack/results-m2-clang.csv">clang</a>, <a href="https://github.com/medevilunknown/Mend/blob/main/apps/unpack/results-m2-gcc.csv">gcc</a>.</p>
+<h2 id="proposal">Proposal</h2>
+<p>Five operators:</p>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Written</th><th>Result</th><th>Types</th></tr></thead><tbody><tr><td><code>a &amp; b</code></td><td>The bits that both have</td><td>Two <code>i64</code> or two <code>u8</code></td></tr><tr><td><code>a \| b</code></td><td>The bits that at least one has</td><td>Two <code>i64</code> or two <code>u8</code></td></tr><tr><td><code>a ^ b</code></td><td>The bits that exactly one has</td><td>Two <code>i64</code> or two <code>u8</code></td></tr><tr><td><code>a &lt;&lt; n</code></td><td><code>a</code> times 2 to the power of <code>n</code></td><td><code>i64</code></td></tr><tr><td><code>a &gt;&gt; n</code></td><td><code>a</code> divided by 2 to the power of <code>n</code>, rounded down</td><td><code>i64</code></td></tr></tbody></table></div>
+<pre tabindex="0" data-language="text"><code>let index = (sum &amp; 255) ^ i64(byte)
+sum = table[index] ^ (sum &gt;&gt; 8)</code></pre>
+<ul><li><strong>A negative number has the bits of two's complement,</strong> as <code>i64</code> has in C on every system that Anvil supports. So <code>-1 &amp; 255</code> is <code>255</code>, and <code>-1 &gt;&gt; 1</code> is <code>-1</code>.</li><li><strong><code>n</code> goes from 0 to 63.</strong> Another number stops the program with <code>trap: shift out of range</code>. If it is a literal, the program is rejected. In C this is undefined.</li><li><strong><code>&lt;&lt;</code> stops the program if the result does not fit,</strong> like <code>*</code> does.</li><li><strong>Mixed operators need parentheses.</strong> <code>a &amp; 1 == 0</code> and <code>a | b &lt;&lt; 8</code> are errors. A row of the same operator is fine for <code>&amp;</code>, <code>|</code> and <code>^</code>, as in <code>a ^ b ^ c</code>. Two shifts in a row are an error.</li><li><strong>Numbers can be written in base 16,</strong> as in <code>0xEDB88320</code>. <code>print</code> does not change.</li></ul>
+<p>There is no operator that turns all bits over. <code>a ^ -1</code> does that for an <code>i64</code>, and <code>b ^ u8(255)</code> for a <code>u8</code>.</p>
+<p>For <a href="/mend/docs/#contracts">contracts</a>, <code>&amp;</code>, <code>|</code> and <code>^</code> have no effect. <code>&lt;&lt;</code> and <code>&gt;&gt;</code> count as <code>arithmetic</code>, because they can stop the program.</p>
+<h2 id="errors">Errors</h2>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Program</th><th>Result</th></tr></thead><tbody><tr><td><code>a &amp; 1 == 0</code></td><td>Rejected: write parentheses around <code>a &amp; 1</code> or <code>1 == 0</code></td></tr><tr><td><code>a &lt;&lt; 64</code></td><td>Rejected: a shift goes from 0 to 63</td></tr><tr><td><code>a &lt;&lt; n</code> where <code>n</code> is -1</td><td>Stops with status 101</td></tr><tr><td><code>1 &lt;&lt; 63</code></td><td>Stops with status 101, because the result does not fit</td></tr><tr><td><code>flags &amp; true</code></td><td>E0300: expected i64, found bool</td></tr><tr><td><code>byte &amp; 15</code> where <code>byte</code> is a <code>u8</code></td><td>E0300: expected u8, found i64, convert it with u8(...)</td></tr></tbody></table></div>
+<h2 id="costs">Costs</h2>
+<ul><li><strong>Reading.</strong> Five more operators to know. Most programs will never need them.</li><li><strong>Run time.</strong> <code>&amp;</code>, <code>|</code> and <code>^</code> are one instruction. A shift by a literal needs no test of <code>n</code>. <code>&lt;&lt;</code> needs a test of the result, as <code>*</code> does.</li><li><strong>Two compilers.</strong> Both have to give the same C, and the <a href="https://github.com/medevilunknown/ANVIL/blob/main/docs/architecture.md">range analysis</a> has to know that <code>a &amp; 255</code> is from 0 to 255. Then an index like that needs no check.</li></ul>
+<h2 id="alternatives">Alternatives</h2>
+<ul><li><strong>The order of C,</strong> where <code>a &amp; 1 == 0</code> means <code>a &amp; (1 == 0)</code>. Dennis Ritchie <a href="https://lysator.liu.se/c/dmr-on-or.html">wrote in 1982</a> that it would have been better to change this, and that existing programs were the reason not to. Mend has no such programs yet.</li><li><strong>Parentheses for every mix,</strong> as in <a href="https://docs.carbon-lang.dev/docs/design/expressions/bitwise.html">Carbon</a>. This is what we suggest.</li><li><strong>Functions with names,</strong> such as <code>both_bits(a, b)</code>. Nobody has to learn signs, but <code>table[xor(low(sum, 8), byte)]</code> is harder to compare with the description of a file format, which uses the signs.</li><li><strong><code>&lt;&lt;</code> that drops the bits that do not fit,</strong> as in most languages. Hashes and random numbers use that. <a href="https://ziglang.org/documentation/master/">Zig</a> has both: a plain <code>&lt;&lt;</code>, and <code>@shlExact</code>, which must not lose a bit. Mend could add the other form later under a name of its own.</li><li><strong>Do nothing.</strong> Programs can call C with <code>extern</code>. Then the promises of the program depend on claims about that C.</li></ul>
+<h2 id="open-questions">Open questions</h2>
+<ol><li><strong>Operators or functions?</strong> We suggest operators.</li><li><strong>Must mixed operators have parentheses?</strong> We suggest yes. Allowing more later breaks no program, and taking it back would.</li><li><strong>Should <code>&lt;&lt;</code> stop if the result does not fit?</strong> We suggest yes, so that no number is wrong without a word.</li><li><strong>Numbers in base 16 in the same step?</strong> We suggest yes, because file formats describe their numbers that way.</li></ol>
+<h2 id="order-of-work">Order of work</h2>
+<ol><li>The three operators without shifts, and numbers in base 16, in both Anvil versions.</li><li>Shifts, and what the range analysis can learn from all five.</li><li><code>unpack</code> without its workarounds, measured again. <em>Finished when</em> it takes at most 1.25 times as long as the C program with bit operations. Today it is 2.0 to 2.1 times.</li></ol>
+<p class="source"><a href="https://github.com/medevilunknown/Mend/blob/main/docs/rfcs/0013-bits.md">Edit this page on GitHub</a></p>
+</main>
+<footer><div><h2>Mend</h2><a href="/mend/">Overview</a><a href="/mend/install/">Install</a><a href="/mend/learn/">Learn</a><a href="/mend/docs/">Specification</a><a href="https://github.com/medevilunknown/Mend">Source</a></div><div><h2>Anvil</h2><a href="/anvil/">Overview</a><a href="/anvil/architecture/">Architecture</a><a href="/playground/#ir">Compiler explorer</a><a href="https://github.com/medevilunknown/ANVIL">Source</a></div><div><h2>Work</h2><a href="/blog/">Notes</a><a href="/experiments/">Experiments</a><a href="/research/">Research</a><a href="/benchmarks/">Benchmarks</a><a href="/scorecard/">Scorecard</a></div><div><h2>Project</h2><a href="/roadmap/">Roadmap</a><a href="/mend/ecosystem/">Ecosystem</a><a href="/changelog/">Changelog</a><a href="/brand/">Brand</a><a href="https://github.com/medevilunknown/Mend/issues">Issues</a></div></footer>
+</body>
+</html>
