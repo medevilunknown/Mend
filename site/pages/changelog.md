@@ -20,6 +20,7 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - [Enumerations](/mend/docs/#enumerations): `enum State { plain, quotes, after }` is a type with three values and no others, and `match` has to handle each of them. A case can have fields, as in `enum Found { at(place: i64), nothing }`
 - [Cases that own arrays](/mend/docs/#cases-that-own-arrays), as in `enum Line { text(bytes: [u8]), end }`. `match line` looks at the array without a copy, and `match move line` takes it
 - `read_number` in the library gives a number or `nothing`, so a program cannot use a number that was not there. `csv` has names for its states
+- [`unpack`](https://github.com/medevilunknown/Mend/tree/main/apps/unpack), a new program, unpacks gzip files and refuses damaged ones. It takes twice as long as the same steps in C, mostly because Mend has no operations for bits
 - The language server finds packages, and knows enumerations. It can list the uses of a name in the open files and what they import
 
 **Anvil** · [pull request 56](https://github.com/medevilunknown/ANVIL/pull/56)

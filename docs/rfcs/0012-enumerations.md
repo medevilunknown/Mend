@@ -2,7 +2,7 @@
 
 Status: Draft · Date: 2026-12-31
 
-All three steps work: cases with and without fields, cases that own arrays, `match`, `match move` and `==`, as in the [specification](../SPEC.md#enumerations). The [questions](#decisions) are decided as suggested.
+All three steps work: cases with and without fields, cases that own arrays, `match`, `match move` and `==`, as in the [specification](../SPEC.md#enumerations). [`unpack`](../../apps/unpack) uses cases that own arrays to refuse damaged files. The [questions](#decisions) are decided as suggested.
 
 ## Problem
 

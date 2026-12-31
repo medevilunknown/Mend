@@ -6,6 +6,7 @@
 | [`sort`](sort) | Sorts the lines of its input |
 | [`summary`](summary) | Describes each column of a CSV file |
 | [`columns`](columns) | Writes some columns of a CSV file |
+| [`unpack`](unpack) | Unpacks a gzip file |
 | [`classify`](classify) | Trains a small network |
 | [`zlib`](zlib) | Compresses bytes with a library in C |
 
