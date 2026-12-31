@@ -17,7 +17,8 @@ Neither project has a release yet. Dates refer to changes on the main branch.
 - [`mendlang add`](/mend/docs/#packages) copies a package into a program. An update stops if a function can do more than before, for example print, or if a program may not build any more. `mendlang packages` finds copies that somebody changed
 - It also takes [the address of a Git repository](/mend/docs/#from-a-git-repository), and records the exact commit. Nothing in the repository runs
 - The first package is [`csv`](https://github.com/medevilunknown/Mend/tree/main/shared). `summary` uses it, and so does a new program, [`columns`](https://github.com/medevilunknown/Mend/tree/main/apps/columns), which picks columns of a table by name
-- [Enumerations](/mend/docs/#enumerations): `enum State { plain, quotes, after }` is a type with three values and no others, and `match` has to handle each of them. A case can have fields, as in `enum Found { at(place: i64), nothing }`. Cases cannot own arrays yet
+- [Enumerations](/mend/docs/#enumerations): `enum State { plain, quotes, after }` is a type with three values and no others, and `match` has to handle each of them. A case can have fields, as in `enum Found { at(place: i64), nothing }`
+- [Cases that own arrays](/mend/docs/#cases-that-own-arrays), as in `enum Line { text(bytes: [u8]), end }`. `match line` looks at the array without a copy, and `match move line` takes it
 - `read_number` in the library gives a number or `nothing`, so a program cannot use a number that was not there. `csv` has names for its states
 - The language server finds packages, and knows enumerations. It can list the uses of a name in the open files and what they import
 

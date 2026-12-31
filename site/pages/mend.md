@@ -59,8 +59,6 @@ Mend can also [call C functions](/mend/docs/#calling-c) with numbers. The compil
 
 ## Proposed
 
-[Enumerations whose cases own arrays](/research/enumerations/), such as a text or nothing. Cases with other fields, and `match`, already work.
-
 A promise that a function never waits. It needs an exact meaning first.
 
 ## Does not exist yet

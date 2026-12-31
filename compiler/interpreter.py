@@ -149,7 +149,9 @@ class Interpreter:
         self.source = program.source
         self.functions = {f.name: f for f in program.functions}
         # The structures that own an array.
-        self.owning = owned_by({s.name: list(s.types.values()) for s in program.structs})
+        fields = {s.name: list(s.types.values()) for s in program.structs}
+        fields.update({enum.name: [ty for case in enum.cases for ty in case.types.values()] for enum in program.enums if enum.composite})
+        self.owning = owned_by(fields)
         self.write = write
         self.calls = 0
         self.arrays = 0         # made and not freed yet, those that are files included
@@ -244,6 +246,8 @@ class Interpreter:
                 self.free(old)
             if isinstance(old, (dict, File)):
                 # The variable can be that of a caller.
+                if isinstance(old, dict):
+                    old.clear()
                 old.update(value)
             else:
                 env[node.binding] = value
@@ -276,12 +280,21 @@ class Interpreter:
             elif node.otherwise:
                 self.block(node.otherwise, env)
         elif isinstance(node, ast.Match):
-            value = self.condition(node.value, env)
+            given = isinstance(node.value, ast.Move)
+            value = self.owned(node.value, env) if given else self.value(node.value, env) if is_composite(node.value.ty) else self.condition(node.value, env)
             case = value[CASE] if isinstance(value, dict) else value
             arm = next((arm for arm in node.arms if arm.case == case), None)
             for part in arm.parts if arm else ():
-                env[part.binding] = self.own(value[part.name])
-            self.block(arm.body if arm else node.otherwise, env)
+                env[part.binding] = value[part.name] if self.owns(part.binding.ty) else self.own(value[part.name])
+            if given and not arm:
+                self.free(value)
+            owners = [part.binding for part in arm.parts if self.owns(part.binding.ty)] if given and arm else []
+            try:
+                self.block(arm.body if arm else node.otherwise, env)
+            except _Return:
+                self.leave(owners, env)
+                raise
+            self.leave(owners, env)
         elif isinstance(node, ast.While):
             while self.condition(node.condition, env):
                 self.block(node.body, env)
@@ -296,9 +309,13 @@ class Interpreter:
             return self.alive(env.pop(ast.root(node).binding))
         if isinstance(node, ast.Call):
             return self.called(node, env)
+        if isinstance(node, ast.Field):
+            return {CASE: node.case}
         if isinstance(node, ast.Make):
-            return {init.name: self.hold(self.owned(init.value, env)) if self.owns(init.value.ty) else self.own(self.value(init.value, env))
-                    for init in node.fields}
+            made = {} if node.case is None else {CASE: node.number}
+            for init in node.fields:
+                made[init.name] = self.hold(self.owned(init.value, env)) if self.owns(init.value.ty) else self.own(self.value(init.value, env))
+            return made
         if node.length is None:
             array = Array(self.own(self.value(node.value, env)))
         else:

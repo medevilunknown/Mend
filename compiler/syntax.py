@@ -228,7 +228,7 @@ class Arm(Node):
 
 @dataclass(eq=False)
 class Match(Node):
-    value: Expr
+    value: Expr             # a Move if the blocks get the arrays in it for good
     arms: List[Arm]
     otherwise: Optional[Block]
 

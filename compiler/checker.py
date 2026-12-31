@@ -21,6 +21,9 @@ SYSTEM = {**{name: ((), FILE) for name in modules.STANDARD}, **{name: ((('[u8]',
           modules.READ: (((FILE, 'mut'), ('[u8]', 'mut'), ('i64', '')), 'i64'),
           modules.WRITE: (((FILE, 'mut'), ('[u8]', ''), ('i64', ''), ('i64', '')), UNIT)}
 
+# What owns an array that a match looks at, if that is not a variable.
+NAMELESS = 'a value without a name'
+
 
 @dataclass(eq=False)
 class Binding:
@@ -32,11 +35,12 @@ class Binding:
     taken: bool = False
     owning: bool = False    # its type is for an array of any length, a File, or a structure with one
     field: bool = False     # a match took it from a case
+    lender: str | None = None   # what still owns that, if a match only looks at it
 
     @property
     def owner(self):
         """Whether it owns that, which can then be given away and is freed at the end."""
-        return self.owning and (self.taken or not self.param)
+        return self.owning and not self.lender and (self.taken or not self.param)
 
 
 def check(program, library=False):
@@ -74,6 +78,8 @@ class Checker:
         # The arrays that were given away on some path to this point, by the span that declares the variable:
         # its name and where that happened.
         self.gone = {}
+        # The variables that own what a block of a match looks at: where the block starts and whether it could take it.
+        self.looked = {}
 
     def fail(self, code, span, message, *notes):
         self.errors.append(Diagnostic(self.program.source, code, span, self.show(message),
@@ -238,15 +244,15 @@ class Checker:
         enum = isinstance(struct, ast.Enum)
         for holder, field in _fields(struct):
             ty = field.type.ty
-            fits = ty and self.sized(ty, field.type.span)
-            if fits and enum and self.owns(ty):
-                self.fail('E0311', field.type.span, 'a case cannot have a file yet' if ty in self.only_files else 'a case cannot own an array yet')
-            if ty and not fits or enum and self.owns(ty):
+            if ty and not self.sized(ty, field.type.span):
                 field.type.ty = holder.types[field.name] = None
         types = [field.type.ty for _, field in _fields(struct)]
         if enum or any(self.has_enum(ty) for ty in types):
             self.with_enum.add(struct.name)
-        owned = sum(any_length(ty) is not None or self.owned_parts.get(ty, 0) for ty in types)
+        places = [ty for ty in types if ty]
+        if enum:
+            places, _ = shared([[ty for ty in map(in_ir, case.types.values()) if ty] for case in struct.cases])
+        owned = sum(any_length(ty) is not None or self.owned_parts.get(ty, 0) for ty in places)
         if owned > MOST_OWNED:
             self.fail('E0306', struct.name_span, f'{struct.name} owns more than {MOST_OWNED} arrays and files')
         elif owned:
@@ -255,10 +261,7 @@ class Checker:
                 self.only_files.add(struct.name)
             if self.with_file.intersection(types):
                 self.with_file.add(struct.name)
-        types = [ty for ty in types if ty]
-        if enum:
-            types, _ = shared([[ty for ty in map(in_ir, case.types.values()) if ty] for case in struct.cases])
-        found = measure_struct(types, self.sizes)
+        found = measure_struct(places, self.sizes)
         return found if self.within_limits(struct.name, found, struct.name_span) else (0, 1, 0)
 
     def within_limits(self, ty, found, span):
@@ -326,7 +329,7 @@ class Checker:
     def check_function(self, function):
         self.function = function
         self.scopes = [{}]
-        self.no_binding, self.value_returned, self.gone = set(), False, {}
+        self.no_binding, self.value_returned, self.gone, self.looked = set(), False, {}, {}
         for param in function.params:
             param.binding = self.declare(param.name, param.type.ty, param.mutable, _name_span(param), True, param.taken)
         result = self.result(function)
@@ -390,16 +393,19 @@ class Checker:
         """Check that a value gets a new owner only if nothing else owns it. A return gives a variable away by itself."""
         if node.ty != ty or not self.owns(ty) or not isinstance(node, (ast.Name, ast.Field, ast.Index)):
             return
+        if isinstance(node, ast.Field) and node.case is not None:
+            return
         copy = any_length(ty) is not None
         if not isinstance(node, ast.Name):
             root = ast.root(node)
             whole = f'a part of {root.name}' if root else 'only a part of a value'
             self.fail('E0312', node.span, f'this is {whole}, ' + ('write new before it to copy it' if copy else 'so it cannot get another owner'))
         elif not node.binding.owner:
-            self.fail('E0311', node.span, f'{node.name} belongs to the caller, '
+            self.fail('E0311', node.span, f'{node.name} belongs to {node.binding.lender or "the caller"}, '
                       + (f'write new {node.name} to copy it' if copy else 'so it cannot get another owner'))
         elif returned:
-            self.gone[node.binding.span] = node.name, node.span
+            if self.unlooked(node.binding, node.span, 'be given away'):
+                self.gone[node.binding.span] = node.name, node.span
         else:
             self.fail('E0312', node.span, f'{node.name} owns its {"file" if ty in self.only_files else "array"}, write move {node.name} to give it away'
                       + f' or new {node.name} to copy it' * copy)
@@ -409,6 +415,14 @@ class Checker:
         if node.binding and node.binding.span in self.gone:
             _, where = self.gone.pop(node.binding.span)
             self.fail('E0313', node.span, f'{node.name} was given away', (where, 'given away here'))
+
+    def unlooked(self, binding, span, what):
+        """Check that no block around this looks at an array that the variable owns."""
+        if binding and binding.span in self.looked:
+            where, hint = self.looked[binding.span]
+            self.fail('E0308', span, f'{binding.name} cannot {what} while this block looks at a part of it', (where, 'the block starts here' + hint))
+            return False
+        return True
 
     def give(self, node):
         """Check move and remember that the variable has no array any more."""
@@ -428,9 +442,11 @@ class Checker:
         elif node.place is not name:
             self.fail('E0314', node.span, f'{name.name} owns this, so it cannot be given away without {name.name}')
         elif not binding.owner:
-            self.fail('E0314', node.span, f'{name.name} belongs to the caller, so it cannot be given away',
-                      (binding.span, 'write move before it to take the array for good'))
-        else:
+            hint = binding.lender and ('put the value in a variable and write match move to take it' if binding.lender == NAMELESS else
+                                       'write match move to take it')
+            self.fail('E0314', node.span, f'{name.name} belongs to {binding.lender or "the caller"}, so it cannot be given away',
+                      (binding.span, hint or 'write move before it to take the array for good'))
+        elif self.unlooked(binding, node.span, 'be given away'):
             self.gone[binding.span] = name.name, node.span
         return ty
 
@@ -464,7 +480,10 @@ class Checker:
         """Check that a binding can be changed."""
         if binding and not binding.mutable:
             binding.mutable = True  # One missing mut is one error.
-            if not binding.param:
+            if binding.owning and binding.field:
+                hint = (f'it belongs to {binding.lender}, which a match without move cannot change' if binding.lender else
+                        'move it to a let mut binding')
+            elif not binding.param:
                 hint = 'copy it to a let mut binding' if binding.field else 'declare it with let mut to allow assignment'
             elif binding.taken:
                 hint = 'a parameter cannot change, move it to a let mut binding'
@@ -473,6 +492,8 @@ class Checker:
             else:
                 hint = 'a parameter cannot change, copy it to a let mut binding'
             self.fail('E0302', span, f'cannot {what} immutable binding {binding.name}', (binding.span, hint))
+        else:
+            self.unlooked(binding, span, 'change')
 
     def place(self, node, what='assign to'):
         """The type of the part that is assigned or lent, after checking that it can be."""
@@ -514,7 +535,7 @@ class Checker:
             node.binding = self.declare(node.name, ty, node.mutable, node.name_span)
         elif isinstance(node, ast.Assign):
             binding = node.binding = self.resolve(node.name, node.name_span)
-            if binding and any_length(binding.ty) and not binding.owner:
+            if binding and any_length(binding.ty) and not binding.owner and not binding.lender:
                 self.fail('E0311', node.name_span, f'{node.name} belongs to the caller, so only its elements can be assigned')
                 self.expression(node.value)
             else:
@@ -579,18 +600,26 @@ class Checker:
             self.fail('E0300', node.value.span, f'match takes a value of an enumeration, found {ty}')
         if enum:
             self.cases(node, enum)
+        root = ast.root(node.value)
+        lender = None if isinstance(node.value, ast.Move) else root.name if root else NAMELESS
         # As in an if, what one block gives away is gone after all of them.
         before, gone, returned = self.gone, {}, True
         blocks = [(arm, arm.body) for arm in node.arms] + ([(None, node.otherwise)] if node.otherwise else [])
         for arm, block in blocks:
-            self.gone = dict(before)
+            self.gone, looked = dict(before), self.looked
             self.scopes.append({})
             if arm:
-                self.taken(arm, enum)
-            if not self.block(block):
+                self.taken(arm, enum, lender)
+            if lender and root and root.binding and arm and any(part.binding.owning for part in arm.parts):
+                hint = f', and match move {root.name} would take it' if root is node.value and root.binding.owner else ''
+                self.looked = {root.binding.span: (arm.name_span, hint), **looked}
+            stays = not self.block(block)
+            self.looked = looked
+            for binding in self.scopes.pop().values():
+                self.gone.pop(binding.span, None)
+            if stays:
                 returned = False
                 gone.update(self.gone)
-            self.scopes.pop()
         self.gone = gone if blocks else before
         return returned and bool(blocks)
 
@@ -612,8 +641,11 @@ class Checker:
         elif node.otherwise and not missing:
             self.fail('E0304', node.otherwise.span, 'every case is handled, so this else never runs')
 
-    def taken(self, arm, enum):
-        """Declare the fields of a case that a block gets, and check that they are all there."""
+    def taken(self, arm, enum, lender):
+        """Declare the fields of a case that a block gets, and check that they are all there.
+
+        What owns an array stays where it is if there is a lender, and the block owns it otherwise.
+        """
         case = enum.cases[arm.case] if enum and arm.case is not None else None
         if case and arm.parts and not case.fields:
             self.fail('E0207', arm.parts[0].span, f'{case.name} has no fields', (case.span, 'defined here'))
@@ -625,6 +657,8 @@ class Checker:
                 self.fail('E0207', part.span, f'{case.name} has no field {part.name}', (case.span, 'defined here'))
             part.binding = self.declare(part.name, case and case.types.get(part.name), False, part.span)
             part.binding.field = True
+            if part.binding.owning:
+                part.binding.lender = lender
         missing = [name for name in case.types if all(part.name != name for part in arm.parts)] if case else []
         # A wrong name is probably the missing one.
         if missing and not wrong:
