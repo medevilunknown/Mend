@@ -1,0 +1,67 @@
+language,run,cpu_ms,peak_mb,system,machine,version
+"Mend, checks removed",1,371.77,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",1,371.65,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,1,200.86,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,1,39.88,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,1,104.47,12.8,Darwin,arm64,3.12.2
+Mend,1,416.82,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",2,368.19,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,2,199.53,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,2,37.94,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,2,97.03,12.4,Darwin,arm64,3.12.2
+Mend,2,416.38,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",2,371.13,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,3,199.63,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,3,37.81,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,3,95.67,11.3,Darwin,arm64,3.12.2
+Mend,3,413.68,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",3,371.33,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",3,367.59,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,4,37.64,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,4,96.45,12.2,Darwin,arm64,3.12.2
+Mend,4,415.60,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",4,370.21,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",4,368.16,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,4,200.36,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Python,5,96.48,11.7,Darwin,arm64,3.12.2
+Mend,5,416.29,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",5,372.73,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",5,367.27,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,5,199.39,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,5,37.46,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Mend,6,413.69,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",6,372.33,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",6,367.19,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,6,199.65,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,6,37.34,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,6,96.34,12.6,Darwin,arm64,3.12.2
+"Mend, checks removed",7,371.35,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",7,366.54,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,7,199.65,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,7,37.38,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,7,96.46,12.0,Darwin,arm64,3.12.2
+Mend,7,414.82,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",8,371.36,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,8,199.44,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,8,37.32,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,8,96.68,12.1,Darwin,arm64,3.12.2
+Mend,8,413.63,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",8,371.81,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,9,199.68,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,9,40.03,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,9,98.44,12.0,Darwin,arm64,3.12.2
+Mend,9,416.28,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",9,384.02,2.3,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",9,370.35,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,10,38.75,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"
+Python,10,97.08,12.2,Darwin,arm64,3.12.2
+Mend,10,420.32,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",10,371.13,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",10,366.74,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,10,199.69,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+Python,11,96.19,12.0,Darwin,arm64,3.12.2
+Mend,11,415.73,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"Mend, checks removed",11,372.41,2.2,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+"C, no bit operations",11,365.87,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C,11,199.35,1.8,Darwin,arm64,gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0
+C with zlib,11,37.20,1.5,Darwin,arm64,"gcc-15 (Homebrew GCC 15.2.0_1) 15.2.0, zlib 1.2.12"

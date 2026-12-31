@@ -1,0 +1,562 @@
+// Unpacks a gzip file, like gunzip -c. The file can have any size. RFC 1951 and RFC 1952 describe the format.
+import File, errors, expect, input, is_open, open, output, problem, read, stop, write from system
+import Text, add_byte, add_bytes, empty_text from text
+
+// The bits that were read and not used yet are the number held. The next one is its lowest.
+struct Input { file: File, bytes: [u8], count: i64, at: i64, held: i64, bits: i64, ended: bool, power: [i64] }
+
+// The last 65536 bytes of the output. A repeat can go 32768 bytes back.
+struct Output { bytes: [u8], used: i64, written: i64, total: i64, sum: Sum }
+
+// The checksum of all bytes that were written. Its four bytes start with the lowest.
+struct Sum { now: [4 of u8], table: [u8], xor: [u8] }
+
+enum Outcome { good, damaged(reason: str) }
+
+// What each group of bits stands for: 16 times the symbol, plus the number of its bits. 0 stands for nothing.
+enum Table { codes(entries: [i64]), wrong }
+
+// How a block writes its bytes and repeats, and how far back a repeat goes.
+enum Tables { both(symbols: [i64], distances: [i64]), broken(reason: str) }
+
+// Says what is wrong, after the place where it is, and stops the program.
+fn fail(mut place: Text, reason: str) {
+    add_bytes(mut place, reason.bytes, 0, reason.bytes.len)
+    add_byte(mut place, u8(10))
+    let mut to = errors()
+    write(mut to, "unpack: ".bytes, 0, 8)
+    write(mut to, place.bytes, 0, place.used)
+    stop(u8(1))
+}
+
+// The checksum
+
+// Mend has no operations for bits. This is a table of a xor b, at 256 * a + b.
+@deny(io, recursion, copy)
+fn xor_table() -> [u8] {
+    let mut table = new [65536 of u8(0)]
+    let mut i = 1
+    while i < table.len {
+        let a = i / 256
+        let b = i % 256
+        let higher = i64(table[a / 2 * 256 + b / 2])
+        if a % 2 == b % 2 { table[i] = u8(2 * higher) } else { table[i] = u8(2 * higher + 1) }
+        i = i + 1
+    }
+    return table
+}
+
+@deny(io, recursion)
+fn new_sum() -> Sum {
+    let xor = xor_table()
+    let mut table = new [1024 of u8(0)]
+    let divisor = [32, 131, 184, 237]
+    let mut byte = 0
+    while byte < 256 {
+        let mut rest = [byte, 0, 0, 0]
+        let mut step = 0
+        while step < 8 {
+            let odd = rest[0] % 2 == 1
+            let mut i = 0
+            while i < 4 {
+                rest[i] = rest[i] / 2
+                if i < 3 && rest[i + 1] % 2 == 1 { rest[i] = rest[i] + 128 }
+                if odd { rest[i] = i64(xor[256 * rest[i] + divisor[i]]) }
+                i = i + 1
+            }
+            step = step + 1
+        }
+        let mut i = 0
+        while i < 4 {
+            table[4 * byte + i] = u8(rest[i])
+            i = i + 1
+        }
+        byte = byte + 1
+    }
+    return Sum(now: [4 of u8(255)], table: move table, xor: move xor)
+}
+
+// What sum.now is after these bytes.
+@deny(io, alloc, free, recursion, copy)
+fn after(sum: Sum, bytes: [u8], from: i64, end: i64) -> [4 of u8] {
+    let mut a = i64(sum.now[0])
+    let mut b = i64(sum.now[1])
+    let mut c = i64(sum.now[2])
+    let mut d = i64(sum.now[3])
+    let mut i = from
+    while i < end {
+        let entry = 4 * i64(sum.xor[256 * a + i64(bytes[i])])
+        a = i64(sum.xor[256 * b + i64(sum.table[entry])])
+        b = i64(sum.xor[256 * c + i64(sum.table[entry + 1])])
+        c = i64(sum.xor[256 * d + i64(sum.table[entry + 2])])
+        d = i64(sum.table[entry + 3])
+        i = i + 1
+    }
+    return [u8(a), u8(b), u8(c), u8(d)]
+}
+
+@deny(io, alloc, free, recursion, copy)
+fn value(sum: Sum) -> i64 {
+    let mut total = 0
+    let mut i = 3
+    while i >= 0 {
+        total = 256 * total + 255 - i64(sum.now[i])
+        i = i - 1
+    }
+    return total
+}
+
+// Reading bits
+
+fn new_input(move file: File) -> Input {
+    let mut power = new [57 of 1]
+    let mut i = 1
+    while i < power.len {
+        power[i] = 2 * power[i - 1]
+        i = i + 1
+    }
+    return Input(file: move file, bytes: new [0 of u8(0)], count: 0, at: 0, held: 0, bits: 0, ended: false, power: move power)
+}
+
+// Holds at least 48 bits after this, or all that are left.
+fn fill(mut from: Input) {
+    while from.bits < 48 && !from.ended {
+        if from.at == from.count {
+            // A call cannot change two fields of one structure, so the bytes go to a new array first.
+            let mut bytes = new [65536 of u8(0)]
+            from.count = read(mut from.file, mut bytes, 0)
+            from.bytes = move bytes
+            from.at = 0
+            from.ended = from.count == 0
+        } else {
+            from.held = from.held + i64(from.bytes[from.at]) * from.power[from.bits]
+            from.bits = from.bits + 8
+            from.at = from.at + 1
+        }
+    }
+}
+
+// The next bits as a number, at most 48 of them, or -1 if the file ends before.
+fn take(mut from: Input, bits: i64) -> i64 {
+    fill(mut from)
+    if from.bits < bits {
+        from.bits = 0
+        return -1
+    }
+    let power = from.power[bits]
+    let result = from.held % power
+    from.held = from.held / power
+    from.bits = from.bits - bits
+    return result
+}
+
+// The symbol that the next bits stand for, or -1.
+fn symbol(mut from: Input, entries: [i64]) -> i64 {
+    fill(mut from)
+    let entry = entries[from.held % entries.len]
+    let bits = entry % 16
+    if bits == 0 || bits > from.bits { return -1 }
+    from.held = from.held / from.power[bits]
+    from.bits = from.bits - bits
+    return entry / 16
+}
+
+// Why there was no symbol or number.
+fn missing(from: Input) -> str {
+    if from.ended && from.bits < 15 { return "the file ends too early" }
+    return "a code that nothing stands for"
+}
+
+// Writing bytes
+
+fn new_output() -> Output {
+    return Output(bytes: new [65536 of u8(0)], used: 0, written: 0, total: 0, sum: new_sum())
+}
+
+fn flush(mut to: Output) {
+    to.sum.now = after(to.sum, to.bytes, to.written, to.used)
+    let mut file = output()
+    write(mut file, to.bytes, to.written, to.used)
+    to.written = to.used
+}
+
+fn put(mut to: Output, byte: u8) {
+    to.bytes[to.used] = byte
+    to.used = to.used + 1
+    to.total = to.total + 1
+    if to.used == to.bytes.len {
+        flush(mut to)
+        to.used = 0
+        to.written = 0
+    }
+}
+
+fn repeat(mut to: Output, length: i64, distance: i64) {
+    let mut left = length
+    let mut at = to.used - distance
+    if at < 0 { at = at + to.bytes.len }
+    while left > 0 {
+        put(mut to, to.bytes[at])
+        at = at + 1
+        if at == to.bytes.len { at = 0 }
+        left = left - 1
+    }
+}
+
+// Blocks
+
+// Shorter codes come first, and those of one length in the order of their symbols. The file only has the lengths.
+// Together the codes have to use all groups of bits. Only if may_be_single, one code of one bit is enough, or none.
+@deny(io, recursion, copy)
+fn table(lengths: [i64], from: i64, end: i64, may_be_single: bool) -> Table {
+    let mut longest = 1
+    let mut i = from
+    while i < end {
+        if lengths[i] > longest { longest = lengths[i] }
+        i = i + 1
+    }
+    let mut size = 1
+    i = 0
+    while i < longest {
+        size = 2 * size
+        i = i + 1
+    }
+    let mut entries = new [size of 0]
+    let mut length = 1
+    // How many groups belong to each code of this length, and how many groups have a code.
+    let mut groups = size / 2
+    let mut done = 0
+    while length <= longest {
+        i = from
+        while i < end {
+            if lengths[i] == length {
+                if done + groups > size { return Table.wrong }
+                // The bits of a code stand in the file from the highest to the lowest.
+                let step = size / groups
+                let mut code = done / groups
+                let mut at = 0
+                let mut bit = step / 2
+                while bit > 0 {
+                    at = at + code % 2 * bit
+                    code = code / 2
+                    bit = bit / 2
+                }
+                while at < size {
+                    entries[at] = 16 * (i - from) + length
+                    at = at + step
+                }
+                done = done + groups
+            }
+            i = i + 1
+        }
+        groups = groups / 2
+        length = length + 1
+    }
+    if done < size && !(may_be_single && longest == 1) { return Table.wrong }
+    return Table.codes(entries: move entries)
+}
+
+fn wrong_codes() -> Tables { return Tables.broken(reason: "the codes of a block are wrong") }
+
+fn pair(move first: Table, move second: Table) -> Tables {
+    match move first {
+        codes(entries) { return with_distances(move entries, move second) }
+        wrong { return wrong_codes() }
+    }
+}
+
+fn with_distances(move symbols: [i64], move second: Table) -> Tables {
+    match move second {
+        codes(entries) { return Tables.both(symbols: move symbols, distances: move entries) }
+        wrong { return wrong_codes() }
+    }
+}
+
+// The codes that need not be in the file.
+@deny(io, recursion, copy)
+fn fixed_tables() -> Tables {
+    let mut lengths = new [320 of 8]
+    let mut i = 144
+    while i < lengths.len {
+        if i < 256 { lengths[i] = 9 } else { if i < 280 { lengths[i] = 7 } else { if i >= 288 { lengths[i] = 5 } } }
+        i = i + 1
+    }
+    return pair(table(lengths, 0, 288, false), table(lengths, 288, 320, false))
+}
+
+// The lengths of the codes are written with a code too. Its own lengths come first, in this order.
+fn read_tables(mut from: Input) -> Tables {
+    let order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+    let symbols = take(mut from, 5) + 257
+    let distances = take(mut from, 5) + 1
+    let count = take(mut from, 4) + 4
+    if count < 4 { return Tables.broken(reason: missing(from)) }
+    if symbols > 286 || distances > 30 { return wrong_codes() }
+    let mut short = new [19 of 0]
+    let mut i = 0
+    while i < count {
+        let length = take(mut from, 3)
+        if length < 0 { return Tables.broken(reason: missing(from)) }
+        short[order[i]] = length
+        i = i + 1
+    }
+    let first = table(short, 0, short.len, false)
+    match first {
+        codes(entries) { return read_lengths(mut from, entries, symbols, distances) }
+        wrong { return wrong_codes() }
+    }
+}
+
+fn read_lengths(mut from: Input, entries: [i64], symbols: i64, distances: i64) -> Tables {
+    let mut lengths = new [symbols + distances of 0]
+    let mut i = 0
+    while i < lengths.len {
+        let next = symbol(mut from, entries)
+        if next < 0 { return Tables.broken(reason: missing(from)) }
+        let mut length = next
+        let mut times = 1
+        if next == 16 {
+            // The one before, again.
+            if i == 0 { return wrong_codes() }
+            length = lengths[i - 1]
+            times = 3 + take(mut from, 2)
+        }
+        if next > 16 { length = 0 }
+        if next == 17 { times = 3 + take(mut from, 3) }
+        if next == 18 { times = 11 + take(mut from, 7) }
+        // Nothing is left, but more has to come.
+        if next > 15 && from.ended && from.bits == 0 { return Tables.broken(reason: missing(from)) }
+        if times > lengths.len - i { return wrong_codes() }
+        while times > 0 {
+            lengths[i] = length
+            i = i + 1
+            times = times - 1
+        }
+    }
+    // Without a code for its end, the block has none.
+    if lengths[256] == 0 { return wrong_codes() }
+    return pair(table(lengths, 0, symbols, false), table(lengths, symbols, lengths.len, true))
+}
+
+fn packed_block(mut from: Input, mut to: Output, symbols: [i64], distances: [i64]) -> Outcome {
+    let mut next = symbol(mut from, symbols)
+    while next != 256 {
+        if next < 0 || next > 285 { return Outcome.damaged(reason: missing(from)) }
+        if next < 256 {
+            put(mut to, u8(next))
+        } else {
+            let length = length_of(mut from, next - 257)
+            let code = symbol(mut from, distances)
+            if length < 0 || code < 0 || code > 29 { return Outcome.damaged(reason: missing(from)) }
+            let distance = distance_of(mut from, code)
+            if distance < 0 { return Outcome.damaged(reason: missing(from)) }
+            if distance > to.total { return Outcome.damaged(reason: "a repeat of bytes before the start") }
+            repeat(mut to, length, distance)
+        }
+        next = symbol(mut from, symbols)
+    }
+    return Outcome.good
+}
+
+// The number that starts at first, plus what the next bits add. -1 if the file ends before.
+fn plus(mut from: Input, first: i64, bits: i64) -> i64 {
+    if bits == 0 { return first }
+    let more = take(mut from, bits)
+    if more < 0 { return more }
+    return first + more
+}
+
+// 3 to 10 have a code each. Then four codes share each number of additional bits. The last code is for 258.
+fn length_of(mut from: Input, code: i64) -> i64 {
+    if code < 8 { return code + 3 }
+    if code == 28 { return 258 }
+    let bits = code / 4 - 1
+    return plus(mut from, (4 + code % 4) * from.power[bits] + 3, bits)
+}
+
+// The same with two codes for each number of bits.
+fn distance_of(mut from: Input, code: i64) -> i64 {
+    if code < 4 { return code + 1 }
+    let bits = code / 2 - 1
+    return plus(mut from, (2 + code % 2) * from.power[bits] + 1, bits)
+}
+
+// Bytes as they are, from the next whole byte on.
+fn plain_block(mut from: Input, mut to: Output) -> Outcome {
+    to_whole_byte(mut from)
+    let length = take(mut from, 16)
+    let check = take(mut from, 16)
+    if check < 0 { return Outcome.damaged(reason: missing(from)) }
+    if length + check != 65535 { return Outcome.damaged(reason: "the length of a block is wrong") }
+    let mut left = length
+    while left > 0 {
+        let byte = take(mut from, 8)
+        if byte < 0 { return Outcome.damaged(reason: missing(from)) }
+        put(mut to, u8(byte))
+        left = left - 1
+    }
+    return Outcome.good
+}
+
+fn to_whole_byte(mut from: Input) { take(mut from, from.bits % 8) }
+
+fn tables(mut from: Input, kind: i64) -> Tables {
+    if kind == 1 { return fixed_tables() }
+    return read_tables(mut from)
+}
+
+fn block(mut from: Input, mut to: Output, kind: i64) -> Outcome {
+    if kind < 0 { return Outcome.damaged(reason: missing(from)) }
+    if kind == 0 { return plain_block(mut from, mut to) }
+    if kind == 3 { return Outcome.damaged(reason: "a block of an unknown kind") }
+    match tables(mut from, kind) {
+        both(symbols, distances) { return packed_block(mut from, mut to, symbols, distances) }
+        broken(reason) { return Outcome.damaged(reason: reason) }
+    }
+}
+
+// The file
+
+// Passes over a name or a comment, which ends with a zero byte. False if the file ends before.
+fn skip_text(mut from: Input) -> bool {
+    let mut byte = take(mut from, 8)
+    while byte > 0 { byte = take(mut from, 8) }
+    return byte == 0
+}
+
+fn header(mut from: Input) -> Outcome {
+    let early = Outcome.damaged(reason: "the file ends too early")
+    let first = take(mut from, 8)
+    if first < 0 { return early }
+    if first != 31 { return Outcome.damaged(reason: "this is not a gzip file") }
+    let second = take(mut from, 8)
+    if second < 0 { return early }
+    if second != 139 { return Outcome.damaged(reason: "this is not a gzip file") }
+    let method = take(mut from, 8)
+    let flags = take(mut from, 8)
+    if method < 0 || flags < 0 { return early }
+    if method != 8 || flags > 31 { return Outcome.damaged(reason: "packed in a way that this program does not know") }
+    // When and on which system it was packed.
+    if take(mut from, 48) < 0 { return early }
+    if flags / 4 % 2 == 1 {
+        let mut left = take(mut from, 16)
+        if left < 0 { return early }
+        while left > 0 {
+            if take(mut from, 8) < 0 { return early }
+            left = left - 1
+        }
+    }
+    if flags / 8 % 2 == 1 && !skip_text(mut from) { return early }
+    if flags / 16 % 2 == 1 && !skip_text(mut from) { return early }
+    // A checksum of the header, which is not compared.
+    if flags / 2 % 2 == 1 && take(mut from, 16) < 0 { return early }
+    return Outcome.good
+}
+
+// One part of the file. Most files have only one.
+fn part(mut from: Input, mut to: Output) -> Outcome {
+    match header(mut from) {
+        good { }
+        damaged(reason) { return Outcome.damaged(reason: reason) }
+    }
+    to.total = 0
+    to.sum.now = [4 of u8(255)]
+    let mut last = 0
+    while last == 0 {
+        last = take(mut from, 1)
+        let kind = take(mut from, 2)
+        match block(mut from, mut to, kind) {
+            good { }
+            damaged(reason) { return Outcome.damaged(reason: reason) }
+        }
+    }
+    flush(mut to)
+    to_whole_byte(mut from)
+    let sum = take(mut from, 32)
+    let length = take(mut from, 32)
+    if length < 0 { return Outcome.damaged(reason: missing(from)) }
+    if sum != value(to.sum) { return Outcome.damaged(reason: "the checksum is wrong") }
+    if length != to.total % 4294967296 { return Outcome.damaged(reason: "the length is wrong") }
+    return Outcome.good
+}
+
+// The input, or the file that was named.
+fn chosen(arguments: [str]) -> File {
+    let mut name = empty_text()
+    if arguments.len > 1 { fail(mut name, "give the name of one file, or none to read the input") }
+    if arguments.len == 0 { return input() }
+    let mut file = open(arguments[0].bytes)
+    if !is_open(file) {
+        add_bytes(mut name, arguments[0].bytes, 0, arguments[0].bytes.len)
+        add_bytes(mut name, ": ".bytes, 0, 2)
+        fail(mut name, problem(file))
+    }
+    return file
+}
+
+fn main(arguments: [str]) {
+    let mut nowhere = empty_text()
+    let mut from = new_input(chosen(arguments))
+    let mut to = new_output()
+    let mut more = true
+    while more {
+        match part(mut from, mut to) {
+            good { }
+            damaged(reason) { fail(mut nowhere, reason) }
+        }
+        fill(mut from)
+        more = from.bits > 0
+    }
+}
+
+// What is true for every input. mendlang test looks for some that break it.
+
+@test fn the_checksum_of_the_usual_example() {
+    let mut sum = new_sum()
+    sum.now = after(sum, "123456789".bytes, 0, 9)
+    expect(value(sum) == 3421780262)
+}
+
+@test fn a_sum_in_two_steps_is_the_same(bytes: [u8], n: u8) {
+    let middle = i64(n) % (bytes.len + 1)
+    let mut once = new_sum()
+    once.now = after(once, bytes, 0, bytes.len)
+    let mut twice = new_sum()
+    twice.now = after(twice, bytes, 0, middle)
+    twice.now = after(twice, bytes, middle, bytes.len)
+    expect(value(once) == value(twice))
+}
+
+// Every group of bits stands for one symbol, and a code with one bit less has twice as many groups.
+@test fn codes_use_all_groups(choices: [u8]) {
+    let mut lengths = new [choices.len of 0]
+    let mut i = 0
+    while i < choices.len {
+        lengths[i] = i64(choices[i]) % 5
+        i = i + 1
+    }
+    match table(lengths, 0, lengths.len, false) {
+        codes(entries) {
+            let mut found = new [lengths.len of 0]
+            i = 0
+            while i < entries.len {
+                let at = entries[i] / 16
+                expect(entries[i] % 16 == lengths[at] && lengths[at] > 0)
+                found[at] = found[at] + 1
+                i = i + 1
+            }
+            i = 0
+            while i < lengths.len {
+                let mut groups = found[i]
+                let mut length = 0
+                while length < lengths[i] {
+                    groups = 2 * groups
+                    length = length + 1
+                }
+                expect(groups == entries.len || (lengths[i] == 0 && found[i] == 0))
+                i = i + 1
+            }
+        }
+        wrong { }
+    }
+}

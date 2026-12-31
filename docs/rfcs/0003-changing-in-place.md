@@ -88,7 +88,7 @@ Arguments are still evaluated from left to right. A number that was read before 
 
 ## Open questions
 
-1. **Two different parts at once.** `merge(mut rows[0], rows[1])` is safe, because both indexes are literals and differ. Fields with different names are safe too. Should the compiler accept what it can see, or is one simple rule better?
+1. **Two different parts at once.** `merge(mut rows[0], rows[1])` is safe, because both indexes are literals and differ. Fields with different names are safe too. Should the compiler accept what it can see, or is one simple rule better? *Evidence from 31 December 2026:* [`unpack`](../../apps/unpack#what-was-missing-in-mend) keeps a file and its bytes in one structure, and `read(mut from.file, mut from.bytes, 0)` is refused. It needs an additional array for every 64 KB.
 2. **Must the caller write `mut`?** It is more to type and makes the change visible. A [usability session](../../usability) could show whether people miss it or find it noisy.
 3. **Can the C compiler use the rule?** No two parameters overlap if one can change, which is what `restrict` promises in C. That might make some loops faster and needs a measurement.
 

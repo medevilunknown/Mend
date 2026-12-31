@@ -180,6 +180,7 @@
     "docs/rfcs/0012-enumerations.md",
     "shared/csv/csv.mend",
     "lib/text.mend",
+    "apps/unpack/unpack.mend",
     "https://github.com/medevilunknown/ANVIL/blob/main/tests/test_frontend.py"
    ],
    "limitations": [
@@ -193,7 +194,7 @@
     "Changing an array inside a case in place",
     "Another name for a field in a match"
    ],
-   "next_action": "Use a case that owns an array in a program"
+   "next_action": "Decide how a match gives a field another name"
   },
   {
    "id": "language.memory",
